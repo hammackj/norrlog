@@ -1,0 +1,35 @@
+{
+  "class": "Monk",
+  "about": "Drunken Monkey upkeep, the 30-second strikes, and the burn and defensive timers.",
+  "buffs": [
+    { "name": "Drunken Monkey Style", "warn": true },
+    { "name": "Zan Fi's Whistle", "warn": true },
+    { "name": "Swift Tails' Chant" }
+  ],
+  "slots": [
+    { "label": "Discipline", "any_of": ["Earthforce Discipline", "Heel of Zagali", "Heron Stance"], "empty": "none running" }
+  ],
+  "cooldowns": [
+    { "name": "Drunken Monkey Style", "group": "rotation" },
+    { "name": "Fatewalker's Precision Strike", "group": "rotation" },
+    { "name": "Curse of Seventeen Facets", "group": "rotation" },
+    { "name": "Wheel of Fists", "group": "rotation" },
+    { "name": "Lifewalker's Synergy", "group": "rotation" },
+    { "name": "Uncia's Fang", "group": "rotation" },
+    { "name": "Five Point Palm", "group": "burn" },
+    { "name": "Two-Finger Wasp Touch", "group": "burn" },
+    { "name": "Zan Fi's Whistle", "group": "burn" },
+    { "name": "Swift Tails' Chant", "group": "burn" },
+    { "name": "Heel of Zagali", "group": "burn" },
+    { "name": "Earthforce Discipline", "group": "defence" },
+    { "name": "Swift Reflexes", "group": "defence" },
+    { "name": "Reciprocal Form", "group": "defence" },
+    { "name": "Heron Stance", "group": "defence" }
+  ],
+  "alerts": [
+    { "id": "class-monk-monkey", "name": "Drunken Monkey fading", "trigger": { "type": "buff_expiring", "seconds": 6, "name": "Drunken Monkey Style" }, "sound": "chime" },
+    { "id": "class-monk-zanfi", "name": "Zan Fi's Whistle fading", "trigger": { "type": "buff_expiring", "seconds": 10, "name": "Zan Fi's Whistle" }, "sound": "bell" },
+    { "id": "class-monk-palm", "name": "Five Point Palm ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Five Point Palm" }, "sound": "blip" },
+    { "id": "class-monk-zagali", "name": "Heel of Zagali ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Heel of Zagali" }, "sound": "blip" }
+  ]
+}

@@ -13,6 +13,7 @@ pub mod alert;
 pub mod bestiary;
 pub mod bundle;
 pub mod class;
+pub mod class_module;
 pub mod classlevel;
 pub mod collect;
 pub mod combat_text;

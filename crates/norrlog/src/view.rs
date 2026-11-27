@@ -361,8 +361,13 @@ impl Shell {
                     .get("on_others")
                     .and_then(|o| serde_json::from_value(o.clone()).ok())
                     .unwrap_or_default();
-                self.dashboard
-                    .update(cx, |v, cx| v.on_snapshot(current, on_others, cx));
+                let class_panel = s
+                    .get("class_panel")
+                    .filter(|p| !p.is_null())
+                    .and_then(|p| serde_json::from_value(p.clone()).ok());
+                self.dashboard.update(cx, |v, cx| {
+                    v.on_snapshot(current, on_others, class_panel, cx)
+                });
                 // Every snapshot, whichever tab is open: alerts are heard.
                 let fires = s
                     .get("alerts")

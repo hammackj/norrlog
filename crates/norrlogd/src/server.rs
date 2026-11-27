@@ -108,6 +108,10 @@ pub fn router(state: AppState) -> Router {
             "/api/actor-marks",
             get(get_actor_marks).post(set_actor_mark),
         )
+        .route(
+            "/api/class-modules",
+            get(get_class_modules).post(set_class_module),
+        )
         .route("/api/item-brief", get(item_brief))
         .route("/api/alerts", get(alerts).post(put_alert))
         .route("/api/xp-bar", post(put_xp_bar))
@@ -1355,6 +1359,36 @@ async fn set_mark(State(s): State<AppState>, Json(req): Json<MarkRequest>) -> Re
         engine.set_buff_mark(&req.name, mark);
     }
     // Republish so every client reflects it without waiting for the next line.
+    let snap = { s.engine.locked("engine").snapshot(40) };
+    *s.snapshot.writing("snapshot") = snap;
+    let _ = s.updates.send(());
+    (StatusCode::OK, "ok").into_response()
+}
+
+/// Every class module: what it watches, its preset alerts, whether it is on
+/// and whether it is the one in use.
+async fn get_class_modules(State(s): State<AppState>) -> Json<serde_json::Value> {
+    Json(s.engine.locked("engine").class_modules())
+}
+
+#[derive(Debug, Deserialize)]
+struct ClassModuleRequest {
+    class: String,
+    enabled: bool,
+}
+
+/// Switch a class's module on or off.
+async fn set_class_module(
+    State(s): State<AppState>,
+    Json(req): Json<ClassModuleRequest>,
+) -> Response {
+    if !s
+        .engine
+        .locked("engine")
+        .set_class_module(&req.class, req.enabled)
+    {
+        return (StatusCode::NOT_FOUND, "no module for that class").into_response();
+    }
     let snap = { s.engine.locked("engine").snapshot(40) };
     *s.snapshot.writing("snapshot") = snap;
     let _ = s.updates.send(());

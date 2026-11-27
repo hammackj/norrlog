@@ -303,6 +303,10 @@ pub struct Snapshot {
     /// first snapshot without playing anything, so connecting mid-session does
     /// not replay the last few minutes at you.
     pub alert_seq: u64,
+    /// The class module for the character's class, when it has one and it
+    /// is on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class_panel: Option<norrlog_api::ClassPanel>,
 }
 
 /// How many past fires ride along on each snapshot.
@@ -461,6 +465,13 @@ pub struct Engine {
     /// The user's word on what a name is, and whose: it outranks `roster`.
     /// Keyed lowercase; see [`Engine::set_actor_mark`].
     actor_marks: std::collections::BTreeMap<String, ActorMark>,
+    /// Your abilities' timers and the songs you sang, for the class module.
+    cooldowns: norrlog_core::class_module::Cooldowns,
+    melody: norrlog_core::class_module::Melody,
+    /// Every class's module, and the classes whose module the player has
+    /// switched off (`class-modules.json`).
+    class_modules: Vec<norrlog_core::class_module::ClassModule>,
+    class_modules_off: std::collections::BTreeSet<String>,
     classes: ClassDetector,
     /// The class the buffs were gathered under, in a one-class game. A
     /// different class stated means a switch, and another class's buffs.
@@ -656,6 +667,10 @@ impl Engine {
             xp_bar_moved: false,
             roster: Default::default(),
             actor_marks: Default::default(),
+            cooldowns: Default::default(),
+            melody: Default::default(),
+            class_modules: norrlog_core::class_module::all(),
+            class_modules_off: Default::default(),
             resolver: {
                 let mut r = SpellResolver::new(spell_db, 1);
                 r.set_overrun(norrlog_core::profile::profile(game).buff_overrun);
@@ -723,6 +738,7 @@ impl Engine {
         e.procs.set_registry(registry);
         e.load_marks();
         e.load_actor_marks();
+        e.load_class_modules_off();
         e.load_task_defs();
         e.load_sky_quests();
         e
@@ -957,6 +973,14 @@ impl Engine {
             .filter_map(|b| b.remaining(now).map(|r| (b.name.clone(), r)))
             .collect();
         self.alerts.on_buffs(now, &watched);
+        // Abilities the class module times, as they come back.
+        if let Some(m) = self.class_module() {
+            let names: Vec<String> = m.cooldowns.iter().map(|c| c.name.clone()).collect();
+            for name in self.cooldowns.newly_ready(now, &names) {
+                self.alerts
+                    .on_signal(now, Signal::AbilityReady { name: &name });
+            }
+        }
     }
 
     // ---- alert rules ---------------------------------------------------
@@ -1045,6 +1069,7 @@ impl Engine {
         }
 
         self.roster.observe(&entry.event);
+        self.observe_cooldowns(&entry);
 
         // Someone else's cast, or a heal naming its spell, says which of the
         // spells sharing a landing message is the one that just landed.
@@ -1567,6 +1592,17 @@ impl Engine {
                     self.note_effect_on_target(entry.timestamp, body);
                 }
             }
+            // A few spells land with a line shaped like a notice: a monk's
+            // "You have entered the Drunken Monkey stance adequately." is
+            // read as one so that it does not end the fight as a zone would,
+            // and is still the stance taking hold.
+            Event::System { text } => {
+                if self.resolver.is_fade_of_active(text) {
+                    self.resolver.resolve_fade(text);
+                } else if self.resolver.db().is_landing_text(text) {
+                    self.resolver.resolve_landing(entry.timestamp, text);
+                }
+            }
             _ => {}
         }
 
@@ -1870,6 +1906,271 @@ impl Engine {
         match serde_json::from_str(&text) {
             Ok(map) => self.actor_marks = map,
             Err(_) => eprintln!("[norrlogd] actor-marks.json is unreadable; ignoring it"),
+        }
+    }
+
+    // -- Class modules ------------------------------------------------------
+
+    /// Feed the ability timers and the melody.
+    fn observe_cooldowns(&mut self, entry: &LogEntry) {
+        let at = entry.timestamp;
+        match &entry.event {
+            Event::Activated {
+                source: norrlog_core::event::Actor::You,
+                ability,
+            } => {
+                let recast = self.spell_recast(ability);
+                self.cooldowns.used(at, ability, recast);
+            }
+            Event::CastStart {
+                source,
+                spell,
+                singing,
+            } if source.is_you() => {
+                let recast = self.spell_recast(spell);
+                self.cooldowns.used(at, spell, recast);
+                // A song with a recast of its own (Lyrical Prankster) is timed
+                // with the abilities, not sung in the melody.
+                if *singing && recast.is_none() {
+                    let duration = self.spell_duration(spell);
+                    self.melody.sang(at, spell, duration);
+                }
+            }
+            Event::AbilityCooldown { ability, remaining } => {
+                self.cooldowns
+                    .reported(at, ability, i64::try_from(*remaining).unwrap_or(i64::MAX));
+            }
+            _ => {}
+        }
+    }
+
+    /// The spells called `name`, by its full name and failing that without
+    /// its rank.
+    fn spells_named(&self, name: &str) -> Vec<&norrlog_core::spell::Spell> {
+        let db = self.resolver.db();
+        let mut ids = db.candidates_for_name(name);
+        if ids.is_empty() {
+            ids = db.candidates_for_name(norrlog_core::spell::base_spell_name(name));
+        }
+        ids.iter().filter_map(|id| db.get(*id)).collect()
+    }
+
+    /// A spell's recast in seconds, when the spell file gives one. An AA's
+    /// spell gives 0; the tracker learns those.
+    fn spell_recast(&self, name: &str) -> Option<i64> {
+        self.spells_named(name)
+            .iter()
+            .map(|s| i64::from(s.recast_ms / 1000))
+            .max()
+            .filter(|&r| r > 0)
+    }
+
+    fn spell_duration(&self, name: &str) -> Option<i64> {
+        let level = self.resolver.level();
+        self.spells_named(name)
+            .iter()
+            .map(|s| s.duration_seconds(level))
+            .max()
+            .filter(|&d| d > 0)
+    }
+
+    /// The class the character is playing: what it last stated, failing
+    /// that the strongest evidence.
+    fn active_class(&self) -> Option<norrlog_core::class::Class> {
+        let now = self.now();
+        self.classes.stated_class(now).or_else(|| {
+            self.classes
+                .current_trio(now, 24 * 3600)
+                .into_iter()
+                .next()
+                .map(|c| c.class)
+        })
+    }
+
+    /// The module for the class being played, unless it is switched off.
+    pub fn class_module(&self) -> Option<&norrlog_core::class_module::ClassModule> {
+        let class = self.active_class()?;
+        self.class_modules
+            .iter()
+            .find(|m| m.class == class)
+            .filter(|m| !self.class_modules_off.contains(m.class.name()))
+    }
+
+    /// Every module, whether it is on, and whether it is the one in use.
+    pub fn class_modules(&self) -> serde_json::Value {
+        let active = self.active_class();
+        let list: Vec<serde_json::Value> = self
+            .class_modules
+            .iter()
+            .map(|m| {
+                let mut v = serde_json::to_value(m).unwrap_or_default();
+                if let Some(o) = v.as_object_mut() {
+                    o.insert(
+                        "enabled".into(),
+                        (!self.class_modules_off.contains(m.class.name())).into(),
+                    );
+                    o.insert("active".into(), (active == Some(m.class)).into());
+                    o.insert("class".into(), m.class.name().into());
+                }
+                v
+            })
+            .collect();
+        serde_json::json!({ "modules": list })
+    }
+
+    /// Switch a class's module on or off. False when no class has that name.
+    pub fn set_class_module(&mut self, class: &str, enabled: bool) -> bool {
+        let Some(m) = self
+            .class_modules
+            .iter()
+            .find(|m| m.class.name().eq_ignore_ascii_case(class))
+        else {
+            return false;
+        };
+        let name = m.class.name().to_string();
+        if enabled {
+            self.class_modules_off.remove(&name);
+        } else {
+            self.class_modules_off.insert(name);
+        }
+        self.save_class_modules_off();
+        true
+    }
+
+    fn class_panel(
+        &self,
+        now: i64,
+        buffs: &[BuffInfo],
+        auras: &[BuffInfo],
+    ) -> Option<norrlog_api::ClassPanel> {
+        use norrlog_core::class_module::buff_matches;
+        let m = self.class_module()?;
+        let up = |name: &str| {
+            buffs
+                .iter()
+                .chain(auras)
+                .find(|b| buff_matches(name, &b.name))
+        };
+        let watched = m
+            .buffs
+            .iter()
+            .map(|w| {
+                let b = up(&w.name);
+                norrlog_api::WatchedBuff {
+                    name: w.name.clone(),
+                    buff: b.map(|b| b.name.clone()),
+                    remaining: b.and_then(|b| b.remaining),
+                    warn: w.warn,
+                }
+            })
+            .collect();
+        let slots = m
+            .slots
+            .iter()
+            .map(|s| {
+                let b = s.any_of.iter().find_map(|n| up(n));
+                norrlog_api::SlotState {
+                    label: s.label.clone(),
+                    running: b.map(|b| b.name.clone()),
+                    remaining: b.and_then(|b| b.remaining),
+                    empty: s.empty.clone(),
+                }
+            })
+            .collect();
+        let cooldowns = m
+            .cooldowns
+            .iter()
+            .map(|c| norrlog_api::CooldownRow {
+                // The module's name, without the rank: shorter, and the same
+                // whichever rank the character has trained.
+                state: norrlog_core::class_module::CooldownState {
+                    name: c.name.clone(),
+                    ..self.cooldowns.state(&c.name, now)
+                },
+                group: c.group.clone(),
+            })
+            .collect();
+        let panel = m.panel.clone();
+        let mut out = norrlog_api::ClassPanel {
+            class: m.class.name().to_string(),
+            about: m.about.clone(),
+            buffs: watched,
+            slots,
+            cooldowns,
+            panel: panel.clone(),
+            ..Default::default()
+        };
+        match panel.as_deref() {
+            Some("melody") => out.melody = self.melody.state(now),
+            Some("on_targets") => {
+                out.on_targets = self
+                    .on_others
+                    .report(now)
+                    .into_iter()
+                    .filter(|o| o.category == "detrimental" || o.category == "damage")
+                    .collect();
+            }
+            Some("backstab") => out.backstab = self.ability_share("backstab"),
+            _ => {}
+        }
+        Some(out)
+    }
+
+    /// One ability's part of your damage in the fight going on, or failing
+    /// that the last one.
+    fn ability_share(&self, ability: &str) -> Option<norrlog_api::AbilityShare> {
+        let (enc, live) = match self.tracker.current() {
+            Some(e) => (e, true),
+            None => (self.encounters.last()?, false),
+        };
+        let you = enc.actors.get("you")?;
+        let a = you.by_ability.get(ability)?;
+        Some(norrlog_api::AbilityShare {
+            ability: ability.to_string(),
+            damage: a.total,
+            hits: a.hits,
+            crits: a.crits,
+            share: if you.damage_done > 0 {
+                a.total as f64 / you.damage_done as f64
+            } else {
+                0.0
+            },
+            live,
+        })
+    }
+
+    fn class_modules_path() -> Option<std::path::PathBuf> {
+        crate::paths::config_file("class-modules.json")
+    }
+
+    fn save_class_modules_off(&self) {
+        let Some(path) = Self::class_modules_path() else {
+            return;
+        };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let json = serde_json::json!({ "off": self.class_modules_off });
+        if let Ok(text) = serde_json::to_string_pretty(&json) {
+            let _ = std::fs::write(&path, text);
+        }
+    }
+
+    fn load_class_modules_off(&mut self) {
+        let Some(path) = Self::class_modules_path() else {
+            return;
+        };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        #[derive(serde::Deserialize)]
+        struct Saved {
+            #[serde(default)]
+            off: std::collections::BTreeSet<String>,
+        }
+        match serde_json::from_str::<Saved>(&text) {
+            Ok(s) => self.class_modules_off = s.off,
+            Err(_) => eprintln!("[norrlogd] class-modules.json is unreadable; ignoring it"),
         }
     }
 
@@ -3854,13 +4155,13 @@ impl Engine {
             beneficial: b.beneficial,
             name: b.name,
         };
-        let buffs = self
+        let buffs: Vec<BuffInfo> = self
             .resolver
             .active_buffs(now)
             .into_iter()
             .map(to_info)
             .collect();
-        let auras = self
+        let auras: Vec<BuffInfo> = self
             .resolver
             .active_auras(now)
             .into_iter()
@@ -3872,6 +4173,7 @@ impl Engine {
             .into_iter()
             .map(to_info)
             .collect();
+        let class_panel = self.class_panel(now, &buffs, &auras);
 
         // Include the fight in progress. Counting only completed encounters
         // leaves every headline figure frozen for the whole of a long boss
@@ -3974,6 +4276,7 @@ impl Engine {
                 .alerts
                 .since(self.alerts.seq().saturating_sub(SNAPSHOT_ALERTS)),
             alert_seq: self.alerts.seq(),
+            class_panel,
         }
     }
 }

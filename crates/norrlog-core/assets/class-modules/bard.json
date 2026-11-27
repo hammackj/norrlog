@@ -1,0 +1,28 @@
+{
+  "class": "Bard",
+  "about": "Your melody and when each song drops, Selo's, and the song and AA timers.",
+  "panel": "melody",
+  "buffs": [
+    { "name": "Selo's", "warn": true },
+    { "name": "Fierce Eye" },
+    { "name": "Quick Time" }
+  ],
+  "cooldowns": [
+    { "name": "Fierce Eye", "group": "burn" },
+    { "name": "Quick Time", "group": "burn" },
+    { "name": "Funeral Dirge", "group": "burn" },
+    { "name": "Bladed Song", "group": "burn" },
+    { "name": "Cacophony", "group": "burn" },
+    { "name": "Thousand Blades", "group": "burn" },
+    { "name": "Lyrical Prankster", "group": "utility" },
+    { "name": "Song of Stone", "group": "utility" },
+    { "name": "Boastful Bellow", "group": "utility" },
+    { "name": "Reflexive Rebuke", "group": "utility" }
+  ],
+  "alerts": [
+    { "id": "class-bard-melody", "name": "Melody interrupted", "trigger": { "type": "contains", "text": "Your melody has been interrupted" }, "sound": "buzz" },
+    { "id": "class-bard-selo", "name": "Selo's fading", "trigger": { "type": "buff_expiring", "seconds": 10, "name": "Selo's" }, "sound": "chime" },
+    { "id": "class-bard-fierce", "name": "Fierce Eye ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Fierce Eye" }, "sound": "blip" },
+    { "id": "class-bard-quicktime", "name": "Quick Time ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Quick Time" }, "sound": "blip" }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "class": "Shaman",
+  "about": "Slows, malos and dots on what you are fighting, your group buffs, and cannibalize and the AA timers.",
+  "panel": "on_targets",
+  "buffs": [
+    { "name": "Talisman of Unity", "warn": true },
+    { "name": "Union of Spirits" },
+    { "name": "Ancestral Aid" },
+    { "name": "Ancestral Guard" }
+  ],
+  "cooldowns": [
+    { "name": "Wind of Malaise", "group": "debuff" },
+    { "name": "Chaotic Bloodcurse", "group": "debuff" },
+    { "name": "Virulent Paralysis", "group": "debuff" },
+    { "name": "Cannibalization", "group": "utility" },
+    { "name": "Spirit Guardian", "group": "utility" },
+    { "name": "Union of Spirits", "group": "utility" },
+    { "name": "Ancestral Guardian Spirit", "group": "utility" },
+    { "name": "Soothsayer's Intervention", "group": "heal" },
+    { "name": "Spiritual Shower", "group": "heal" },
+    { "name": "Reckless Mending", "group": "heal" },
+    { "name": "Rabid Bear", "group": "burn" },
+    { "name": "Communion of the Cheetah", "group": "utility" }
+  ],
+  "alerts": [
+    { "id": "class-shaman-slow", "name": "Slow resisted", "trigger": { "type": "signal", "kind": "spell_resisted", "name": "Swarm" }, "sound": "buzz" },
+    { "id": "class-shaman-talisman", "name": "Talisman of Unity fading", "trigger": { "type": "buff_expiring", "seconds": 30, "name": "Talisman of Unity" }, "sound": "chime" },
+    { "id": "class-shaman-canni", "name": "Cannibalization ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Cannibalization" }, "sound": "blip" },
+    { "id": "class-shaman-guardian", "name": "Spirit Guardian ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Spirit Guardian" }, "sound": "blip" }
+  ]
+}

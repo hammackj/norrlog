@@ -1,6 +1,6 @@
 //! Dashboard: the Combat box (one fight, the session or this zone, by
-//! damage, healing or damage taken), your spells running on others, the
-//! week's lockouts and Sky progress by class.
+//! damage, healing or damage taken), the class module, your spells running
+//! on others, the week's lockouts and Sky progress by class.
 //!
 //! Every snapshot, whichever tab is open: the live fight is taken from it,
 //! `/api/session` is asked again (at most every 2 s, and only while Session
@@ -21,7 +21,9 @@ use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{h_flex, v_flex};
-use norrlog_api::{EncounterSummary, LockoutReport, OnOther, SessionReply, SkyReport, SpriteIcon};
+use norrlog_api::{
+    ClassPanel, EncounterSummary, LockoutReport, OnOther, SessionReply, SkyReport, SpriteIcon,
+};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -63,6 +65,9 @@ pub struct DashboardView {
     others_at: Instant,
     /// Where each of them ends, held steady between snapshots.
     others_ends: crate::steady::Ends,
+    /// The class module for the class being played, and when it arrived.
+    class_panel: Option<ClassPanel>,
+    class_at: Instant,
     /// Redraws five times a second while anything is counting down, so the
     /// bars glide.
     others_tick: Option<Task<()>>,
@@ -92,6 +97,8 @@ impl DashboardView {
             on_others: Vec::new(),
             others_at: Instant::now(),
             others_ends: Default::default(),
+            class_panel: None,
+            class_at: Instant::now(),
             others_tick: None,
             session: None,
             lockouts: None,
@@ -127,13 +134,16 @@ impl DashboardView {
         &mut self,
         current: Option<EncounterSummary>,
         on_others: Vec<OnOther>,
+        class_panel: Option<ClassPanel>,
         cx: &mut Context<Self>,
     ) {
         self.seen = true;
         self.current = current;
         self.on_others = on_others;
         self.others_at = Instant::now();
-        if self.on_others.is_empty() {
+        self.class_panel = class_panel;
+        self.class_at = self.others_at;
+        if self.on_others.is_empty() && self.class_panel.is_none() {
             self.others_tick = None;
         } else if self.others_tick.is_none() {
             self.others_tick = Some(cx.spawn(async move |this, cx| {
@@ -260,6 +270,11 @@ impl Render for DashboardView {
                     .gap_3()
                     .child(band("Combat", "what the parser makes of the fighting"))
                     .child(self.render_combat(cx))
+                    .when_some(self.class_panel.as_ref(), |d, p| {
+                        d.child(band(&p.class, &p.about)).child(lead().child(
+                            crate::class_panel::render(p, self.class_at.elapsed().as_secs_f64()),
+                        ))
+                    })
                     .child(band(
                         "On others",
                         "your heals over time, dots and slows, by target",

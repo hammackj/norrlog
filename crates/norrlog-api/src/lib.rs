@@ -1233,9 +1233,86 @@ pub struct GroupedAbility {
 // supplies where a component drops. Forage: `GET /api/forage`, moved here
 // from the daemon's record.
 
+pub use norrlog_core::class_module::{CooldownState, SongState};
 pub use norrlog_core::drops::{DropReport, DropSighting, ItemDrops};
 pub use norrlog_core::game::Game;
 pub use norrlog_core::on_others::OnOther;
+
+/// What the class module for the character's class shows: the buffs it keeps
+/// up, the abilities it times, and its own panel. Carried on the snapshot as
+/// `class_panel`, absent when the class has no module or it is switched off.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ClassPanel {
+    pub class: String,
+    pub about: String,
+    #[serde(default)]
+    pub buffs: Vec<WatchedBuff>,
+    #[serde(default)]
+    pub slots: Vec<SlotState>,
+    #[serde(default)]
+    pub cooldowns: Vec<CooldownRow>,
+    /// Which of the panels below this class has: "melody", "backstab",
+    /// "on_targets".
+    #[serde(default)]
+    pub panel: Option<String>,
+    #[serde(default)]
+    pub melody: Vec<SongState>,
+    /// Your slows, malos and dots on whatever you are fighting.
+    #[serde(default)]
+    pub on_targets: Vec<OnOther>,
+    #[serde(default)]
+    pub backstab: Option<AbilityShare>,
+}
+
+/// A buff the module keeps up, and whether it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WatchedBuff {
+    /// As the module names it, without a rank.
+    pub name: String,
+    /// The buff that matched, rank and all, when one is up.
+    #[serde(default)]
+    pub buff: Option<String>,
+    #[serde(default)]
+    pub remaining: Option<i64>,
+    /// Shown as a warning while it is not up.
+    #[serde(default)]
+    pub warn: bool,
+}
+
+/// One of several buffs that run one at a time, and which is running.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SlotState {
+    pub label: String,
+    #[serde(default)]
+    pub running: Option<String>,
+    #[serde(default)]
+    pub remaining: Option<i64>,
+    #[serde(default)]
+    pub empty: String,
+}
+
+/// An ability's timer, with the module's grouping.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CooldownRow {
+    #[serde(flatten)]
+    pub state: CooldownState,
+    #[serde(default)]
+    pub group: String,
+}
+
+/// One ability's part of your damage in a fight.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AbilityShare {
+    pub ability: String,
+    pub damage: u64,
+    pub hits: u64,
+    pub crits: u64,
+    /// Of your damage in the fight, 0..1.
+    pub share: f64,
+    /// Whether the fight is still going.
+    #[serde(default)]
+    pub live: bool,
+}
 pub use norrlog_core::tradeskill::{
     ComponentUse, CostBasis, CostComponent, CraftRecord, ItemPrice, LearnedRecipe, RecipeCost,
     RecipeSpend, SkillCost, SkillProgress, SkillSegment, TradeskillReport, VendorPrice,

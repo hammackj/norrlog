@@ -62,6 +62,8 @@ pub enum Signal<'a> {
     /// A tracked buff is close to expiring. Emitted once per crossing; see
     /// [`AlertBook::on_buffs`].
     BuffExpiring { name: &'a str, remaining: i64 },
+    /// One of your abilities came back. Emitted once per use.
+    AbilityReady { name: &'a str },
 }
 
 impl Signal<'_> {
@@ -71,6 +73,7 @@ impl Signal<'_> {
             Signal::CharmResisted { .. } => SignalKind::CharmResisted,
             Signal::BossKilled { .. } => SignalKind::BossKilled,
             Signal::BuffExpiring { .. } => SignalKind::BuffExpiring,
+            Signal::AbilityReady { .. } => SignalKind::AbilityReady,
         }
     }
 
@@ -83,6 +86,7 @@ impl Signal<'_> {
             Signal::CharmResisted { target, .. } => target,
             Signal::BossKilled { boss } => boss,
             Signal::BuffExpiring { name, .. } => name,
+            Signal::AbilityReady { name } => name,
         }
     }
 
@@ -102,6 +106,7 @@ impl Signal<'_> {
             Signal::CharmResisted { target, how } => format!("Charm {how}: {}", named(target)),
             Signal::BossKilled { boss } => format!("Killed {boss}"),
             Signal::BuffExpiring { name, remaining } => format!("{name} — {remaining}s left"),
+            Signal::AbilityReady { name } => format!("{name} is ready"),
         }
     }
 }
@@ -137,6 +142,8 @@ pub enum SignalKind {
     Achievement,
     /// A tracked buff is running out. The subject is the buff.
     BuffExpiring,
+    /// One of your abilities is ready again. The subject is the ability.
+    AbilityReady,
 }
 
 impl SignalKind {
@@ -149,6 +156,7 @@ impl SignalKind {
                 | SignalKind::CharmResisted
                 | SignalKind::BossKilled
                 | SignalKind::BuffExpiring
+                | SignalKind::AbilityReady
         )
     }
 }

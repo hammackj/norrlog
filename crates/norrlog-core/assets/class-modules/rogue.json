@@ -1,0 +1,37 @@
+{
+  "class": "Rogue",
+  "about": "Weapon poison, the running discipline, backstab's share of the fight, and the strike timers.",
+  "panel": "backstab",
+  "buffs": [
+    { "name": "Bite of the Shissar Poison", "warn": true },
+    { "name": "Shadow's Flanking" },
+    { "name": "Thief's Eyes" }
+  ],
+  "slots": [
+    { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
+  ],
+  "cooldowns": [
+    { "name": "Mayhem", "group": "rotation" },
+    { "name": "Trickery", "group": "rotation" },
+    { "name": "Invidious Puncture", "group": "rotation" },
+    { "name": "Vindictive Puncture", "group": "rotation" },
+    { "name": "Queseris' Dagger", "group": "rotation" },
+    { "name": "Obfuscated Blade", "group": "rotation" },
+    { "name": "Carve", "group": "rotation" },
+    { "name": "Veiled Blade", "group": "rotation" },
+    { "name": "Pinpoint Fault", "group": "rotation" },
+    { "name": "Jugular Hew", "group": "rotation" },
+    { "name": "Twisted Shank", "group": "rotation" },
+    { "name": "Ligament Slice", "group": "rotation" },
+    { "name": "Twisted Chance Discipline", "group": "burn" },
+    { "name": "Frenzied Stabbing Discipline", "group": "burn" },
+    { "name": "Crinotoxin Discipline", "group": "burn" },
+    { "name": "Chelicerae Discipline", "group": "burn" },
+    { "name": "Reciprocal Weapons", "group": "burn" }
+  ],
+  "alerts": [
+    { "id": "class-rogue-poison", "name": "Weapon poison fading", "trigger": { "type": "buff_expiring", "seconds": 30, "name": "Bite of the Shissar Poison" }, "sound": "chime" },
+    { "id": "class-rogue-twisted", "name": "Twisted Chance ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Twisted Chance Discipline" }, "sound": "blip" },
+    { "id": "class-rogue-frenzied", "name": "Frenzied Stabbing ready", "trigger": { "type": "signal", "kind": "ability_ready", "name": "Frenzied Stabbing Discipline" }, "sound": "blip" }
+  ]
+}

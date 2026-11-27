@@ -64,6 +64,7 @@ const SIGNALS: &[(SignalKind, &str)] = &[
     (SignalKind::SpellResisted, "your spell was resisted"),
     (SignalKind::TaskUpdated, "a task advanced"),
     (SignalKind::Achievement, "an achievement landed"),
+    (SignalKind::AbilityReady, "an ability is ready again"),
 ];
 
 const SOUNDS: &[(Sound, &str)] = &[
@@ -91,6 +92,7 @@ fn signal_label(k: SignalKind) -> &'static str {
         SignalKind::TaskUpdated => "a task advanced",
         SignalKind::Achievement => "an achievement",
         SignalKind::BuffExpiring => "buff_expiring",
+        SignalKind::AbilityReady => "an ability is ready",
     }
 }
 

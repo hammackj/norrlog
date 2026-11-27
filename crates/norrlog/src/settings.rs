@@ -97,6 +97,10 @@ pub struct SettingsView {
     exp_status: String,
     /// Effects on you now and those already marked, with their marks.
     marks: Vec<MarkRow>,
+    /// The class modules, and the ids of the alert rules already set up, so
+    /// a module's presets show whether they have been taken.
+    modules: Vec<ModuleRow>,
+    alert_ids: std::collections::HashSet<String>,
     /// Why the last theme or scale change could not be saved.
     display_err: Option<String>,
     /// Bumped by every status message, so a timer clears only its own.
@@ -198,6 +202,8 @@ impl SettingsView {
             cfg_status: String::new(),
             exp_status: String::new(),
             marks: Vec::new(),
+            modules: Vec::new(),
+            alert_ids: Default::default(),
             display_err: None,
             cfg_gen: 0,
             exp_gen: 0,
@@ -258,6 +264,7 @@ impl SettingsView {
             if self.visible {
                 self.load_status(cx);
                 self.load_marks(cx);
+                self.load_modules(cx);
             }
         } else {
             self.logs = None;
@@ -275,7 +282,60 @@ impl SettingsView {
             self.load_history(cx);
             self.load_status(cx);
             self.load_marks(cx);
+            self.load_modules(cx);
         }
+    }
+
+    /// The class modules, and which alert rules exist.
+    fn load_modules(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.track(cx.spawn(async move |this, cx| {
+            let modules = api.get::<ModulesReply>("/api/class-modules".into()).await;
+            let alerts = api.get::<serde_json::Value>("/api/alerts".into()).await;
+            let _ = this.update(cx, |v, cx| {
+                if let Ok(m) = modules {
+                    v.modules = m.modules;
+                }
+                if let Ok(a) = alerts {
+                    v.alert_ids = a
+                        .get("rules")
+                        .and_then(|r| r.as_array())
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|r| r.get("id").and_then(|i| i.as_str()))
+                        .map(str::to_string)
+                        .collect();
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    fn set_module(&mut self, class: String, enabled: bool, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.track(cx.spawn(async move |this, cx| {
+            let body = serde_json::json!({ "class": class, "enabled": enabled });
+            let _ = api.post_json("/api/class-modules".into(), body).await;
+            let _ = this.update(cx, |v, cx| v.load_modules(cx));
+        }));
+    }
+
+    /// Set up a module's preset alert, or take it away again.
+    fn take_preset(&mut self, rule: norrlog_api::AlertRule, take: bool, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.track(cx.spawn(async move |this, cx| {
+            let _ = if take {
+                api.post_json("/api/alerts".into(), serde_json::json!(rule))
+                    .await
+            } else {
+                api.post_json(
+                    "/api/alerts/delete".into(),
+                    serde_json::json!({ "id": rule.id }),
+                )
+                .await
+            };
+            let _ = this.update(cx, |v, cx| v.load_modules(cx));
+        }));
     }
 
     /// What is on you now, and what is marked: a mark is set while the
@@ -792,6 +852,26 @@ const THEME_HINT: &str = "The default matches eqldb and hammackj.com, so the too
     this window; the overlay keeps its own palette, tuned against game footage rather than a desktop.";
 const SCALE_HINT: &str =
     "Scales the whole window, text and spacing alike, to taste. Applies immediately.";
+const MODULES_HINT: &str = "A module shows on the Dashboard while you play its class: the \
+buffs to keep up, the ability timers and the class's own panel. An added alert is an ordinary \
+rule on the Alerts tab, to change or switch off there.";
+
+/// `/api/class-modules`.
+#[derive(serde::Deserialize)]
+struct ModulesReply {
+    modules: Vec<ModuleRow>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+struct ModuleRow {
+    class: String,
+    about: String,
+    enabled: bool,
+    active: bool,
+    #[serde(default)]
+    alerts: Vec<norrlog_api::AlertRule>,
+}
+
 const MARKS_HINT: &str = "How the overlay lists an effect. Auto leaves it to detection, \
 which recognises an aura or song only after it has pulsed a few times. Aura lists it \
 with auras from the start, never counting down; Until zoned shows it as permanent. \
@@ -886,6 +966,7 @@ impl Render for SettingsView {
                             .child(self.render_display(cx))
                             .children(self.render_quests(cx))
                             .child(self.render_updates(cx))
+                            .child(self.render_modules(cx))
                             .child(self.render_marks(cx))
                             .child(self.render_export(cx))
                             .child(self.overlay.clone()),
@@ -1372,6 +1453,68 @@ impl SettingsView {
     /// Declare an effect an aura or until-zoned, for the overlay's buff
     /// panels. Detection gets there on its own, but late: a song is not known
     /// for an aura until it has pulsed a few times.
+    /// Each class's module, on or off, and the alerts it comes with.
+    fn render_modules(&self, cx: &mut Context<Self>) -> Div {
+        let mut list = v_flex().gap_3();
+        if self.modules.is_empty() {
+            list = list.child(hint("Loading…"));
+        }
+        for (i, m) in self.modules.iter().enumerate() {
+            let class = m.class.clone();
+            let mut head =
+                h_flex().gap_2().items_center().child(
+                    Checkbox::new(SharedString::from(format!("module-{i}")))
+                        .label(m.class.clone())
+                        .checked(m.enabled)
+                        .on_click(cx.listener(move |v, on: &bool, _, cx| {
+                            v.set_module(class.clone(), *on, cx)
+                        })),
+                );
+            if m.active {
+                head = head.child(
+                    div()
+                        .text_xs()
+                        .text_color(hex(OK))
+                        .child("the class you are playing"),
+                );
+            }
+            let mut presets = v_flex().gap_1().pl_6();
+            for (j, rule) in m.alerts.iter().enumerate() {
+                let taken = self.alert_ids.contains(&rule.id);
+                let r = rule.clone();
+                presets = presets.child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_sm()
+                                .text_color(hex(if taken { TEXT } else { MUTED }))
+                                .child(rule.name.clone()),
+                        )
+                        .child(
+                            Button::new(SharedString::from(format!("preset-{i}-{j}")))
+                                .label(if taken { "Remove" } else { "Add alert" })
+                                .xsmall()
+                                .when(taken, |b| b.ghost())
+                                .on_click(cx.listener(move |v, _, _, cx| {
+                                    v.take_preset(r.clone(), !taken, cx)
+                                })),
+                        ),
+                );
+            }
+            list = list.child(
+                v_flex()
+                    .gap_1()
+                    .child(head)
+                    .child(div().pl_6().child(hint(m.about.clone())))
+                    .child(presets),
+            );
+        }
+        card("Class modules").child(list).child(hint(MODULES_HINT))
+    }
+
     fn render_marks(&self, cx: &mut Context<Self>) -> Div {
         let mut list = v_flex().gap_1();
         if self.marks.is_empty() {

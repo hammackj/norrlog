@@ -17,6 +17,7 @@ mod api;
 mod bestiary;
 mod character;
 mod charts;
+mod class_panel;
 mod classes;
 mod config;
 mod daemon;

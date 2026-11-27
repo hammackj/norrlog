@@ -69,6 +69,7 @@ enum RuleId {
     GroupJoined,
     GroupLeft,
     Activated,
+    YouActivated,
     OthersLooted,
     LevelUp,
     WhoEntry,
@@ -542,6 +543,8 @@ static RULES: &[(RuleId, &str)] = &[
         RuleId::Activated,
         r"^(?P<who>[^ ].*?) activates (?P<ability>.+?)\.$",
     ),
+    // "You activate Drunken Monkey Style." Starts the ability's timer.
+    (RuleId::YouActivated, r"^You activate (?P<ability>.+?)\.$"),
     // "--Garrow has looted a Riven Arcana Crystal from a magma snail's
     // corpse.--" Someone else's loot. Read for who loots: a player does, and
     // a mercenary or a pet never does.
@@ -1447,6 +1450,10 @@ impl Parser {
                 },
                 RuleId::Activated => Event::Activated {
                     source: self.actor(g("who").unwrap_or_default()),
+                    ability: g("ability").unwrap_or_default().to_string(),
+                },
+                RuleId::YouActivated => Event::Activated {
+                    source: Actor::You,
                     ability: g("ability").unwrap_or_default().to_string(),
                 },
                 RuleId::OthersLooted => Event::OthersLooted {
@@ -3160,6 +3167,17 @@ mod tests {
         match p().parse_body("Trux says, 'need to be in a town no to guild leader'") {
             Event::Chat { .. } => {}
             other => panic!("expected chat, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn your_own_ability_is_an_activation_by_you() {
+        match p().parse_body("You activate Drunken Monkey Style.") {
+            Event::Activated { source, ability } => {
+                assert!(source.is_you());
+                assert_eq!(ability, "Drunken Monkey Style");
+            }
+            other => panic!("{other:?}"),
         }
     }
 
