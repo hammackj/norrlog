@@ -32,6 +32,12 @@ overlay.
 - **Tradeskills.** Combines, skill-ups, what each recipe cost to raise.
 - **Classes.** Read from what the game states (`/who`, the class channel) and
   from the spells you cast.
+- **Class modules.** For a Monk, Bard, Rogue or Shaman, the Dashboard and
+  overlay show what that class watches: the buffs to keep up, ability and AA
+  timers (learnt from the game's own "You can use the ability again in"
+  lines), and a panel of the class's own (a bard's melody, a rogue's
+  backstab share, a shaman's slows and dots). Each comes with preset alerts,
+  added from Settings › Class modules.
 - A **Quest Tracker** tab with Plane of Sky quest progress, for EverQuest Legends. Settings › Quest Tracker turns it off.
 - **Fight detail.** Each fight's breakdown per ability, who cast what, the
   hits that landed before you died, and a one-line parse to paste into chat.
@@ -199,7 +205,7 @@ they are typed into Settings, for OBS they go on the URL:
 | `?idle=1` | Keep the last fight on screen between pulls |
 
 Panels: `meter`, `dps`, `outgoing`, `incoming`, `xp`, `heals`, `taken`,
-`auras`, `buffs`, `debuffs`, `others`, `fct`, `motes`, `charm`, `sky`, `apps`. Several
+`auras`, `buffs`, `class`, `debuffs`, `others`, `fct`, `motes`, `charm`, `sky`, `apps`. Several
 hide themselves when they have nothing to say. `others` lists your spells running
 on other people and mobs (a heal over time on each groupmate, your dots and
 slows) with a countdown per target. The countdown starts from the spell file's

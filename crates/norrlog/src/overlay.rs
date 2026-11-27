@@ -567,7 +567,10 @@ impl OverlayView {
                     .timer(Duration::from_millis(200))
                     .await;
                 let Ok(()) = this.update(cx, |v, cx| {
-                    if ["buffs", "debuffs", "others"].iter().any(|p| v.opts.has(p)) {
+                    if ["buffs", "debuffs", "others", "class"]
+                        .iter()
+                        .any(|p| v.opts.has(p))
+                    {
                         cx.notify();
                     }
                 }) else {
@@ -915,7 +918,7 @@ impl OverlayView {
         // The page's fixed order, whatever order `panels=` names them in.
         for p in [
             "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "fct", "charm", "apps", "sky",
+            "debuffs", "others", "buffs", "class", "fct", "charm", "apps", "sky",
         ] {
             // Motes and Sky are Legends'; live EverQuest has neither.
             if !o.has(p) || !crate::features::panel_shown(p) {
@@ -946,6 +949,7 @@ impl OverlayView {
                 "others" => Some(self.others(snap)),
                 "fct" => Some(self.combat_text()),
                 "buffs" => Some(self.buffs(snap)),
+                "class" => self.class_panel(snap),
                 "charm" => self.charm_panel(),
                 "dps" => self.dps_panel(snap),
                 "outgoing" => self.outgoing(snap),
@@ -1308,6 +1312,93 @@ impl OverlayView {
     }
 
     /// `renderDebuffs`.
+    /// The class module, cut to what wants a glance mid-fight: a kept-up
+    /// buff that is missing or about to drop, what is running in a slot, the
+    /// ability timers the log has seen, and the bard's next song due.
+    fn class_panel(&self, snap: &Value) -> Option<Div> {
+        let p: norrlog_api::ClassPanel =
+            serde_json::from_value(snap.get("class_panel")?.clone()).ok()?;
+        let el = self.elapsed();
+        let left = |r: Option<i64>| r.map(|r| (r as f64 - el).max(0.));
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let name = |t: &str, c: u32| div().text_color(gpui::rgb(c)).child(t.to_string());
+        for b in &p.buffs {
+            match (&b.buff, left(b.remaining)) {
+                (None, _) if b.warn => rows.push(
+                    bar_row(
+                        name(&b.name, ENEMY),
+                        vec![("missing".into(), ENEMY)],
+                        1.,
+                        rgba_of(ENEMY, 0.35),
+                        1.,
+                    )
+                    .into_any_element(),
+                ),
+                (Some(_), Some(l)) if l > 0. && l <= 10. => rows.push(
+                    bar_row(
+                        name(&b.name, TEXT),
+                        vec![(dur(l), ENEMY)],
+                        l / 10.,
+                        rgba_of(ACCENT, 0.35),
+                        1.,
+                    )
+                    .into_any_element(),
+                ),
+                _ => {}
+            }
+        }
+        for s in &p.slots {
+            if let Some(run) = &s.running {
+                let t = left(s.remaining).map(dur).unwrap_or_default();
+                rows.push(
+                    bar_row(
+                        name(run, ACCENT),
+                        vec![(t, TEXT)],
+                        1.,
+                        rgba_of(ACCENT, 0.2),
+                        1.,
+                    )
+                    .into_any_element(),
+                );
+            }
+        }
+        let mut ready = 0;
+        for c in &p.cooldowns {
+            let s = &c.state;
+            let Some(l) = left(s.ready_in) else { continue };
+            let (t, colour, share, bar) = if l <= 0. {
+                ready += 1;
+                ("ready".to_string(), HEAL, 1., rgba_of(HEAL, 0.3))
+            } else {
+                let share = s
+                    .recast
+                    .filter(|&r| r > 0)
+                    .map_or(0., |r| 1. - l / r as f64);
+                (dur(l), TEXT, share, rgba_of(WASH, 0.12))
+            };
+            rows.push(
+                bar_row(name(&s.name, TEXT), vec![(t, colour)], share, bar, 1.).into_any_element(),
+            );
+        }
+        if let Some(next) = p.melody.iter().max_by_key(|s| s.sung_ago) {
+            rows.push(
+                bar_row(
+                    name(&format!("Next: {}", next.name), ACCENT),
+                    vec![(format!("{} ago", dur(next.sung_ago as f64 + el)), DIM)],
+                    0.,
+                    rgba_of(WASH, 0.),
+                    1.,
+                )
+                .into_any_element(),
+            );
+        }
+        if rows.is_empty() {
+            rows.push(empty("Nothing used yet"));
+        }
+        let meta = (ready > 0).then(|| format!("**{ready}** ready"));
+        Some(panel(p.class.clone(), meta, false, rows))
+    }
+
     fn debuffs(&self, snap: &Value) -> Div {
         let list = self.timed(snap, "debuffs");
         if list.is_empty() {

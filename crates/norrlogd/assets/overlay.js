@@ -121,6 +121,10 @@
     debuffs: document.getElementById("debuffs"),
     buffPanel: document.getElementById("buff-panel"),
     buffs: document.getElementById("buffs"),
+    classPanel: document.getElementById("class-panel"),
+    classTitle: document.getElementById("class-title"),
+    classMeta: document.getElementById("class-meta"),
+    classRows: document.getElementById("class-rows"),
     charmPanel: document.getElementById("charm-panel"),
     charmMeta: document.getElementById("charm-meta"),
     charmRows: document.getElementById("charm-rows"),
@@ -701,6 +705,7 @@
     renderOthers(snap.on_others || []);
     if (opt.panels.includes("fct")) renderCombatText(snap);
     renderBuffs(snap.buffs || []);
+    renderClass(snap.class_panel);
     // `live: false` is the daemon still reading the log's backlog, not a lost
     // connection: say so, since a long log can take a minute.
     if (snap.live === false) el.status.textContent = "Reading the log…";
@@ -1171,6 +1176,52 @@
         </div>`;
       })
       .join("");
+  }
+
+  /* The class module, cut to what wants a glance mid-fight: a kept-up buff
+     that is missing or about to drop, what is running in a slot, the ability
+     timers the log has seen, and the bard's next song due. Hidden while the
+     class being played has no module, or it is switched off. */
+  function renderClass(p) {
+    const on = opt.panels.includes("class") && !!p;
+    el.classPanel.classList.toggle("hidden", !on);
+    if (!on) return;
+    el.classTitle.textContent = p.class;
+    const row = (cls, pct, name, time) =>
+      `<div class="buff ${cls}" style="--remain:${pct.toFixed(1)}%">
+        <span class="bname">${name}</span><span class="btime">${time}</span>
+      </div>`;
+    const out = [];
+    for (const b of p.buffs || []) {
+      const left = steady(`c:b:${b.name}`, b.remaining);
+      if (!b.buff && b.warn) out.push(row("critical urgent", 100, esc(b.name), "missing"));
+      else if (b.buff && left != null && left > 0 && left <= 10)
+        out.push(row("cat-buff urgent", (left / 10) * 100, esc(b.name), dur(left)));
+    }
+    for (const s of p.slots || []) {
+      if (!s.running) continue;
+      const left = steady(`c:s:${s.label}`, s.remaining);
+      out.push(row("cat-buff", 100, esc(s.running), left == null ? "" : dur(left)));
+    }
+    let ready = 0;
+    for (const c of p.cooldowns || []) {
+      if (c.ready_in == null) continue;
+      const left = steady(`c:c:${c.name}`, c.ready_in);
+      if (left <= 0) {
+        ready += 1;
+        out.push(row("cat-heal", 100, esc(c.name), "ready"));
+      } else {
+        const pct = c.recast > 0 ? Math.max(0, Math.min(100, (1 - left / c.recast) * 100)) : 0;
+        out.push(row("", pct, esc(c.name), dur(left)));
+      }
+    }
+    const melody = p.melody || [];
+    if (melody.length) {
+      const next = melody.reduce((a, b) => (b.sung_ago > a.sung_ago ? b : a));
+      out.push(row("cat-buff", 0, `Next: ${esc(next.name)}`, `${dur(next.sung_ago)} ago`));
+    }
+    el.classMeta.innerHTML = ready ? `<b>${ready}</b> ready` : "";
+    el.classRows.innerHTML = out.length ? out.join("") : '<div class="empty">Nothing used yet</div>';
   }
 
   // ---- connection -------------------------------------------------------
