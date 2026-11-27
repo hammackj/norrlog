@@ -217,6 +217,23 @@ pub struct Store {
     server: String,
 }
 
+/// The SQL form of `norrlog_core::zone::is_rule_notice`: a "zone" that is
+/// one of the client's other "You have entered ..." sentences. A test holds
+/// the two to the same answers.
+fn notice_sql(col: &str) -> String {
+    format!(
+        "({col} GLOB 'a *' OR {col} GLOB 'an *' \
+         OR {col} GLOB 'the * stance' \
+         OR ({col} GLOB 'the * stance *' AND {col} NOT GLOB 'the * stance * *'))"
+    )
+}
+
+/// A coarse prefilter for the `zones` lists (`|`-joined, or a JSON array):
+/// every list holding a notice matches, and `is_rule_notice` then decides
+/// name by name.
+const ZONES_MAY_HOLD_NOTICE: &str =
+    "(zones LIKE '%area%' OR zones LIKE '%zone %' OR zones LIKE '%stance%')";
+
 impl Store {
     /// Open (creating if needed) the history database, scoped to one character
     /// on one server. There is no unscoped open: every read and write has to
@@ -255,6 +272,7 @@ impl Store {
         if !inferred.is_empty() || s.repairs_pending()? {
             s.back_up_before_repair(path)?;
         }
+        s.reread_logs_with_notice_zones_once()?;
         s.repair_rule_notice_zones()?;
         s.drop_graded_duplicates()?;
         s.repair_inferred_group_mode(&inferred)?;
@@ -289,6 +307,63 @@ impl Store {
     /// drake" beside "a leaf drake", from builds before the name kept its
     /// article. The merge folds the two into one creature and adds their
     /// kills, so each such creature showed twice its kills.
+    /// Read again every log that filed something under a notice, once.
+    ///
+    /// The repair below can only drop a notice's rows or blank their zone:
+    /// nothing in the database says where a stretch filed under "the Drunken
+    /// Monkey stance adequately" really was, nor that a fight cut in two by
+    /// it was one fight. The log says both, and the parser now reads it
+    /// right, so the logs it touched are read again from the start. It runs
+    /// before the repair, which removes the evidence of which logs they were.
+    fn reread_logs_with_notice_zones_once(&mut self) -> Result<()> {
+        const NAME: &str = "reread-logs-with-notice-zones";
+        let tx = self.conn.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS store_repairs (
+                name TEXT PRIMARY KEY,
+                at   INTEGER NOT NULL
+            )",
+        )?;
+        let done: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM store_repairs WHERE name = ?1)",
+            [NAME],
+            |r| r.get(0),
+        )?;
+        if !done {
+            let touched = [
+                "npc_profiles",
+                "item_drop_places",
+                "forage",
+                "markers",
+                "faction_hits",
+            ]
+            .iter()
+            .map(|t| format!("SELECT source FROM {t} WHERE {}", notice_sql("zone")))
+            .collect::<Vec<_>>()
+            .join(" UNION ");
+            let n = tx.execute(
+                &format!("UPDATE sources SET bytes = 0 WHERE bytes > 0 AND path IN ({touched})"),
+                [],
+            )?;
+            if n > 0 {
+                eprintln!(
+                    "[norrlogd] {n} log(s) will be read again: a line that is not a zone \
+                     was taken for one"
+                );
+            }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            tx.execute(
+                "INSERT INTO store_repairs (name, at) VALUES (?1, ?2)",
+                params![NAME, now],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     fn reread_logs_with_creatures_once(&mut self) -> Result<()> {
         self.reread_once(
             "reread-logs-with-creatures",
@@ -529,12 +604,7 @@ impl Store {
     /// Whether opening this history will change anything already on file:
     /// a place that is a rule announcement, or a graded drop counted twice.
     fn repairs_pending(&self) -> Result<bool> {
-        let notice = |col: &str| {
-            format!(
-                "({col} GLOB 'an area *' OR {col} GLOB 'a area *' \
-                 OR {col} GLOB 'an zone *' OR {col} GLOB 'a zone *')"
-            )
-        };
+        let notice = notice_sql;
         let mut checks: Vec<String> = [
             "npc_profiles",
             "npc_melee",
@@ -552,9 +622,7 @@ impl Store {
         .map(|t| format!("SELECT 1 FROM {t} WHERE {}", notice("zone")))
         .collect();
         for t in ["item_drops", "levels"] {
-            checks.push(format!(
-                "SELECT 1 FROM {t} WHERE zones LIKE '%area %' OR zones LIKE '%zone %'"
-            ));
+            checks.push(format!("SELECT 1 FROM {t} WHERE {ZONES_MAY_HOLD_NOTICE}"));
         }
         for q in &checks {
             if self
@@ -769,14 +837,7 @@ impl Store {
     /// were rewritten in place by any re-read, so only their zone value needs
     /// cleaning.
     fn repair_rule_notice_zones(&mut self) -> Result<()> {
-        // The SQL form of `norrlog_core::zone::is_rule_notice`; a test holds
-        // the two to the same answers.
-        fn notice(col: &str) -> String {
-            format!(
-                "({col} GLOB 'an area *' OR {col} GLOB 'a area *' \
-                 OR {col} GLOB 'an zone *' OR {col} GLOB 'a zone *')"
-            )
-        }
+        let notice = notice_sql;
         // Per-log tables with the zone in the key.
         const KEYED: &[&str] = &[
             "npc_profiles",
@@ -891,10 +952,9 @@ impl Store {
 
         // Sets of places, `|`-joined in item_drops and a JSON list in levels.
         let drops: Vec<(i64, String)> = {
-            let mut st = tx.prepare(
-                "SELECT rowid, zones FROM item_drops \
-                 WHERE zones LIKE '%area %' OR zones LIKE '%zone %'",
-            )?;
+            let mut st = tx.prepare(&format!(
+                "SELECT rowid, zones FROM item_drops WHERE {ZONES_MAY_HOLD_NOTICE}"
+            ))?;
             let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
@@ -911,10 +971,9 @@ impl Store {
             }
         }
         let levels: Vec<(i64, String)> = {
-            let mut st = tx.prepare(
-                "SELECT rowid, zones FROM levels \
-                 WHERE zones LIKE '%area %' OR zones LIKE '%zone %'",
-            )?;
+            let mut st = tx.prepare(&format!(
+                "SELECT rowid, zones FROM levels WHERE {ZONES_MAY_HOLD_NOTICE}"
+            ))?;
             let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
@@ -5738,16 +5797,19 @@ mod notice_repair_tests {
             "an",
             "an area",
             "An area where capitals differ",
+            "a safe area",
+            "the Drunken Monkey stance adequately",
+            "the Drunken Monkey stance",
+            "the Drunken Monkey stance quite badly",
+            "the Hall of Truth",
+            "the stance x",
             "",
         ] {
             let sql: bool = s
                 .conn
-                .query_row(
-                    "SELECT ?1 GLOB 'an area *' OR ?1 GLOB 'a area *'
-                         OR ?1 GLOB 'an zone *' OR ?1 GLOB 'a zone *'",
-                    params![z],
-                    |r| r.get(0),
-                )
+                .query_row(&format!("SELECT {}", notice_sql("?1")), params![z], |r| {
+                    r.get(0)
+                })
                 .unwrap();
             assert_eq!(sql, norrlog_core::zone::is_rule_notice(z), "{z:?}");
         }

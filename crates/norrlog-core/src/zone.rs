@@ -256,17 +256,36 @@ impl Zone {
     }
 }
 
-/// Whether a "zone" is one of the client's rule announcements rather than a
-/// place: "an area where Bind Affinity is allowed", from "You have entered an
-/// area where Bind Affinity is allowed."
+/// Whether a "zone" is one of the client's other "You have entered ..."
+/// sentences rather than a place:
+///
+/// - rule announcements: "an area where Bind Affinity is allowed", "a safe
+///   area";
+/// - a monk's stance: "the Drunken Monkey stance adequately", which the
+///   client writes mid-fight every time the discipline is used.
+///
+/// No place is named with a lowercase "a " or "an ", or ends "stance" plus at
+/// most one word; every zone string ever observed was checked
+/// (`assets/zones-observed.txt`). Lowercase "the" alone is not enough: "the
+/// Hall of Truth" is a real zone.
 ///
 /// The parser has read those lines as `ZoneRuleNotice` since the rule went in,
 /// so nothing new is filed under one. This exists for history written before
 /// then, which `norrlogd`'s store repairs on open. It matches what the parser
-/// rule captures: `an? (area|zone) ` at the start of the name.
+/// rule captures, and the store's SQL form says the same (a test holds them
+/// together).
 pub fn is_rule_notice(zone: &str) -> bool {
-    let rest = zone.strip_prefix("an ").or_else(|| zone.strip_prefix("a "));
-    rest.is_some_and(|r| r.starts_with("area ") || r.starts_with("zone "))
+    if zone.starts_with("a ") || zone.starts_with("an ") {
+        return true;
+    }
+    zone.strip_prefix("the ")
+        .is_some_and(|rest| rest.ends_with(" stance") || is_stance_with_word(rest))
+}
+
+/// "X stance adequately": " stance " followed by exactly one more word.
+fn is_stance_with_word(rest: &str) -> bool {
+    rest.rfind(' ')
+        .is_some_and(|i| rest[..i].ends_with(" stance") && i + 1 < rest.len())
 }
 
 #[cfg(test)]
@@ -522,6 +541,9 @@ mod tests {
             "an area where Bind Affinity is allowed",
             "an area where levitation effects do not function",
             "a zone where something is so",
+            "a safe area",
+            "the Drunken Monkey stance adequately",
+            "the Drunken Monkey stance",
         ] {
             assert!(super::is_rule_notice(z), "{z}");
         }
@@ -532,6 +554,9 @@ mod tests {
             "Ak'Anon",
             "a",
             "The Plane of Sky",
+            "the Hall of Truth",
+            "the stance",
+            "The Drunken Monkey stance adequately",
         ] {
             assert!(!super::is_rule_notice(z), "{z}");
         }

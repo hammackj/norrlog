@@ -417,10 +417,14 @@ static RULES: &[(RuleId, &str)] = &[
         r"^You receive (?P<coin>.+?) from (?P<merchant>.+?) for the (?P<item>.+?)\.$",
     ),
     // ---- World / progression ------------------------------------------------
-    // The client reuses this sentence for rule announcements that are not
-    // places: "You have entered an area where Bind Affinity is allowed."
-    // Taking one as a zone files kills under somewhere that does not exist
-    // and splits the real zone's tally in two.
+    // The client reuses this sentence for things that are not places: rule
+    // announcements ("You have entered an area where Bind Affinity is
+    // allowed.", "You have entered a safe area.") and a monk's stance ("You
+    // have entered the Drunken Monkey stance adequately.", mid-fight, every
+    // use). Taking one as a zone files kills under somewhere that does not
+    // exist, splits the real zone's tally in two, and ends the fight in
+    // progress, so one creature became two encounters.
+    // `zone::is_rule_notice` is the same test on a stored name.
     //
     // Caught by an earlier rule rather than by a negative lookahead, which
     // this regex engine does not have, and rather than by every reader
@@ -428,7 +432,7 @@ static RULES: &[(RuleId, &str)] = &[
     // Rule order is precedence, so this wins.
     (
         RuleId::ZoneRuleNotice,
-        r"^You have entered an? (?:area|zone) [^.]*\.$",
+        r"^You have entered (?:an? [^.]*|the [^.]* stance(?: [^ .]+)?)\.$",
     ),
     (RuleId::ZoneEntered, r"^You have entered (?P<zone>.+?)\.$"),
     (
@@ -3310,6 +3314,8 @@ mod zone_notice_tests {
         for line in [
             "You have entered an area where Bind Affinity is allowed.",
             "You have entered an area where levitation effects do not function.",
+            "You have entered a safe area.",
+            "You have entered the Drunken Monkey stance adequately.",
         ] {
             assert!(
                 matches!(ev(line), Event::System { .. }),

@@ -1237,9 +1237,11 @@ impl Encounter {
             .deaths
             .iter()
             .filter_map(|d| {
+                // The creature's own name, not the death line's: that line
+                // usually starts with the victim, capitalising its article.
                 let s = self.actors.get(&d.victim.to_lowercase())?;
                 s.damaged_by_you
-                    .then_some((d.victim.as_str(), s.damage_taken))
+                    .then_some((s.name.as_str(), s.damage_taken))
             })
             .collect();
         // Deduplicate repeated names (several identical trash mobs) so the
@@ -1414,6 +1416,22 @@ impl Encounter {
 
     fn entry(&mut self, actor: &Actor, player: &str) -> &mut ActorStats {
         let key = actor.key();
+        // A line that starts with a creature capitalises its article ("A
+        // galasaur flarefin bites Soldotna"); mid-sentence it is "a galasaur
+        // flarefin". The key already folds the two; the name shown takes the
+        // mid-sentence spelling whenever one turns up, so a fight that opened
+        // on a line starting with the creature is not titled differently from
+        // the next one against the same kind.
+        if let Some(stats) = self.actors.get_mut(&key) {
+            if stats.name.starts_with(|c: char| c.is_uppercase()) {
+                let name = actor.display(player);
+                if name.starts_with(|c: char| c.is_lowercase())
+                    && name.to_lowercase() == stats.name.to_lowercase()
+                {
+                    stats.name = name;
+                }
+            }
+        }
         self.actors.entry(key).or_insert_with(|| {
             let name = actor.display(player);
             // "Brennagh`s warder" says whose it is without anyone having to
@@ -3175,6 +3193,60 @@ mod tests {
         ]);
         assert_eq!(encs.len(), 2);
         assert_eq!(encs[1].zone.as_deref(), Some("West Commonlands"));
+    }
+
+    /// A monk's stance is announced with the zone sentence, mid-fight, every
+    /// use. Read as a zone it ended the fight, and the creature carried on as
+    /// a second encounter titled from whichever line named it next ("A
+    /// galasaur flarefin", capitalised).
+    #[test]
+    fn a_stance_is_not_a_zone_change() {
+        let encs = run(&[
+            (100, "You have entered West Commonlands."),
+            (
+                101,
+                "You strike a galasaur flarefin for 50 points of damage.",
+            ),
+            (
+                102,
+                "You have entered the Drunken Monkey stance adequately.",
+            ),
+            (
+                103,
+                "A galasaur flarefin bites YOU for 20 points of damage.",
+            ),
+            (104, "You kick a galasaur flarefin for 50 points of damage."),
+            (105, "You have entered a safe area."),
+            (106, "You have slain a galasaur flarefin!"),
+        ]);
+        assert_eq!(
+            encs.len(),
+            1,
+            "{:?}",
+            encs.iter().map(|e| e.title()).collect::<Vec<_>>()
+        );
+        assert_eq!(encs[0].title(), "a galasaur flarefin");
+        assert_eq!(encs[0].zone.as_deref(), Some("West Commonlands"));
+        assert_eq!(encs[0].actors.get("you").unwrap().damage_done, 100);
+    }
+
+    /// A fight that opens on a line starting with the creature still takes
+    /// the mid-sentence spelling once one turns up.
+    #[test]
+    fn a_capital_at_the_start_of_a_line_does_not_title_the_fight() {
+        let encs = run(&[
+            (
+                100,
+                "A galasaur flarefin bites YOU for 20 points of damage.",
+            ),
+            (
+                101,
+                "You strike a galasaur flarefin for 50 points of damage.",
+            ),
+            (102, "A galasaur flarefin has been slain by Soldotna!"),
+        ]);
+        assert_eq!(encs.len(), 1);
+        assert_eq!(encs[0].title(), "a galasaur flarefin");
     }
 
     #[test]
