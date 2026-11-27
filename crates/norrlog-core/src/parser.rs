@@ -68,6 +68,8 @@ enum RuleId {
     ChatSays,
     GroupJoined,
     GroupLeft,
+    Activated,
+    OthersLooted,
     LevelUp,
     WhoEntry,
     ChannelRoster,
@@ -532,6 +534,20 @@ static RULES: &[(RuleId, &str)] = &[
     (
         RuleId::GroupLeft,
         r"^(?P<who>.+?) ha(?:s|ve) left the group\.$",
+    ),
+    // "Jabekn activates Mercenary Area Taunt." Others' abilities; yours are
+    // "You activate ...". Read for who uses what: a mercenary is the only
+    // thing that uses an ability named "Mercenary ...".
+    (
+        RuleId::Activated,
+        r"^(?P<who>[^ ].*?) activates (?P<ability>.+?)\.$",
+    ),
+    // "--Garrow has looted a Riven Arcana Crystal from a magma snail's
+    // corpse.--" Someone else's loot. Read for who loots: a player does, and
+    // a mercenary or a pet never does.
+    (
+        RuleId::OthersLooted,
+        r"^--(?P<who>.+?) has looted (?:a |an |the )?(?P<qty>\d+ )?(?P<item>.+?) from (?P<corpse>.+?)\.--$",
     ),
     // ---- Charm / pets -------------------------------------------------------
     // "Welcome to EverQuest Legends!", and live EverQuest's "Welcome to
@@ -1428,6 +1444,14 @@ impl Parser {
                 RuleId::GroupLeft => Event::GroupChange {
                     who: self.actor(g("who").unwrap_or_default()),
                     joined: false,
+                },
+                RuleId::Activated => Event::Activated {
+                    source: self.actor(g("who").unwrap_or_default()),
+                    ability: g("ability").unwrap_or_default().to_string(),
+                },
+                RuleId::OthersLooted => Event::OthersLooted {
+                    looter: self.actor(g("who").unwrap_or_default()),
+                    item: g("item").unwrap_or_default().to_string(),
                 },
                 RuleId::WhoAnonymous => Event::WhoEntry {
                     level: 0,

@@ -17,6 +17,7 @@ use norrlog_core::game::Game;
 use norrlog_core::lockout::{LockoutReport, LockoutTracker};
 use norrlog_core::npc::NpcTracker;
 use norrlog_core::procs::{ProcRegistry, ProcReport, ProcTracker};
+use norrlog_core::roster::Role;
 use norrlog_core::skyquest::{SkyQuestDef, SkyReport, SkyTracker};
 use norrlog_core::spell::{BuffMark, SpellDb, SpellResolver};
 use norrlog_core::task::{TaskDef, TaskReport, TaskTracker};
@@ -430,6 +431,15 @@ pub struct ItemDatabase {
 /// nothing and covers a log written either side of a tick.
 const GRANT_WINDOW: i64 = 1;
 
+/// The user's word on what a name in the meter is.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ActorMark {
+    pub role: norrlog_core::roster::Role,
+    /// Whose mercenary or pet; meaningless for a player.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+}
+
 pub struct Engine {
     parser: Parser,
     tracker: EncounterTracker,
@@ -446,6 +456,11 @@ pub struct Engine {
     /// was last saved.
     xp_bar_moved: bool,
     resolver: SpellResolver,
+    /// Who is a player and who a mercenary, as the log shows it.
+    roster: norrlog_core::roster::Roster,
+    /// The user's word on what a name is, and whose: it outranks `roster`.
+    /// Keyed lowercase; see [`Engine::set_actor_mark`].
+    actor_marks: std::collections::BTreeMap<String, ActorMark>,
     classes: ClassDetector,
     /// The class the buffs were gathered under, in a one-class game. A
     /// different class stated means a switch, and another class's buffs.
@@ -639,6 +654,8 @@ impl Engine {
             xp_bar: None,
             xp_ding: None,
             xp_bar_moved: false,
+            roster: Default::default(),
+            actor_marks: Default::default(),
             resolver: {
                 let mut r = SpellResolver::new(spell_db, 1);
                 r.set_overrun(norrlog_core::profile::profile(game).buff_overrun);
@@ -705,6 +722,7 @@ impl Engine {
         let registry = ProcRegistry::from_spells(e.resolver.db());
         e.procs.set_registry(registry);
         e.load_marks();
+        e.load_actor_marks();
         e.load_task_defs();
         e.load_sky_quests();
         e
@@ -1025,6 +1043,8 @@ impl Engine {
         ) {
             self.aa.on_other();
         }
+
+        self.roster.observe(&entry.event);
 
         // Someone else's cast, or a heal naming its spell, says which of the
         // spells sharing a landing message is the one that just landed.
@@ -1783,6 +1803,73 @@ impl Engine {
         };
         for (name, mark) in map {
             self.resolver.set_mark(&name, Some(mark));
+        }
+    }
+
+    // -- Actor marks --------------------------------------------------------
+
+    /// Say what `name` is, and whose: "player", "mercenary" or "pet", with
+    /// the owner for the last two. `None` takes the mark back, and the log's
+    /// own evidence applies again. Saved at once, and applied to every fight,
+    /// past ones included, since the meter reads it when it is built.
+    pub fn set_actor_mark(&mut self, name: &str, mark: Option<ActorMark>) {
+        let key = name.trim().to_lowercase();
+        if key.is_empty() {
+            return;
+        }
+        match mark {
+            Some(m) => {
+                self.actor_marks.insert(key, m);
+            }
+            None => {
+                self.actor_marks.remove(&key);
+            }
+        }
+        self.save_actor_marks();
+    }
+
+    pub fn actor_marks(&self) -> Vec<(String, ActorMark)> {
+        self.actor_marks
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
+    }
+
+    /// What `name` is: the user's mark, else what the log showed.
+    pub fn actor_role(&self, name: &str) -> (Option<norrlog_core::roster::Role>, Option<String>) {
+        match self.actor_marks.get(&name.to_lowercase()) {
+            Some(m) => (Some(m.role), m.owner.clone()),
+            None => (self.roster.role(name), None),
+        }
+    }
+
+    fn actor_marks_path() -> Option<std::path::PathBuf> {
+        // Hand-made, like the buff marks: a correction nothing regenerates.
+        crate::paths::config_file("actor-marks.json")
+    }
+
+    fn save_actor_marks(&self) {
+        let Some(path) = Self::actor_marks_path() else {
+            return;
+        };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&self.actor_marks) {
+            let _ = std::fs::write(&path, json);
+        }
+    }
+
+    fn load_actor_marks(&mut self) {
+        let Some(path) = Self::actor_marks_path() else {
+            return;
+        };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        match serde_json::from_str(&text) {
+            Ok(map) => self.actor_marks = map,
+            Err(_) => eprintln!("[norrlogd] actor-marks.json is unreadable; ignoring it"),
         }
     }
 
@@ -3397,104 +3484,127 @@ impl Engine {
 
         enc.active_actors()
             .into_iter()
-            .map(|(key, s)| MeterRow {
-                name: s.name.clone(),
-                key: key.to_string(),
-                damage: s.damage_done,
-                dps: enc.dps(key),
-                share: s.damage_done as f64 / total_dmg,
-                healing: s.healing_done,
-                hps: s.healing_done as f64 / dur,
-                heal_share: s.healing_done as f64 / total_heal_f,
-                damage_taken: s.damage_taken,
-                taken_share: s.damage_taken as f64 / total_taken_f,
-                healing_received: s.healing_received,
-                crit_rate: s.crit_rate(),
-                swings_by_flag: {
-                    // Crit flags are already reported on their own, and a
-                    // "Critical" here would sit beside Flurry as though they
-                    // answered the same question.
-                    let mut v: Vec<(String, u64)> = s
-                        .swings_by_flag
-                        .iter()
-                        .filter(|(f, _)| {
-                            !["Critical", "Crippling Blow", "Deadly Strike", "Slay Undead"]
-                                .iter()
-                                .any(|k| f.eq_ignore_ascii_case(k))
-                        })
-                        .map(|(f, n)| (f.clone(), *n))
-                        .collect();
-                    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-                    v
-                },
-                // Two ledgers of the same shape: what happened to the swings
-                // this actor threw, and to the swings thrown at it. A plain
-                // miss is kept apart from a parry on purpose — one is failing
-                // to connect, the other is the target succeeding, and a
-                // defence that eats a third of your swings is a different
-                // problem from poor accuracy.
-                offence_outcomes: {
-                    let stopped: u64 = s.swings_stopped_by.values().sum();
-                    let mut v = vec![
-                        ("landed".to_string(), s.hits),
-                        ("missed".to_string(), s.misses.saturating_sub(stopped)),
-                    ];
-                    v.extend(s.swings_stopped_by.iter().map(|(k, n)| (k.clone(), *n)));
-                    v.retain(|(_, n)| *n > 0);
-                    v
-                },
-                defence_outcomes: {
-                    let avoided: u64 = s.avoided_by.values().sum();
-                    let mut v = vec![
-                        ("landed".to_string(), s.damage_taken_hits()),
-                        (
-                            "missed".to_string(),
-                            s.attacks_missed.saturating_sub(avoided),
-                        ),
-                    ];
-                    v.extend(s.avoided_by.iter().map(|(k, n)| (k.clone(), *n)));
-                    v.retain(|(_, n)| *n > 0);
-                    v
-                },
-                melee_swings: s.hits_by_kind.get("melee").copied().unwrap_or(0) + s.misses,
-                crit_by_kind: s
-                    .crit_breakdown()
-                    .into_iter()
-                    .map(|(k, h, c, r)| (k.to_string(), h, c, r))
-                    .collect(),
-                crit_by_flag: s.crit_causes(),
-                heals: s.heals,
-                heal_crits: s.heal_crits,
-                heal_crit_rate: s.heal_crit_rate(),
-                over_healing: s.over_healing,
-                healing_attempted: s.healing_attempted,
-                over_heal_measured: s.heals_measured_for_overheal,
-                accuracy: s.accuracy(),
-                is_you: key == "you",
-                is_enemy: s.damaged_by_you && !s.charmed_by_you && !s.summoned,
-                is_pet: s.is_yours(),
-                name_shared: s.name_shared,
-                last_action: s.last_action,
-                stunned_seconds: s.stunned_seconds,
-                stuns: s.stuns,
-                stuns_avoided: s.stuns_avoided,
-                pet_kind: match (s.summoned, s.charm_seen, s.is_yours()) {
-                    (true, _, _) => Some("summoned"),
-                    (false, true, _) => Some("charmed"),
-                    // Ours, but the log never said how. Saying "charmed" here
-                    // would invent a spell that was never cast.
-                    (false, false, true) => Some("pet"),
-                    _ => None,
+            .map(|(key, s)| {
+                // What this name is: the user's mark, else the log's evidence,
+                // else what the tracker already knows of pets.
+                let marked = key != "you" && self.actor_marks.contains_key(key);
+                let (role, mark_owner) = if key == "you" {
+                    (Some(Role::Player), None)
+                } else {
+                    self.actor_role(&s.name)
+                };
+                let role = role.or((s.summoned || s.is_yours()).then_some(Role::Pet));
+                let ally = matches!(role, Some(Role::Mercenary | Role::Player))
+                    || (marked && role == Some(Role::Pet));
+                MeterRow {
+                    name: s.name.clone(),
+                    key: key.to_string(),
+                    damage: s.damage_done,
+                    dps: enc.dps(key),
+                    share: s.damage_done as f64 / total_dmg,
+                    healing: s.healing_done,
+                    hps: s.healing_done as f64 / dur,
+                    heal_share: s.healing_done as f64 / total_heal_f,
+                    damage_taken: s.damage_taken,
+                    taken_share: s.damage_taken as f64 / total_taken_f,
+                    healing_received: s.healing_received,
+                    crit_rate: s.crit_rate(),
+                    swings_by_flag: {
+                        // Crit flags are already reported on their own, and a
+                        // "Critical" here would sit beside Flurry as though they
+                        // answered the same question.
+                        let mut v: Vec<(String, u64)> = s
+                            .swings_by_flag
+                            .iter()
+                            .filter(|(f, _)| {
+                                !["Critical", "Crippling Blow", "Deadly Strike", "Slay Undead"]
+                                    .iter()
+                                    .any(|k| f.eq_ignore_ascii_case(k))
+                            })
+                            .map(|(f, n)| (f.clone(), *n))
+                            .collect();
+                        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                        v
+                    },
+                    // Two ledgers of the same shape: what happened to the swings
+                    // this actor threw, and to the swings thrown at it. A plain
+                    // miss is kept apart from a parry on purpose — one is failing
+                    // to connect, the other is the target succeeding, and a
+                    // defence that eats a third of your swings is a different
+                    // problem from poor accuracy.
+                    offence_outcomes: {
+                        let stopped: u64 = s.swings_stopped_by.values().sum();
+                        let mut v = vec![
+                            ("landed".to_string(), s.hits),
+                            ("missed".to_string(), s.misses.saturating_sub(stopped)),
+                        ];
+                        v.extend(s.swings_stopped_by.iter().map(|(k, n)| (k.clone(), *n)));
+                        v.retain(|(_, n)| *n > 0);
+                        v
+                    },
+                    defence_outcomes: {
+                        let avoided: u64 = s.avoided_by.values().sum();
+                        let mut v = vec![
+                            ("landed".to_string(), s.damage_taken_hits()),
+                            (
+                                "missed".to_string(),
+                                s.attacks_missed.saturating_sub(avoided),
+                            ),
+                        ];
+                        v.extend(s.avoided_by.iter().map(|(k, n)| (k.clone(), *n)));
+                        v.retain(|(_, n)| *n > 0);
+                        v
+                    },
+                    melee_swings: s.hits_by_kind.get("melee").copied().unwrap_or(0) + s.misses,
+                    crit_by_kind: s
+                        .crit_breakdown()
+                        .into_iter()
+                        .map(|(k, h, c, r)| (k.to_string(), h, c, r))
+                        .collect(),
+                    crit_by_flag: s.crit_causes(),
+                    heals: s.heals,
+                    heal_crits: s.heal_crits,
+                    heal_crit_rate: s.heal_crit_rate(),
+                    over_healing: s.over_healing,
+                    healing_attempted: s.healing_attempted,
+                    over_heal_measured: s.heals_measured_for_overheal,
+                    accuracy: s.accuracy(),
+                    is_you: key == "you",
+                    is_enemy: s.damaged_by_you && !s.charmed_by_you && !s.summoned && !ally,
+                    is_pet: s.is_yours(),
+                    name_shared: s.name_shared,
+                    last_action: s.last_action,
+                    stunned_seconds: s.stunned_seconds,
+                    stuns: s.stuns,
+                    stuns_avoided: s.stuns_avoided,
+                    pet_kind: match (role, s.summoned, s.charm_seen, s.is_yours()) {
+                        (Some(Role::Mercenary), ..) => Some("mercenary"),
+                        (Some(Role::Player), ..) if marked => None,
+                        (_, true, _, _) => Some("summoned"),
+                        (_, false, true, _) => Some("charmed"),
+                        // Ours, but the log never said how. Saying "charmed" here
+                        // would invent a spell that was never cast.
+                        (_, false, false, true) => Some("pet"),
+                        // Marked a pet, by someone who knows; summoned is the
+                        // only kind that has an owner other than you.
+                        (Some(Role::Pet), ..) if marked => Some("summoned"),
+                        _ => None,
+                    }
+                    .map(str::to_string),
+                    pet_owner: match role {
+                        Some(Role::Player) if marked => None,
+                        _ => mark_owner.clone().or_else(|| s.owner.clone()),
+                    },
+                    role: role.map(|r| r.as_str().to_string()),
+                    role_marked: marked,
+                    // What this pet contributed to your total, which for a charmed
+                    // mob is only the part it dealt while held and for anything
+                    // else of yours is all of it. Reading `damage_while_charmed`
+                    // directly reported zero for a summoned pet. Gated on the row
+                    // being a pet at all, since the figure is meaningless — and
+                    // equal to the whole of its output — for an enemy.
+                    pet_damage: if s.is_yours() { s.credited_damage() } else { 0 },
                 }
-                .map(str::to_string),
-                pet_owner: s.owner.clone(),
-                // What this pet contributed to your total, which for a charmed
-                // mob is only the part it dealt while held and for anything
-                // else of yours is all of it. Reading `damage_while_charmed`
-                // directly reported zero for a summoned pet. Gated on the row
-                // being a pet at all, since the figure is meaningless — and
-                // equal to the whole of its output — for an enemy.
-                pet_damage: if s.is_yours() { s.credited_damage() } else { 0 },
             })
             .collect()
     }

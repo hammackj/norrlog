@@ -300,6 +300,42 @@ impl EncountersView {
         .detach();
     }
 
+    /// Say what a name on the meter is, and whose, then show the open fight
+    /// again with the mark applied. The daemon applies a mark to every fight,
+    /// so the list's other fights pick it up as they are opened.
+    pub(crate) fn mark_actor(
+        &mut self,
+        name: String,
+        role: Option<&'static str>,
+        owner: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(api) = self.api.clone() else { return };
+        let Some(Detail::Shown(d)) = &self.detail else {
+            return;
+        };
+        let id = d.summary.id;
+        cx.spawn(async move |this, cx| {
+            let body = serde_json::json!({ "name": name, "role": role, "owner": owner });
+            if let Err(e) = api.post_json("/api/actor-marks".into(), body).await {
+                eprintln!("[norrlog] could not mark {name}: {e}");
+                return;
+            }
+            let got = api
+                .get::<EncounterDetail>(format!("/api/encounters/{id}"))
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                if let (Ok(d), Some(Detail::Shown(cur))) = (got, &v.detail)
+                    && cur.summary.id == id
+                {
+                    v.detail = Some(Detail::Shown(Box::new(d)));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     fn export(&self, csv: bool, cx: &mut Context<Self>) {
         let Some(api) = &self.api else { return };
         let mut q = self.filters(cx);

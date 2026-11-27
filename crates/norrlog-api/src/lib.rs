@@ -1089,6 +1089,14 @@ pub struct MeterRow {
     /// The player this pet fights for, including other people's pets. Absent
     /// for anything that is not a pet.
     pub pet_owner: Option<String>,
+    /// "player", "mercenary" or "pet": what this name is, by the user's mark
+    /// or by what the log showed it do (`norrlog_core::roster`). Absent when
+    /// nothing says, which is every creature you fought.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Whether `role` is the user's mark rather than the log's evidence.
+    #[serde(default)]
+    pub role_marked: bool,
     /// Damage this actor dealt while charmed by you.
     pub pet_damage: u64,
 }

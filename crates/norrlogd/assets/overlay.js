@@ -731,12 +731,15 @@
       // A charmed mob is its own creature that changed sides and can change
       // back, so its damage is not its captor's to absorb, and a pet of
       // unknown kind may be a charm nothing managed to classify.
-      if (!owner || r.is_you || r.is_pet || owner === r) continue;
-      if (r.pet_kind !== "summoned") continue;
+      // A mercenary folds the same way once the user has said whose it is.
+      if (!owner || r.is_you || r.is_pet || owner === r || absorbed.has(owner)) continue;
+      const merc = r.pet_kind === "mercenary";
+      if (r.pet_kind !== "summoned" && !merc) continue;
       owner.damage += r.damage;
       owner.dps += r.dps;
       owner.share += r.share;
-      owner.foldedPets = (owner.foldedPets || 0) + 1;
+      if (merc) owner.foldedMercs = (owner.foldedMercs || 0) + 1;
+      else owner.foldedPets = (owner.foldedPets || 0) + 1;
       absorbed.add(r);
     }
     return out.filter((r) => !absorbed.has(r));
@@ -815,11 +818,18 @@
         // Another player's pet is labelled with whose it is.
         // A row carrying a folded pet says so, or its total quietly disagrees
         // with the log.
-        const tag = r.foldedPets
-          ? `<span class="tag other">+${r.foldedPets} pet${r.foldedPets === 1 ? "" : "s"}</span>`
+        const plural = (n) => (n === 1 ? "" : "s");
+        const folded = [
+          r.foldedMercs ? `+${r.foldedMercs} merc${plural(r.foldedMercs)}` : "",
+          r.foldedPets ? `+${r.foldedPets} pet${plural(r.foldedPets)}` : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const tag = folded
+          ? `<span class="tag other">${folded}</span>`
           : r.pet_kind
             ? `<span class="tag${r.is_pet ? "" : " other"}">${
-                r.pet_kind === "charmed" ? "charmed" : "pet"
+                r.pet_kind === "charmed" ? "charmed" : r.pet_kind === "mercenary" ? "merc" : "pet"
               }${!r.is_pet && r.pet_owner ? " " + esc(r.pet_owner) : ""}</span>`
             : "";
         // Fade what has gone quiet. A fight is one encounter until combat

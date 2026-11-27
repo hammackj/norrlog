@@ -1862,14 +1862,21 @@ fn fold_pets(rows: Vec<Value>) -> Vec<Value> {
     for i in 0..out.len() {
         let r = out[i].clone();
         let owner = s(&r, "pet_owner");
+        // Summoned pets, and mercenaries the user has said are someone's.
+        let merc = s(&r, "pet_kind") == "mercenary";
         if owner.is_empty()
             || flag(&r, "is_you")
             || flag(&r, "is_pet")
-            || s(&r, "pet_kind") != "summoned"
+            || !(merc || s(&r, "pet_kind") == "summoned")
         {
             continue;
         }
-        let Some(j) = names.iter().position(|n| n == owner).filter(|&j| j != i) else {
+        // Not into a row that was itself folded away.
+        let Some(j) = names
+            .iter()
+            .position(|n| n == owner)
+            .filter(|&j| j != i && !absorbed[j])
+        else {
             continue;
         };
         let o = out[j].as_object_mut().expect("a meter row is an object");
@@ -1877,8 +1884,9 @@ fn fold_pets(rows: Vec<Value>) -> Vec<Value> {
             let sum = o.get(k).and_then(Value::as_f64).unwrap_or(0.) + f(&r, k);
             o.insert(k.into(), sum.into());
         }
-        let n = o.get("folded_pets").and_then(Value::as_u64).unwrap_or(0) + 1;
-        o.insert("folded_pets".into(), n.into());
+        let k = if merc { "folded_mercs" } else { "folded_pets" };
+        let n = o.get(k).and_then(Value::as_u64).unwrap_or(0) + 1;
+        o.insert(k.into(), n.into());
         absorbed[i] = true;
     }
     out.into_iter()
@@ -1895,17 +1903,27 @@ fn name_with_tag(r: &Value, side: Side) -> Div {
             .text_color(gpui::rgb(side.name()))
             .child(s(r, "name").to_string()),
     );
-    let folded = r.get("folded_pets").and_then(Value::as_u64).unwrap_or(0);
-    let tag = if folded > 0 {
-        Some(format!(
-            "+{folded} pet{}",
-            if folded == 1 { "" } else { "s" }
-        ))
+    let count = |k: &str| r.get(k).and_then(Value::as_u64).unwrap_or(0);
+    let (pets, mercs) = (count("folded_pets"), count("folded_mercs"));
+    let plural = |n: u64| if n == 1 { "" } else { "s" };
+    let tag = if pets + mercs > 0 {
+        let mut parts = Vec::new();
+        if mercs > 0 {
+            parts.push(format!("+{mercs} merc{}", plural(mercs)));
+        }
+        if pets > 0 {
+            parts.push(format!("+{pets} pet{}", plural(pets)));
+        }
+        Some(parts.join(" "))
     } else {
         match s(r, "pet_kind") {
             "" => None,
             k => {
-                let what = if k == "charmed" { "charmed" } else { "pet" };
+                let what = match k {
+                    "charmed" => "charmed",
+                    "mercenary" => "merc",
+                    _ => "pet",
+                };
                 let owner = s(r, "pet_owner");
                 Some(if !flag(r, "is_pet") && !owner.is_empty() {
                     format!("{what} {owner}")

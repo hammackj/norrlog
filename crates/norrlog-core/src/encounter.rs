@@ -1417,7 +1417,7 @@ impl Encounter {
     fn entry(&mut self, actor: &Actor, player: &str) -> &mut ActorStats {
         let key = actor.key();
         // A line that starts with a creature capitalises its article ("A
-        // galasaur flarefin bites Soldotna"); mid-sentence it is "a galasaur
+        // galasaur flarefin bites Brennagh"); mid-sentence it is "a galasaur
         // flarefin". The key already folds the two; the name shown takes the
         // mid-sentence spelling whenever one turns up, so a fight that opened
         // on a line starting with the creature is not titled differently from
@@ -3243,7 +3243,7 @@ mod tests {
                 101,
                 "You strike a galasaur flarefin for 50 points of damage.",
             ),
-            (102, "A galasaur flarefin has been slain by Soldotna!"),
+            (102, "A galasaur flarefin has been slain by Brennagh!"),
         ]);
         assert_eq!(encs.len(), 1);
         assert_eq!(encs[0].title(), "a galasaur flarefin");

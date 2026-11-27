@@ -33,6 +33,7 @@ pub mod preview;
 pub mod procs;
 pub mod profile;
 pub mod recipe;
+pub mod roster;
 pub mod skyquest;
 pub mod spell;
 pub mod task;

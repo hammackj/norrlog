@@ -254,6 +254,8 @@ fn kind_name(e: &Event) -> &'static str {
         Event::WhoEntry { .. } => "WhoEntry",
         Event::ChannelRoster { .. } => "ChannelRoster",
         Event::Tell { .. } => "Tell",
+        Event::Activated { .. } => "Activated",
+        Event::OthersLooted { .. } => "OthersLooted",
         Event::ItemGranted { .. } => "ItemGranted",
         Event::Stunned => "Stunned",
         Event::StunEnded => "StunEnded",

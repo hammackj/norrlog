@@ -104,6 +104,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/wiki", get(wiki))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
+        .route(
+            "/api/actor-marks",
+            get(get_actor_marks).post(set_actor_mark),
+        )
         .route("/api/item-brief", get(item_brief))
         .route("/api/alerts", get(alerts).post(put_alert))
         .route("/api/xp-bar", post(put_xp_bar))
@@ -1349,6 +1353,49 @@ async fn set_mark(State(s): State<AppState>, Json(req): Json<MarkRequest>) -> Re
     {
         let mut engine = s.engine.locked("engine");
         engine.set_buff_mark(&req.name, mark);
+    }
+    // Republish so every client reflects it without waiting for the next line.
+    let snap = { s.engine.locked("engine").snapshot(40) };
+    *s.snapshot.writing("snapshot") = snap;
+    let _ = s.updates.send(());
+    (StatusCode::OK, "ok").into_response()
+}
+
+async fn get_actor_marks(State(s): State<AppState>) -> Json<serde_json::Value> {
+    let engine = s.engine.locked("engine");
+    let marks: Vec<_> = engine
+        .actor_marks()
+        .into_iter()
+        .map(|(n, m)| serde_json::json!({ "name": n, "role": m.role, "owner": m.owner }))
+        .collect();
+    Json(serde_json::json!({ "marks": marks }))
+}
+
+#[derive(Debug, Deserialize)]
+struct ActorMarkRequest {
+    name: String,
+    /// "player", "mercenary" or "pet"; absent or anything else clears it.
+    role: Option<String>,
+    /// Whose mercenary or pet.
+    owner: Option<String>,
+}
+
+/// Say what a name on the meter is, and whose, or take the mark back.
+async fn set_actor_mark(State(s): State<AppState>, Json(req): Json<ActorMarkRequest>) -> Response {
+    let mark = req
+        .role
+        .as_deref()
+        .and_then(norrlog_core::roster::Role::parse)
+        .map(|role| crate::engine::ActorMark {
+            role,
+            owner: match role {
+                norrlog_core::roster::Role::Player => None,
+                _ => req.owner.filter(|o| !o.trim().is_empty()),
+            },
+        });
+    {
+        let mut engine = s.engine.locked("engine");
+        engine.set_actor_mark(&req.name, mark);
     }
     // Republish so every client reflects it without waiting for the next line.
     let snap = { s.engine.locked("engine").snapshot(40) };

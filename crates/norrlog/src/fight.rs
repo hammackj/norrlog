@@ -280,6 +280,10 @@ impl EncountersView {
                         .tooltip(|window, cx| Tooltip::new(NAME_SHARED).build(window, cx)),
                 );
             }
+            // Not on a creature you fought: nothing there to say.
+            if !r.is_you && !r.is_pet && !r.is_enemy {
+                name = name.child(mark_menu(&r, meter, cx.entity().downgrade()));
+            }
             let nums = h_flex()
                 .gap_3()
                 .flex_none()
@@ -1489,14 +1493,35 @@ fn drill_counts(a: &AbilityStats) -> String {
     )
 }
 
-/// Fold each creature's summoned pet into it, as `foldPets`: never your own
-/// pets, never a charm, and only into an owner that is on the meter.
-fn fold_pets(rows: Vec<MeterRow>) -> Vec<(MeterRow, usize)> {
-    let mut out: Vec<(MeterRow, usize)> = rows.into_iter().map(|r| (r, 0)).collect();
+/// What one row took in from others when the meter was folded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Folded {
+    pub pets: usize,
+    pub mercs: usize,
+}
+
+impl Folded {
+    fn any(self) -> bool {
+        self.pets + self.mercs > 0
+    }
+}
+
+/// Fold each summoned pet and each mercenary into its owner, as `foldPets`:
+/// never your own pets, never a charm, and only into an owner that is on the
+/// meter. A mercenary's owner comes from the user's mark (the log never says
+/// it); one with no owner, or an owner not in this fight, keeps its own row.
+fn fold_pets(rows: Vec<MeterRow>) -> Vec<(MeterRow, Folded)> {
+    let mut out: Vec<(MeterRow, Folded)> =
+        rows.into_iter().map(|r| (r, Folded::default())).collect();
     let mut absorbed = vec![false; out.len()];
     for i in 0..out.len() {
         let r = &out[i].0;
-        if r.is_you || r.is_pet || r.pet_kind.as_deref() != Some("summoned") {
+        let merc = match r.pet_kind.as_deref() {
+            Some("summoned") => false,
+            Some("mercenary") => true,
+            _ => continue,
+        };
+        if r.is_you || r.is_pet {
             continue;
         }
         let Some(owner) = r.pet_owner.as_deref() else {
@@ -1508,12 +1533,19 @@ fn fold_pets(rows: Vec<MeterRow>) -> Vec<(MeterRow, usize)> {
         if o == i {
             continue;
         }
+        if absorbed[o] {
+            continue;
+        }
         let (damage, dps, share) = (r.damage, r.dps, r.share);
         let (row, n) = &mut out[o];
         row.damage += damage;
         row.dps += dps;
         row.share += share;
-        *n += 1;
+        if merc {
+            n.mercs += 1;
+        } else {
+            n.pets += 1;
+        }
         absorbed[i] = true;
     }
     out.into_iter()
@@ -1523,13 +1555,125 @@ fn fold_pets(rows: Vec<MeterRow>) -> Vec<(MeterRow, usize)> {
         .collect()
 }
 
-/// `petTag`: what kind of pet a row is, and whose.
-fn pet_tag(r: &MeterRow, folded: usize) -> Option<(String, u32)> {
-    if folded > 0 {
-        return Some((format!("+{folded} pet{}", plural(folded as u64)), MUTED));
+/// The "⋯" beside a name: say it is a player, or whose mercenary or pet it
+/// is. The owners offered are the fight's own players, you included.
+fn mark_menu(r: &MeterRow, meter: &[MeterRow], view: WeakEntity<EncountersView>) -> AnyElement {
+    use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
+    let name = r.name.clone();
+    let role = r.role.clone();
+    let owner = r.pet_owner.clone();
+    let marked = r.role_marked;
+    let owners: Vec<String> = meter
+        .iter()
+        .filter(|o| {
+            o.name != r.name
+                && !o.is_enemy
+                && o.pet_kind.is_none()
+                && o.role.as_deref() != Some("mercenary")
+        })
+        .map(|o| o.name.clone())
+        .collect();
+    let button = Button::new(SharedString::from(format!("mark-{}", r.key)))
+        .label("⋯")
+        .ghost()
+        .xsmall()
+        .tooltip(if marked {
+            "Marked by you. Change what this is, or take the mark back"
+        } else {
+            "Say what this is: a player, or whose mercenary or pet"
+        })
+        .dropdown_menu(move |mut menu, _, _| {
+            let item =
+                |menu: gpui_component::menu::PopupMenu,
+                 label: String,
+                 checked: bool,
+                 set: Option<&'static str>,
+                 whose: Option<String>| {
+                    let view = view.clone();
+                    let name = name.clone();
+                    menu.item(PopupMenuItem::new(label).checked(checked).on_click(
+                        move |_, _, cx| {
+                            let (name, whose) = (name.clone(), whose.clone());
+                            let _ = view.update(cx, |v, cx| v.mark_actor(name, set, whose, cx));
+                        },
+                    ))
+                };
+            let is = |k: &str, o: Option<&str>| {
+                marked && role.as_deref() == Some(k) && owner.as_deref() == o
+            };
+            menu = item(
+                menu,
+                "Player".into(),
+                is("player", None),
+                Some("player"),
+                None,
+            );
+            for o in &owners {
+                menu = item(
+                    menu,
+                    format!("{o}'s mercenary"),
+                    is("mercenary", Some(o)),
+                    Some("mercenary"),
+                    Some(o.clone()),
+                );
+            }
+            menu = item(
+                menu,
+                "A mercenary, owner unknown".into(),
+                is("mercenary", None),
+                Some("mercenary"),
+                None,
+            );
+            for o in &owners {
+                menu = item(
+                    menu,
+                    format!("{o}'s pet"),
+                    is("pet", Some(o)),
+                    Some("pet"),
+                    Some(o.clone()),
+                );
+            }
+            if marked {
+                menu = menu.separator();
+                menu = item(menu, "Take the mark back".into(), false, None, None);
+            }
+            menu
+        });
+    // The row itself opens the ability breakdown on a click; the menu's
+    // click is not that.
+    div()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(button)
+        .into_any_element()
+}
+
+/// `petTag`: what kind of pet a row is, and whose; or what it took in.
+fn pet_tag(r: &MeterRow, folded: Folded) -> Option<(String, u32)> {
+    if folded.any() {
+        let mut parts = Vec::new();
+        if folded.mercs > 0 {
+            parts.push(format!(
+                "+{} merc{}",
+                folded.mercs,
+                plural(folded.mercs as u64)
+            ));
+        }
+        if folded.pets > 0 {
+            parts.push(format!(
+                "+{} pet{}",
+                folded.pets,
+                plural(folded.pets as u64)
+            ));
+        }
+        return Some((parts.join(" "), MUTED));
     }
     let kind = r.pet_kind.as_deref()?;
-    let label = if kind == "charmed" { "charmed" } else { "pet" };
+    let label = match kind {
+        "charmed" => "charmed",
+        "mercenary" => "merc",
+        _ => "pet",
+    };
     if r.is_pet {
         return Some((label.to_string(), PET));
     }
@@ -1768,7 +1912,15 @@ pub(crate) fn parse_line(title: &str, duration: i64, meter: &[MeterRow]) -> Stri
         .filter(|r| r.damage > 0 && (!r.is_enemy || r.is_pet))
         .cloned()
         .collect();
-    let mut rows: Vec<MeterRow> = fold_pets(ours).into_iter().map(|(r, _)| r).collect();
+    let mut rows: Vec<MeterRow> = fold_pets(ours)
+        .into_iter()
+        .map(|(mut r, folded)| {
+            if folded.mercs > 0 {
+                r.name.push_str(" +Merc");
+            }
+            r
+        })
+        .collect();
     // Your own pets too, which the meter keeps apart so you can see what they
     // did. In chat the custom is one line per player, marked `+Pet`.
     let mut i = 0;
@@ -1842,8 +1994,9 @@ fn compact(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        MeterRow, also_cast, bold_runs, charm_pct, coin_pp, compact, death_window_line, dps_text,
-        drill_counts, fold_pets, parse_line, pet_sentence, pet_tag, resist_rate, seconds_before,
+        Folded, MeterRow, also_cast, bold_runs, charm_pct, coin_pp, compact, death_window_line,
+        dps_text, drill_counts, fold_pets, parse_line, pet_sentence, pet_tag, resist_rate,
+        seconds_before,
     };
     use norrlog_api::AbilityStats;
 
@@ -1876,9 +2029,41 @@ mod tests {
         let names: Vec<_> = out.iter().map(|(r, _)| r.name.as_str()).collect();
         assert_eq!(names, ["King Tranix", "a gnoll", "a familiar"]);
         assert_eq!(out[0].0.damage, 140);
-        assert_eq!(out[0].1, 1);
+        assert_eq!(out[0].1, Folded { pets: 1, mercs: 0 });
         assert_eq!(pet_tag(&out[0].0, out[0].1).unwrap().0, "+1 pet");
-        assert_eq!(pet_tag(&out[1].0, 0).unwrap().0, "charmed King Tranix");
+        assert_eq!(
+            pet_tag(&out[1].0, Folded::default()).unwrap().0,
+            "charmed King Tranix"
+        );
+    }
+
+    /// A mercenary folds into the player it is marked as belonging to, and
+    /// one with no owner keeps its own row, tagged as what it is.
+    #[test]
+    fn a_mercenary_folds_into_its_owner() {
+        let owner = row("Garrow", 100);
+        let mut merc = row("Jabekn", 60);
+        merc.pet_kind = Some("mercenary".into());
+        merc.pet_owner = Some("Garrow".into());
+        let mut stray = row("Vobartik", 10);
+        stray.pet_kind = Some("mercenary".into());
+
+        let out = fold_pets(vec![owner, merc, stray]);
+        let names: Vec<_> = out.iter().map(|(r, _)| r.name.as_str()).collect();
+        assert_eq!(names, ["Garrow", "Vobartik"]);
+        assert_eq!(out[0].0.damage, 160);
+        assert_eq!(pet_tag(&out[0].0, out[0].1).unwrap().0, "+1 merc");
+        assert_eq!(pet_tag(&out[1].0, out[1].1).unwrap().0, "merc");
+        let ally = |name: &str, damage| {
+            let mut r = row(name, damage);
+            r.is_enemy = false;
+            r
+        };
+        let mut m = ally("Jabekn", 60);
+        m.pet_kind = Some("mercenary".into());
+        m.pet_owner = Some("Garrow".into());
+        let line = parse_line("a bat", 10, &[ally("Garrow", 100), m]);
+        assert!(line.contains("Garrow +Merc"), "{line}");
     }
 
     #[test]

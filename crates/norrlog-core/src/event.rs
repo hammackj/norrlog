@@ -474,6 +474,12 @@ pub enum Event {
     },
     /// Group roster change.
     GroupChange { who: Actor, joined: bool },
+    /// Someone else used an ability: "Jabekn activates Mercenary Area
+    /// Taunt." Yours are written "You activate ...", and are not this.
+    Activated { source: Actor, ability: String },
+    /// Someone else looted an item: "--Garrow has looted a Riven Arcana
+    /// Crystal from a magma snail's corpse.--". Only players loot.
+    OthersLooted { looter: Actor, item: String },
     /// An activated ability is still cooling down. Useful for the overlay: it
     /// is the only place the client reports remaining recast time.
     AbilityCooldown {
