@@ -223,8 +223,20 @@ fn trigger(
         say,
         cooldown: t.lockout_time.max(0.).ceil() as i64,
         timer,
+        group: folders(path),
         error: None,
     })
+}
+
+/// The folders a trigger sits in, outermost first, from its path (which
+/// ends with the trigger's own name). EQLogParser keeps every trigger under
+/// one root folder, "Triggers", which says nothing and is left out.
+fn folders(path: &[String]) -> Vec<String> {
+    let mut f = &path[..path.len().saturating_sub(1)];
+    if f.first().is_some_and(|r| r == "Triggers") {
+        f = &f[1..];
+    }
+    f.to_vec()
 }
 
 #[cfg(test)]
@@ -263,6 +275,8 @@ mod tests {
         assert_eq!(gaze.timer, 30);
         assert_eq!(gaze.cooldown, 2);
         assert_eq!(gaze.sound, Sound::None);
+        assert_eq!(gaze.group, vec!["Raid".to_string()]);
+        assert!(got.rules[2].group.is_empty());
         match &gaze.trigger {
             Trigger::Pattern { pattern } => assert_eq!(pattern, r"(?<S>.+?) turns {C} to stone"),
             t => panic!("{t:?}"),

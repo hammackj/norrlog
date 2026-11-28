@@ -29,7 +29,7 @@ use norrlog_api::{
     AlertFire, AlertRule, AlertsReply, LinesReply, LogLine, SignalKind, Sound, Trigger,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
 
 const FEED_POLL: Duration = Duration::from_millis(1500);
@@ -246,6 +246,9 @@ pub struct AlertsView {
     importing: Option<Task<()>>,
     /// The same, for the export's save dialog.
     exporting: Option<Task<()>>,
+    /// The folders opened in the list, by path. Closed until opened, so an
+    /// import of hundreds of triggers is a short list of folders.
+    open: HashSet<String>,
     _poll: Option<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -325,6 +328,7 @@ impl AlertsView {
             imported: None,
             importing: None,
             exporting: None,
+            open: HashSet::new(),
             _poll: None,
             _subs: subs,
         }
@@ -618,11 +622,10 @@ impl AlertsView {
         }
         // Minted here and never reused, so a renamed rule keeps its place.
         let id = self.editing.clone().unwrap_or_else(new_id);
-        let enabled = self
-            .rules
-            .iter()
-            .find(|r| r.id == id)
-            .is_none_or(|r| r.enabled);
+        let old = self.rules.iter().find(|r| r.id == id);
+        let enabled = old.is_none_or(|r| r.enabled);
+        // Editing an imported alert leaves it in its folder.
+        let group = old.map(|r| r.group.clone()).unwrap_or_default();
         let rule = AlertRule {
             id: id.clone(),
             name,
@@ -638,6 +641,7 @@ impl AlertsView {
             timer: parse_int(&self.value(&self.inputs.timer, cx))
                 .unwrap_or(0)
                 .clamp(0, 24 * 3600) as u32,
+            group,
             error: None,
         };
         self.put(rule, Some(id), window, cx);
@@ -779,6 +783,35 @@ impl AlertsView {
                     }
                 }
                 cx.notify();
+            });
+        }));
+    }
+
+    /// Save several alerts, then load the list once: a folder's checkbox
+    /// turns a hundred on or off, and a reload after each would be a
+    /// hundred reloads.
+    fn put_many(&mut self, rules: Vec<AlertRule>, window: &mut Window, cx: &mut Context<Self>) {
+        if rules.is_empty() {
+            return;
+        }
+        let Some(api) = self.api.clone() else { return };
+        self.track(cx.spawn_in(window, async move |this, cx| {
+            let mut failed = 0;
+            for r in &rules {
+                let body = serde_json::to_value(r).unwrap_or_default();
+                if api
+                    .post_json("/api/alerts".to_string(), body)
+                    .await
+                    .is_err()
+                {
+                    failed += 1;
+                }
+            }
+            let _ = this.update(cx, |v, cx| {
+                if failed > 0 {
+                    v.status = format!("{failed} of {} alerts not saved", rules.len());
+                }
+                v.load(cx);
             });
         }));
     }
@@ -989,56 +1022,129 @@ impl AlertsView {
         if self.rules.is_empty() {
             return empty("No alerts yet. Click a log line below to make one.");
         }
-        v_flex()
-            .gap_1()
-            .children(self.rules.iter().enumerate().map(|(i, r)| {
-                let on = self.editing.as_deref() == Some(r.id.as_str());
-                let (id, id2, rule) = (r.id.clone(), r.id.clone(), r.clone());
-                let name = h_flex()
-                    .gap_2()
-                    .child(
-                        Checkbox::new(SharedString::from(format!("al-en-{i}")))
-                            .checked(r.enabled)
-                            .on_click(cx.listener(move |v, checked: &bool, window, cx| {
-                                cx.stop_propagation();
-                                let mut r = rule.clone();
-                                r.enabled = *checked;
-                                let _ = &id2;
-                                v.put(r, None, window, cx);
-                            })),
-                    )
-                    .child(r.name.clone())
-                    .when(r.error.is_some(), |d| {
-                        d.child(tag("broken", ENEMY).flex_none())
-                    })
-                    .when(r.sound == Sound::None && !r.speak, |d| {
-                        d.child(tag("silent", PET).flex_none())
-                    })
-                    .when(r.timer > 0, |d| {
-                        d.child(tag(format!("{}s timer", r.timer), ACCENT).flex_none())
-                    })
-                    .child(
-                        dim(summary(&r.trigger))
-                            .min_w_0()
-                            .overflow_hidden()
-                            .text_ellipsis(),
-                    );
+        let tree = Folder::of(&self.rules);
+        let mut rows = Vec::new();
+        self.folder_rows(&tree, 0, &mut rows, cx);
+        v_flex().gap_1().children(rows)
+    }
+
+    /// A folder's alerts, then its folders, each folder a row that opens it
+    /// with everything inside indented under it.
+    fn folder_rows(
+        &self,
+        f: &Folder,
+        depth: usize,
+        rows: &mut Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) {
+        for &i in &f.rules {
+            rows.push(self.rule_row(i, depth, cx));
+        }
+        for sub in &f.folders {
+            let open = self.open.contains(&sub.key);
+            let (total, on) = sub.counts(&self.rules);
+            let (key, key2) = (sub.key.clone(), sub.key.clone());
+            let ids = sub.all_rules();
+            let name = h_flex()
+                .gap_2()
+                .pl(px(depth as f32 * 18.))
+                .child(
+                    Checkbox::new(SharedString::from(format!("al-fen-{key}")))
+                        .checked(on > 0)
+                        .on_click(cx.listener(move |v, checked: &bool, window, cx| {
+                            cx.stop_propagation();
+                            let rules: Vec<AlertRule> = ids
+                                .iter()
+                                .filter_map(|&i| v.rules.get(i))
+                                .filter(|r| r.enabled != *checked)
+                                .map(|r| AlertRule {
+                                    enabled: *checked,
+                                    ..r.clone()
+                                })
+                                .collect();
+                            v.put_many(rules, window, cx);
+                        })),
+                )
+                .child(
+                    div()
+                        .text_color(hex(MUTED))
+                        .child(if open { "▾" } else { "▸" }),
+                )
+                .child(div().text_color(hex(TEXT)).child(sub.name.clone()));
+            let count = if on == total {
+                format!("{total}")
+            } else {
+                format!("{on} of {total} on")
+            };
+            rows.push(
                 div()
-                    .id(SharedString::from(format!("al-rule-{i}")))
+                    .id(SharedString::from(format!("al-folder-{key}")))
                     .cursor_pointer()
-                    .when(!r.enabled, |d| d.opacity(0.5))
-                    .child(bar_row(
-                        if on { 1. } else { 0. },
-                        fill(if on { ROW_YOU } else { ROW }),
-                        name,
-                        dim(if r.speak {
-                            "spoken"
-                        } else {
-                            sound_name(r.sound)
-                        }),
-                    ))
-                    .on_click(cx.listener(move |v, _, window, cx| v.edit(&id, window, cx)))
-            }))
+                    .when(on == 0, |d| d.opacity(0.5))
+                    .child(bar_row(0., fill(ROW), name, dim(count)))
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        if !v.open.remove(&key2) {
+                            v.open.insert(key2.clone());
+                        }
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+            if open {
+                self.folder_rows(sub, depth + 1, rows, cx);
+            }
+        }
+    }
+
+    fn rule_row(&self, i: usize, depth: usize, cx: &mut Context<Self>) -> AnyElement {
+        let r = &self.rules[i];
+        let on = self.editing.as_deref() == Some(r.id.as_str());
+        let (id, rule) = (r.id.clone(), r.clone());
+        let name = h_flex()
+            .gap_2()
+            .pl(px(depth as f32 * 18.))
+            .child(
+                Checkbox::new(SharedString::from(format!("al-en-{i}")))
+                    .checked(r.enabled)
+                    .on_click(cx.listener(move |v, checked: &bool, window, cx| {
+                        cx.stop_propagation();
+                        let mut r = rule.clone();
+                        r.enabled = *checked;
+                        v.put(r, None, window, cx);
+                    })),
+            )
+            .child(r.name.clone())
+            .when(r.error.is_some(), |d| {
+                d.child(tag("broken", ENEMY).flex_none())
+            })
+            .when(r.sound == Sound::None && !r.speak, |d| {
+                d.child(tag("silent", PET).flex_none())
+            })
+            .when(r.timer > 0, |d| {
+                d.child(tag(format!("{}s timer", r.timer), ACCENT).flex_none())
+            })
+            .child(
+                dim(summary(&r.trigger))
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis(),
+            );
+        div()
+            .id(SharedString::from(format!("al-rule-{i}")))
+            .cursor_pointer()
+            .when(!r.enabled, |d| d.opacity(0.5))
+            .child(bar_row(
+                if on { 1. } else { 0. },
+                fill(if on { ROW_YOU } else { ROW }),
+                name,
+                dim(if r.speak {
+                    "spoken"
+                } else {
+                    sound_name(r.sound)
+                }),
+            ))
+            .on_click(cx.listener(move |v, _, window, cx| v.edit(&id, window, cx)))
+            .into_any_element()
     }
 
     fn render_form(&self, cx: &mut Context<Self>) -> Div {
@@ -1226,6 +1332,63 @@ impl AlertsView {
 }
 
 /// The rule list's one-line account of a trigger.
+/// The alerts as their folders nest them. Indexes into the rule list, so a
+/// row can still find its rule; first-seen order, as the list is.
+#[derive(Default)]
+struct Folder {
+    name: String,
+    /// The path to it, joined, which no folder name contains.
+    key: String,
+    rules: Vec<usize>,
+    folders: Vec<Folder>,
+}
+
+impl Folder {
+    fn of(rules: &[AlertRule]) -> Folder {
+        let mut root = Folder::default();
+        for (i, r) in rules.iter().enumerate() {
+            let mut at = &mut root;
+            for name in &r.group {
+                let key = if at.key.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{}\u{1f}{name}", at.key)
+                };
+                let n = match at.folders.iter().position(|f| f.name == *name) {
+                    Some(n) => n,
+                    None => {
+                        at.folders.push(Folder {
+                            name: name.clone(),
+                            key,
+                            ..Default::default()
+                        });
+                        at.folders.len() - 1
+                    }
+                };
+                at = &mut at.folders[n];
+            }
+            at.rules.push(i);
+        }
+        root
+    }
+
+    /// Every alert in it, its folders' too.
+    fn all_rules(&self) -> Vec<usize> {
+        let mut out = self.rules.clone();
+        for f in &self.folders {
+            out.extend(f.all_rules());
+        }
+        out
+    }
+
+    /// How many alerts it holds, and how many of those are on.
+    fn counts(&self, rules: &[AlertRule]) -> (usize, usize) {
+        let all = self.all_rules();
+        let on = all.iter().filter(|&&i| rules[i].enabled).count();
+        (all.len(), on)
+    }
+}
+
 fn summary(t: &Trigger) -> String {
     match t {
         Trigger::Contains { text } => format!("line contains “{text}”"),
@@ -1320,7 +1483,43 @@ impl Cursors {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cursors, line_name, new_id, parse_int, summary};
+    use super::{AlertRule, Cursors, Folder, Sound, line_name, new_id, parse_int, summary};
+
+    /// Folders nest as the groups say, in the order first seen, and an
+    /// alert with no group sits at the top.
+    #[test]
+    fn alerts_file_into_their_folders() {
+        let rule = |id: &str, group: &[&str], enabled: bool| AlertRule {
+            id: id.into(),
+            name: id.into(),
+            enabled,
+            trigger: Trigger::Contains { text: id.into() },
+            sound: Sound::Chime,
+            speak: false,
+            say: None,
+            cooldown: 0,
+            timer: 0,
+            group: group.iter().map(|g| g.to_string()).collect(),
+            error: None,
+        };
+        let rules = vec![
+            rule("a", &["Raids", "2024"], true),
+            rule("mine", &[], true),
+            rule("b", &["Raids", "2020"], false),
+            rule("c", &["Raids", "2024"], false),
+            rule("d", &["Raids"], true),
+        ];
+        let t = Folder::of(&rules);
+        assert_eq!(t.rules, [1]);
+        assert_eq!(t.folders.len(), 1);
+        let raids = &t.folders[0];
+        assert_eq!(raids.rules, [4]);
+        let names: Vec<_> = raids.folders.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["2024", "2020"]);
+        assert_eq!(raids.folders[0].rules, [0, 3]);
+        assert_eq!(raids.counts(&rules), (4, 2));
+        assert_ne!(raids.folders[0].key, raids.folders[1].key);
+    }
 
     #[test]
     fn electrons_mute_and_volume_carry_over_once() {

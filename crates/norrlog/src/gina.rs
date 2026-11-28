@@ -169,7 +169,8 @@ fn trigger(t: Node, notes: &mut Vec<String>) -> Option<AlertRule> {
         }
         _ => 0,
     };
-    let mut path = group_path(t);
+    let group = group_path(t);
+    let mut path = group.clone();
     path.push(title);
     Some(AlertRule {
         id: format!("gina-{:016x}", fnv(&path.join("\u{1f}"))),
@@ -183,6 +184,7 @@ fn trigger(t: Node, notes: &mut Vec<String>) -> Option<AlertRule> {
         // GINA fires on every match.
         cooldown: 0,
         timer,
+        group,
         error: None,
     })
 }
@@ -552,6 +554,8 @@ mod tests {
             matches!(&breath.trigger, Trigger::Contains { text } if text == "Lord Nagafen rears back")
         );
         assert_eq!(breath.timer, 30, "milliseconds win over the seconds field");
+        assert_eq!(breath.group, ["Raid", "Nagafen"]);
+        assert_eq!(by_name(&i, "Big hit").group, ["Raid"]);
         assert!(breath.speak && breath.say.as_deref() == Some("breath incoming"));
         assert_eq!((breath.sound, breath.cooldown), (Sound::None, 0));
 
@@ -642,6 +646,7 @@ mod tests {
             say: None,
             cooldown: 0,
             timer: 0,
+            group: Vec::new(),
             error: None,
         }
     }

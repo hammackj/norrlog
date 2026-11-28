@@ -250,6 +250,11 @@ pub struct AlertRule {
     /// "the breath comes again in 30s". Firing again restarts it.
     #[serde(default)]
     pub timer: u32,
+    /// The folders it is filed in, outermost first: an imported trigger's
+    /// groups ("Raids", "2024 Laurions Song", "Hero's Forge"). Empty for an
+    /// alert made here. Only for showing; it changes nothing about firing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group: Vec<String>,
     /// Why this rule can never fire, when that is the case — a regular
     /// expression that would not compile. Reported rather than swallowed, so a
     /// typo shows up as a broken rule instead of silence.
@@ -347,30 +352,44 @@ impl AlertBook {
     /// Compile every pattern for the character followed now.
     fn compile(&mut self) {
         self.patterns.clear();
-        for rule in &mut self.rules {
-            rule.error = None;
-            if let Trigger::Pattern { pattern } = &rule.trigger {
-                // Case-insensitive by default: the log's casing varies with
-                // sentence position, and nobody writing "gate" means only the
-                // lowercase one.
-                match Regex::new(&format!("(?i){}", with_you(pattern, &self.you))) {
-                    Ok(re) => {
-                        self.patterns.insert(rule.id.clone(), re);
-                    }
-                    Err(e) => rule.error = Some(e.to_string()),
+        for i in 0..self.rules.len() {
+            self.compile_one(i);
+        }
+    }
+
+    /// Compile one rule's pattern, if it has one.
+    fn compile_one(&mut self, i: usize) {
+        let rule = &mut self.rules[i];
+        rule.error = None;
+        self.patterns.remove(&rule.id);
+        if let Trigger::Pattern { pattern } = &rule.trigger {
+            // Case-insensitive by default: the log's casing varies with
+            // sentence position, and nobody writing "gate" means only the
+            // lowercase one.
+            match Regex::new(&format!("(?i){}", with_you(pattern, &self.you))) {
+                Ok(re) => {
+                    self.patterns.insert(rule.id.clone(), re);
                 }
+                Err(e) => rule.error = Some(e.to_string()),
             }
         }
     }
 
-    /// Add or replace one rule, keeping the rest.
+    /// Add or replace one rule, keeping the rest. Only that rule is
+    /// compiled: an import posts hundreds one at a time, and compiling the
+    /// whole set for each made it quadratic.
     pub fn put(&mut self, rule: AlertRule) {
-        let mut rules = self.rules.clone();
-        match rules.iter().position(|r| r.id == rule.id) {
-            Some(i) => rules[i] = rule,
-            None => rules.push(rule),
-        }
-        self.set_rules(rules);
+        let i = match self.rules.iter().position(|r| r.id == rule.id) {
+            Some(i) => {
+                self.rules[i] = rule;
+                i
+            }
+            None => {
+                self.rules.push(rule);
+                self.rules.len() - 1
+            }
+        };
+        self.compile_one(i);
     }
 
     pub fn remove(&mut self, id: &str) {
@@ -674,6 +693,7 @@ mod tests {
             say: None,
             cooldown: DEFAULT_COOLDOWN,
             timer: 0,
+            group: Vec::new(),
             error: None,
         }
     }

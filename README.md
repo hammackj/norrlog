@@ -45,7 +45,8 @@ overlay.
   speech, a banner on the overlay, and optionally a countdown there. The OBS
   overlay shows the banners and countdowns too (`alerts=0` hides them). GINA
   triggers import from a `.gtp` package or GINA's XML, EQLogParser triggers
-  from its `.tgf.gz` export, and your alerts export as a `.gtp` package for
+  from its `.tgf.gz` export, each kept in its folders (a folder's checkbox
+  turns all of it on or off), and your alerts export as a `.gtp` package for
   someone using GINA.
 - **Log search.** Any line in the log, newest first, as plain text or a
   regular expression, read from the file as it is now.

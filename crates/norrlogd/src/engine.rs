@@ -6523,6 +6523,7 @@ mod tests {
             say: None,
             cooldown: 0,
             timer: 0,
+            group: Vec::new(),
             error: None,
         }
     }
