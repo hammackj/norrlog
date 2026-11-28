@@ -4,10 +4,12 @@
   "buffs": [
     { "name": "Drunken Monkey Style", "warn": true },
     { "name": "Zan Fi's Whistle", "warn": true },
-    { "name": "Swift Tails' Chant" }
+    { "name": "Swift Tails' Chant" },
+    { "name": "Vehement Rage" },
+    { "name": "Ton Po's Stance" }
   ],
   "slots": [
-    { "label": "Discipline", "any_of": ["Earthforce Discipline", "Heel of Zagali", "Heron Stance"], "empty": "none running" }
+    { "label": "Discipline", "any_of": ["Speed Focus Discipline", "Terrorpalm Discipline", "Ironfist Discipline", "Heel of Zagali", "Earthforce Discipline", "Heron Stance"], "empty": "none running" }
   ],
   "cooldowns": [
     { "name": "Drunken Monkey Style", "group": "rotation" },
@@ -21,6 +23,11 @@
     { "name": "Zan Fi's Whistle", "group": "burn" },
     { "name": "Swift Tails' Chant", "group": "burn" },
     { "name": "Heel of Zagali", "group": "burn" },
+    { "name": "Speed Focus Discipline", "group": "burn" },
+    { "name": "Terrorpalm Discipline", "group": "burn" },
+    { "name": "Ironfist Discipline", "group": "burn" },
+    { "name": "Vehement Rage", "group": "burn" },
+    { "name": "Ton Po's Stance", "group": "burn" },
     { "name": "Earthforce Discipline", "group": "defence" },
     { "name": "Swift Reflexes", "group": "defence" },
     { "name": "Reciprocal Form", "group": "defence" },
