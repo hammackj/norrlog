@@ -442,9 +442,18 @@ impl AlertsView {
         let shown = fresh.clone();
         if !fresh.is_empty() {
             let gain = self.prefs.gain();
+            // With no voice to speak it, a spoken alert that makes no sound
+            // of its own would be silence: an imported trigger usually only
+            // speaks. It chimes instead.
+            let mute_voice = self.voices == Some(false);
             for f in &fresh {
-                crate::sound::play(f.sound, gain);
-                if let Some(say) = &f.say {
+                let sound = if mute_voice && f.say.is_some() && f.sound == Sound::None {
+                    Sound::Chime
+                } else {
+                    f.sound
+                };
+                crate::sound::play(sound, gain);
+                if let Some(say) = f.say.as_ref().filter(|_| !mute_voice) {
                     // A failure is on stderr; an alert firing is no moment
                     // for a dialog.
                     let _ = crate::sound::speak(say, gain);
@@ -863,7 +872,7 @@ const RULES_NOTE: &str = "Sounds play in this window, so the app has to be runni
 const FEED_NOTE: &str = "The last few hundred lines, newest first. Click one to build an alert from it — the text is \
     filled in for you, and you trim it down to the part that matters. Where a typed happening covers the same \
     ground, prefer it: \"a charm broke\" survives wording the client varies, a substring does not.";
-const NO_VOICES: &str = "No speech voices are installed, so spoken alerts will be silent. Sounds still work. On \
+const NO_VOICES: &str = "No speech voices are installed, so a spoken alert chimes instead of speaking. On \
     Linux, install speech-dispatcher and a voice such as espeak-ng.";
 
 impl Render for AlertsView {
