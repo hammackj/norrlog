@@ -44,6 +44,24 @@ pub fn render(p: &ClassPanel, elapsed: f64) -> Div {
     if !p.buffs.is_empty() || !p.slots.is_empty() {
         body = body.child(chips);
     }
+    let notes: Vec<_> = p
+        .buffs
+        .iter()
+        .filter_map(|b| b.note.as_ref().map(|n| (&b.name, n)))
+        .collect();
+    if !notes.is_empty() {
+        body = body.child(
+            v_flex()
+                .gap_1()
+                .children(notes.into_iter().map(|(name, n)| {
+                    h_flex()
+                        .gap_2()
+                        .text_xs()
+                        .child(div().text_color(hex(WARN)).child(name.clone()))
+                        .child(div().text_color(hex(MUTED)).child(n.clone()))
+                })),
+        );
+    }
 
     // The timers, by group, in the module's order.
     let mut groups: Vec<(&str, Vec<&CooldownRow>)> = Vec::new();

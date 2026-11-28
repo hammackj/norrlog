@@ -47,6 +47,10 @@ pub struct WatchBuff {
     /// Show it as a warning when it is not up.
     #[serde(default)]
     pub warn: bool,
+    /// Something worth knowing about it, such as what it does not stack
+    /// with; shown under the buffs.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// One place on the panel that holds whichever of several buffs is running:

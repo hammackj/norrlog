@@ -1112,6 +1112,15 @@ impl Engine {
         }
 
         match &entry.event {
+            // A discipline or an AA is activated, not cast, but names what is
+            // about to land just the same: several of a monk's discs share
+            // "You adopt the balanced ways of the tiger."
+            Event::Activated {
+                source: norrlog_core::event::Actor::You,
+                ability,
+            } => {
+                self.resolver.note_cast(entry.timestamp, ability);
+            }
             Event::CastStart { source, spell, .. } if source.is_you() => {
                 self.resolver.note_cast(entry.timestamp, spell);
                 self.observe_class_spell(entry.timestamp, spell);
@@ -2061,6 +2070,7 @@ impl Engine {
                     buff: b.map(|b| b.name.clone()),
                     remaining: b.and_then(|b| b.remaining),
                     warn: w.warn,
+                    note: w.note.clone(),
                 }
             })
             .collect();

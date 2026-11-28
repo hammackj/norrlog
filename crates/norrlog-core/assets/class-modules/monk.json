@@ -5,8 +5,13 @@
     { "name": "Drunken Monkey Style", "warn": true },
     { "name": "Zan Fi's Whistle", "warn": true },
     { "name": "Swift Tails' Chant" },
-    { "name": "Vehement Rage" },
-    { "name": "Ton Po's Stance" }
+    { "name": "Vehement Rage", "note": "Does not stack with Infusion of Thunder: cast while Infusion is up, it does not take hold." },
+    { "name": "Ton Po's Stance", "note": "Does not stack with Focused Destructive Force: cast while it is up, it does not take hold." },
+    { "name": "Infusion of Thunder" },
+    { "name": "Focused Destructive Force" },
+    { "name": "Spire of the Sensei" },
+    { "name": "Silent Strikes" },
+    { "name": "Eagle's Symmetry" }
   ],
   "slots": [
     { "label": "Discipline", "any_of": ["Speed Focus Discipline", "Terrorpalm Discipline", "Ironfist Discipline", "Heel of Zagali", "Earthforce Discipline", "Heron Stance"], "empty": "none running" }
@@ -28,6 +33,11 @@
     { "name": "Ironfist Discipline", "group": "burn" },
     { "name": "Vehement Rage", "group": "burn" },
     { "name": "Ton Po's Stance", "group": "burn" },
+    { "name": "Eagle's Symmetry", "group": "burn" },
+    { "name": "Infusion of Thunder", "group": "burn" },
+    { "name": "Focused Destructive Force", "group": "burn" },
+    { "name": "Spire of the Sensei", "group": "burn" },
+    { "name": "Silent Strikes", "group": "burn" },
     { "name": "Earthforce Discipline", "group": "defence" },
     { "name": "Swift Reflexes", "group": "defence" },
     { "name": "Reciprocal Form", "group": "defence" },

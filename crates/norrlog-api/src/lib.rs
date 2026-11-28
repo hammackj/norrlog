@@ -1277,6 +1277,9 @@ pub struct WatchedBuff {
     /// Shown as a warning while it is not up.
     #[serde(default)]
     pub warn: bool,
+    /// The module's note on it, such as what it does not stack with.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// One of several buffs that run one at a time, and which is running.
