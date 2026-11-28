@@ -35,6 +35,8 @@ gpui_platform = { version = "=0.3.12", package = "gpui-pre-platform", features =
 gpui-component = "=0.9.1"
 regex = { workspace = true }
 roxmltree = "0.21"
+# EQLogParser's trigger exports are gzipped JSON.
+flate2 = { workspace = true }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 minisign-verify = "0.3.0"
 

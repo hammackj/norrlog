@@ -237,7 +237,7 @@ pub struct AlertsView {
     voices: Option<bool>,
     notes: [bool; 2],
     tasks: Vec<Task<()>>,
-    /// The last GINA import: what it brought in, and what did not come over
+    /// The last trigger import (GINA or EQLogParser): what it brought in, and what did not come over
     /// whole. Shown until dismissed.
     imported: Option<(String, Vec<String>)>,
     /// Its own slot, not [`Self::track`]'s: it waits on a file dialog for as
@@ -643,8 +643,8 @@ impl AlertsView {
         self.put(rule, Some(id), window, cx);
     }
 
-    /// Pick a GINA package or XML file and add its triggers as alerts. See
-    /// [`crate::gina`]. Each is posted as any rule saved here is; one that
+    /// Pick a GINA package or XML file, or an EQLogParser export, and add its
+    /// triggers as alerts. See [`crate::gina`] and [`crate::eqlogparser`]. Each is posted as any rule saved here is; one that
     /// fails is counted, not fatal.
     fn import_gina(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
@@ -824,8 +824,8 @@ impl AlertsView {
 const RULES_NOTE: &str = "Sounds play in this window, so the app has to be running — but it does not have to be in \
     front. Alerts stay silent while the log is being read at startup; only what happens after that makes a noise. \
     A pattern can name what it catches, as (?<who>.+?), and the name and the words to say can quote it as {who}; \
-    {C} is you. Import GINA brings triggers in from a GINA package (.gtp) or GINA's own XML, tokens and \
-    countdowns included, and lists anything that did not come over whole. Export GINA writes your alerts as a \
+    {C} is you. Import triggers brings them in from a GINA package (.gtp), GINA's own XML or an EQLogParser \
+    export (.tgf.gz), tokens and countdowns included, and lists anything that did not come over whole. Export GINA writes your alerts as a \
     package someone using GINA can import, and lists what GINA has no room for.";
 const FEED_NOTE: &str = "The last few hundred lines, newest first. Click one to build an alert from it — the text is \
     filled in for you, and you trim it down to the part that matters. Where a typed happening covers the same \
@@ -862,10 +862,10 @@ impl Render for AlertsView {
             )
             .child(
                 Button::new("al-gina")
-                    .label("Import GINA…")
+                    .label("Import triggers…")
                     .small()
                     .ghost()
-                    .tooltip("Triggers from a GINA package (.gtp) or GINA's XML")
+                    .tooltip("Triggers from GINA (.gtp or its XML) or EQLogParser (.tgf.gz)")
                     .on_click(cx.listener(|v, _, window, cx| v.import_gina(window, cx))),
             )
             .child(

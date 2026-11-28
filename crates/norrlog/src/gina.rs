@@ -37,9 +37,13 @@ pub struct Imported {
     pub notes: Vec<String>,
 }
 
-/// Read a `.gtp` package or a GINA XML file.
+/// Read a `.gtp` package or a GINA XML file, or an EQLogParser trigger
+/// export (`.tgf.gz`, or the JSON inside one); see [`crate::eqlogparser`].
 pub fn read_file(path: &std::path::Path) -> Result<Imported, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    if let Some(got) = crate::eqlogparser::read_bytes(&bytes) {
+        return got;
+    }
     let xml = if bytes.starts_with(b"PK") {
         from_zip(&bytes)?
     } else {
@@ -188,7 +192,7 @@ fn trigger(t: Node, notes: &mut Vec<String>) -> Option<AlertRule> {
 /// Plain text with no tokens stays plain text. Anything else becomes a
 /// pattern: plain text is escaped around its tokens, a regular expression is
 /// kept as written. Only the tokens are touched, so `\d{3}` stays a count.
-fn convert(text: &str, regex: bool) -> (Trigger, Vec<String>) {
+pub(crate) fn convert(text: &str, regex: bool) -> (Trigger, Vec<String>) {
     let mut warnings = Vec::new();
     let mut out = String::new();
     let mut seen: Vec<String> = Vec::new();
@@ -462,7 +466,7 @@ fn xml_escape(s: &str) -> String {
 }
 
 /// FNV-1a, for ids that do not change from one import to the next.
-fn fnv(s: &str) -> u64 {
+pub(crate) fn fnv(s: &str) -> u64 {
     s.bytes().fold(0xcbf29ce484222325, |h, b| {
         (h ^ b as u64).wrapping_mul(0x100000001b3)
     })

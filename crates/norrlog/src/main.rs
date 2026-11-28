@@ -27,6 +27,7 @@ mod experience;
 mod features;
 mod fight;
 // The shared toolkit the tab ports draw on; ahead of its users for now.
+mod eqlogparser;
 #[allow(dead_code)]
 mod forage;
 mod format;

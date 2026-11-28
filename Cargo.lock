@@ -4165,6 +4165,7 @@ dependencies = [
  "base64",
  "chrono",
  "embed-resource",
+ "flate2",
  "futures-util",
  "gpui-component",
  "gpui-pre",
