@@ -48,6 +48,13 @@ pub enum Error {
     Busy {
         port: u16,
     },
+    /// An norrlogd on its initial parse, saying how far it has got. Nothing
+    /// else is answered until it is done.
+    Parsing {
+        port: u16,
+        pid: u32,
+        progress: norrlog_api::ParseProgress,
+    },
     /// Something answered, and it is not an norrlogd.
     NotOurs {
         port: u16,
@@ -92,6 +99,9 @@ impl fmt::Display for Error {
                 f,
                 "port {port} is taken but not answering yet, most likely by an norrlogd still on its first parse"
             ),
+            Error::Parsing { progress, .. } => {
+                write!(f, "norrlogd is reading the log: {progress}")
+            }
             Error::NotOurs { port, why } => {
                 write!(f, "port {port} is held by something that is not norrlogd ({why})")
             }
@@ -148,8 +158,12 @@ pub struct Spawn {
     pub env: Vec<(OsString, OsString)>,
     /// How long the daemon outlives its last client.
     pub idle_exit: Duration,
-    /// How long to wait for a started daemon to answer.
+    /// How long to wait for a started daemon to answer. A daemon saying how
+    /// far its initial parse has got is answering: the wait starts again.
     pub wait: Duration,
+    /// Return [`Error::Parsing`] as soon as the started daemon reports its
+    /// parse, rather than waiting it out, for a caller that shows progress.
+    pub report_parsing: bool,
 }
 
 impl Spawn {
@@ -160,6 +174,7 @@ impl Spawn {
             env: Vec::new(),
             idle_exit: Duration::from_secs(30),
             wait: Duration::from_secs(30),
+            report_parsing: false,
         }
     }
 }
@@ -224,7 +239,7 @@ impl Client {
         cmd.creation_flags(0x0800_0000 | 0x0000_0200);
         let mut child = cmd.spawn().map_err(Error::Spawn)?;
 
-        let started = Instant::now();
+        let mut started = Instant::now();
         let mut lost_race = false;
         loop {
             match hello_at(&http, port).await {
@@ -240,6 +255,9 @@ impl Client {
                         started,
                     });
                 }
+                Err(e @ Error::Parsing { .. }) if spawn.report_parsing => return Err(e),
+                // Getting on with it, however long the log.
+                Err(Error::Parsing { .. }) => started = Instant::now(),
                 // Busy is the daemon just started, on its initial parse.
                 Err(Error::Unreachable { .. } | Error::Busy { .. }) => {}
                 Err(e) => return Err(e),
@@ -567,10 +585,18 @@ async fn hello_at(http: &reqwest::Client, port: u16) -> Result<Hello> {
             why: format!("/api/hello answered {}", resp.status()),
         });
     }
-    resp.json::<Hello>().await.map_err(|e| Error::NotOurs {
+    let hello = resp.json::<Hello>().await.map_err(|e| Error::NotOurs {
         port,
         why: format!("/api/hello: {e}"),
-    })
+    })?;
+    match hello.parsing {
+        Some(progress) => Err(Error::Parsing {
+            port,
+            pid: hello.pid,
+            progress,
+        }),
+        None => Ok(hello),
+    }
 }
 
 fn check(port: u16, hello: &Hello) -> Result<()> {
@@ -607,6 +633,48 @@ mod tests {
         drop(l);
     }
 
+    /// A daemon on its first parse answers hello with how far it has got,
+    /// and that is what attaching hears, not a daemon to use yet.
+    #[tokio::test]
+    async fn a_daemon_still_parsing_says_how_far() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let mut h = hello(API_VERSION);
+        h.parsing = Some(norrlog_api::ParseProgress {
+            read: 512 * 1024 * 1024,
+            total: 800 * 1024 * 1024,
+        });
+        let body = serde_json::to_string(&h).unwrap();
+        std::thread::spawn(move || {
+            // The probe connection, then the request.
+            for _ in 0..2 {
+                let (mut c, _) = l.accept().unwrap();
+                let mut buf = [0u8; 1024];
+                let _ = c.set_read_timeout(Some(Duration::from_millis(200)));
+                if c.read(&mut buf).unwrap_or(0) == 0 {
+                    continue;
+                }
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+                return;
+            }
+        });
+        let got = Client::attach(port).await;
+        match got {
+            Err(e @ Error::Parsing { pid: 42, .. }) => {
+                assert_eq!(
+                    e.to_string(),
+                    "norrlogd is reading the log: 64% (512 of 800 MB)"
+                )
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
     /// A daemon from before the rename is still ours.
     #[test]
     fn the_old_daemon_name_is_still_ours() {
@@ -634,6 +702,7 @@ mod tests {
             clock_offset: None,
             zone: None,
             features: None,
+            parsing: None,
         }
     }
 

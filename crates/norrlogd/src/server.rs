@@ -165,6 +165,9 @@ pub struct Life {
     /// minute, past the app's idle exit, and the daemon used to stop itself
     /// before it had ever answered.
     parsing: std::sync::atomic::AtomicBool,
+    /// How far that parse has read, in bytes, of how many.
+    parse_read: std::sync::atomic::AtomicU64,
+    parse_total: std::sync::atomic::AtomicU64,
 }
 
 impl Life {
@@ -175,7 +178,20 @@ impl Life {
             last_activity: std::sync::atomic::AtomicI64::new(unix_now()),
             stay: Default::default(),
             parsing: Default::default(),
+            parse_read: Default::default(),
+            parse_total: Default::default(),
         }
+    }
+
+    pub fn is_parsing(&self) -> bool {
+        self.parsing.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Record how far the initial parse has read.
+    pub fn parse_progress(&self, read: u64, total: u64) {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.parse_total.store(total, Relaxed);
+        self.parse_read.store(read, Relaxed);
     }
 
     /// Mark the initial parse begun or done. Done starts the idle wait from
@@ -198,8 +214,16 @@ impl Life {
     }
 
     pub fn hello(&self) -> norrlog_api::Hello {
+        use std::sync::atomic::Ordering::{Relaxed, SeqCst};
         norrlog_api::Hello {
             clients: self.clients(),
+            parsing: self
+                .parsing
+                .load(SeqCst)
+                .then(|| norrlog_api::ParseProgress {
+                    read: self.parse_read.load(Relaxed),
+                    total: self.parse_total.load(Relaxed),
+                }),
             ..self.hello.clone()
         }
     }
@@ -347,7 +371,13 @@ pub fn spawn_idle_exit(life: Arc<Life>, secs: u64) {
 
 /// `GET /api/hello`.
 async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
-    let (clock_offset, zone) = {
+    // Not waiting on the engine: the initial parse holds it throughout, and
+    // this is how a client hears how far that parse has got. A handler
+    // blocked on it also holds a runtime worker, and enough of those stopped
+    // the daemon accepting connections at all.
+    let (clock_offset, zone) = if s.life.is_parsing() {
+        (None, None)
+    } else {
         let e = s.engine.locked("engine");
         (e.clock_offset(), e.zone_place())
     };
@@ -3070,6 +3100,7 @@ mod tests {
             clock_offset: None,
             zone: None,
             features: None,
+            parsing: None,
         }
     }
 

@@ -709,6 +709,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                 .map(String::from)
                 .collect(),
         ),
+        // Filled by `Life::hello` while the initial parse runs.
+        parsing: None,
     }));
     // After `life`, which the initial parse holds off the idle exit with.
     spawn_follower_since(
@@ -1405,11 +1407,20 @@ fn spawn_follower_since(
         let start = std::time::Instant::now();
         let mut backlog = 0usize;
         life.set_parsing(true);
+        // Bytes, for the progress `/api/hello` reports: the line plus the
+        // CRLF the client writes, which is close enough to say how far.
+        let total = std::fs::metadata(&path).map_or(0, |m| m.len());
+        let mut read = follower.position();
+        life.parse_progress(read, total);
         {
             let mut eng = engine.locked("engine");
             if let Err(e) = follower.read_available(|line| {
                 eng.push_line(line);
                 backlog += 1;
+                read += line.len() as u64 + 2;
+                if backlog.is_multiple_of(20_000) {
+                    life.parse_progress(read, total);
+                }
             }) {
                 eprintln!("[norrlogd] read error: {e}");
             }

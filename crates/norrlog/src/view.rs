@@ -39,6 +39,8 @@ enum Link {
         started: bool,
     },
     Lost(String),
+    /// The daemon is on its initial parse, this far through.
+    Reading(norrlog_api::ParseProgress),
     /// No log chosen yet, so no daemon: the first run.
     Unset,
 }
@@ -47,6 +49,12 @@ impl Link {
     /// Nothing to talk to, for whatever reason.
     fn down(&self) -> bool {
         matches!(self, Link::Lost(_) | Link::Unset)
+    }
+
+    /// Kept through the re-attach the daemon thread announces before each
+    /// ask, so the progress does not flicker to "connecting" every second.
+    fn holds(&self) -> bool {
+        self.down() || matches!(self, Link::Reading(_))
     }
 }
 
@@ -202,7 +210,7 @@ impl Shell {
     fn on_msg(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
         match msg {
             Msg::Attaching => {
-                if !self.link.down() {
+                if !self.link.holds() {
                     self.link = Link::Attaching;
                 }
             }
@@ -389,8 +397,9 @@ impl Shell {
                 }
                 self.snapshot = Some(s);
             }
-            Msg::Unset | Msg::Lost(_) => {
+            Msg::Unset | Msg::Lost(_) | Msg::Reading(_) => {
                 self.link = match msg {
+                    Msg::Reading(p) => Link::Reading(p),
                     Msg::Lost(why) => {
                         eprintln!("[norrlog] lost the daemon: {why}");
                         Link::Lost(why)
@@ -589,16 +598,17 @@ impl Shell {
             .and_then(|s| s.get("log_missing"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let (status, color) = match (
+        let (status, color): (String, u32) = match (
             &self.link,
             s.and_then(|s| s.get("live")).and_then(Value::as_bool),
         ) {
-            (Link::Attached { .. }, _) if missing => ("waiting for the log", WARN),
-            (Link::Attached { .. }, Some(true)) => ("following live", HEAL),
-            (Link::Attached { .. }, Some(false)) => ("parsing…", MUTED),
-            (Link::Attached { .. }, None) | (Link::Attaching, _) => ("connecting", WARN),
-            (Link::Lost(_), _) => ("offline", ENEMY),
-            (Link::Unset, _) => ("no log chosen", MUTED),
+            (Link::Attached { .. }, _) if missing => ("waiting for the log".into(), WARN),
+            (Link::Attached { .. }, Some(true)) => ("following live".into(), HEAL),
+            (Link::Attached { .. }, Some(false)) => ("parsing…".into(), MUTED),
+            (Link::Attached { .. }, None) | (Link::Attaching, _) => ("connecting".into(), WARN),
+            (Link::Reading(p), _) => (format!("reading log {}%", p.percent()), WARN),
+            (Link::Lost(_), _) => ("offline".into(), ENEMY),
+            (Link::Unset, _) => ("no log chosen".into(), MUTED),
         };
         pills = pills.child(pill(status, color, color));
         let on = self.overlay_open(crate::overlay::Kind::Main);
@@ -690,6 +700,19 @@ impl Shell {
             && self.tab != "settings"
         {
             return notice("The daemon is not answering", why.clone()).into_any_element();
+        }
+        if let Link::Reading(p) = &self.link
+            && self.tab != "settings"
+        {
+            return notice(
+                "Reading your log",
+                format!(
+                    "{p}. Norrlog reads the whole log once when it starts, \
+                     and shows everything the moment that is done. A long \
+                     log takes a minute or so."
+                ),
+            )
+            .into_any_element();
         }
         let missing = self
             .snapshot

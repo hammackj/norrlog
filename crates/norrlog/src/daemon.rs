@@ -33,6 +33,8 @@ pub enum Msg {
     },
     Snapshot(Arc<serde_json::Value>),
     Lost(String),
+    /// The daemon is up and on its initial parse, this far through.
+    Reading(norrlog_api::ParseProgress),
     /// No log is chosen and no daemon is running to attach to. Nothing is
     /// started until Settings sends a setup that names one.
     Unset,
@@ -235,6 +237,8 @@ enum End {
     /// The window has gone.
     Closed,
     Lost(String),
+    /// The daemon is on its initial parse: not lost, and asked again soon.
+    Reading(norrlog_api::ParseProgress),
     /// Settings asked for a restart with this.
     Restart(Setup),
 }
@@ -254,6 +258,20 @@ async fn run(mut setup: Setup, tx: Outbox, ctl: async_channel::Receiver<Setup>) 
         let next = match session(&setup, &tx, &ctl, &mut retry, generation).await {
             End::Closed => return,
             End::Restart(next) => Some(next),
+            End::Reading(progress) => {
+                if tx
+                    .send(Wire::Life(Msg::Reading(progress), Generation::Clear))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+                retry = 0;
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(1)) => None,
+                    Ok(next) = ctl.recv() => Some(next),
+                }
+            }
             End::Lost(why) => {
                 if tx
                     .send(Wire::Life(Msg::Lost(why), Generation::Clear))
@@ -310,9 +328,11 @@ async fn session(
     let mut spawn = Spawn::new(&setup.daemon);
     spawn.args = setup.args.clone();
     spawn.idle_exit = IDLE_EXIT;
+    spawn.report_parsing = true;
     let client = tokio::select! {
         got = Client::attach_or_spawn(setup.port, &spawn) => match got {
             Ok(c) => c,
+            Err(Error::Parsing { progress, .. }) => return End::Reading(progress),
             Err(e) => return End::Lost(describe(&e, setup)),
         },
         Ok(next) = ctl.recv() => return End::Restart(next),
@@ -384,6 +404,7 @@ async fn stop(port: u16) {
         // Still on its initial parse, and not answering until it is done:
         // waiting for it would follow the old log for minutes, then attach
         // to it as if nothing had been asked. It recorded its pid on binding.
+        Err(Error::Parsing { pid, .. }) => pid,
         Err(Error::Busy { .. }) => match norrlog_api::pidfile::holder(port) {
             Some(pid) => pid,
             None => {
@@ -477,6 +498,7 @@ mod mailbox_tests {
                 Msg::Attaching => "attaching".to_string(),
                 Msg::Attached { .. } => "attached".to_string(),
                 Msg::Lost(_) => "lost".to_string(),
+                Msg::Reading(_) => "reading".to_string(),
                 Msg::Unset => "unset".to_string(),
                 Msg::Snapshot(v) => v.to_string(),
             });

@@ -82,6 +82,41 @@ pub struct Hello {
     /// every log was read as Legends then.
     #[serde(default)]
     pub features: Option<Vec<String>>,
+    /// How far the initial parse of the log has got, while it runs; `None`
+    /// once the daemon is following live, and from daemons older than the
+    /// field. A daemon on its first parse answers only this: everything else
+    /// waits for the parse.
+    #[serde(default)]
+    pub parsing: Option<ParseProgress>,
+}
+
+/// Bytes of the log the initial parse has read, of how many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParseProgress {
+    pub read: u64,
+    pub total: u64,
+}
+
+impl ParseProgress {
+    /// Whole percent, 0 to 100.
+    pub fn percent(&self) -> u64 {
+        (self.read.min(self.total) * 100)
+            .checked_div(self.total)
+            .unwrap_or(0)
+    }
+}
+
+impl std::fmt::Display for ParseProgress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        const MB: u64 = 1024 * 1024;
+        write!(
+            f,
+            "{}% ({} of {} MB)",
+            self.percent(),
+            self.read / MB,
+            self.total.div_ceil(MB)
+        )
+    }
 }
 
 impl Hello {

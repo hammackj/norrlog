@@ -298,6 +298,11 @@ impl Follower {
         Ok(None)
     }
 
+    /// The byte offset of the next line to read.
+    pub fn position(&self) -> u64 {
+        self.position
+    }
+
     /// How far this has read, as a [`Mark`]: up to the last whole line it
     /// handed on, and never a byte the game wrote after.
     pub fn mark(&self) -> Mark {
