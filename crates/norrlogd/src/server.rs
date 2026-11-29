@@ -3462,6 +3462,7 @@ mod tests {
             class_levels: levels,
             good_effect: 0,
             category_id: 0,
+            timer: 0,
             is_charm: false,
             restricted_to: None,
             linked: Vec::new(),

@@ -178,18 +178,15 @@ pub fn buff_matches(name: &str, buff: &str) -> bool {
     }
 }
 
-/// When an ability comes back.
+/// When a timer comes back.
 #[derive(Debug, Clone, Default)]
 struct Track {
-    /// The name as last written, rank and all.
+    /// The ability last used on it, as written, rank and all.
     name: String,
     used: Option<i64>,
     ready: Option<i64>,
+    /// The recast of that use.
     recast: Option<i64>,
-    /// Whether the recast was learnt from the server's word rather than read
-    /// from the spell file. A learnt one wins: AAs shorten recasts, and the
-    /// spell file only knows the unshortened figure.
-    recast_learnt: bool,
     /// The recast has been learnt from this use already.
     learnt_this_use: bool,
     /// Ready has been announced since the last use.
@@ -206,12 +203,25 @@ pub struct CooldownState {
     pub recast: Option<i64>,
     /// Seconds since you last used it.
     pub used_ago: Option<i64>,
+    /// The game's reuse timer this ability shares, from the spell file:
+    /// everything on one timer comes back together.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer: Option<u32>,
 }
 
 /// Your abilities' timers, keyed by [`ability_key`].
 #[derive(Debug, Clone, Default)]
 pub struct Cooldowns {
+    /// Keyed by [`Cooldowns::key`]: the timer, or the ability's line.
     tracks: HashMap<String, Track>,
+    /// The reuse timer of each ability the class being played has, by
+    /// [`ability_key`], from the spell file. See [`Cooldowns::set_timers`].
+    timers: HashMap<String, u32>,
+    /// Recasts learnt from the server's word, by [`ability_key`]. A learnt
+    /// one wins: AAs shorten recasts, and the spell file only knows the
+    /// unshortened figure. Per ability, not per timer: two abilities on one
+    /// timer can have different recasts (Assault 30 s, Dagger-Throw 12 s).
+    learnt: HashMap<String, i64>,
 }
 
 /// How late a "ready" may still be announced.
@@ -226,40 +236,99 @@ impl Cooldowns {
         Self::default()
     }
 
+    /// The reuse timer of every ability the class being played has, by
+    /// [`ability_key`]. Abilities on one timer then share one track, whatever
+    /// their names: a later rank, an upgrade, or another line the game locks
+    /// with it. Tracks made before are moved onto their timers.
+    pub fn set_timers(&mut self, timers: HashMap<String, u32>) {
+        self.timers = timers;
+        let old = std::mem::take(&mut self.tracks);
+        for (_, t) in old {
+            let k = self.key(&t.name);
+            match self.tracks.get(&k) {
+                Some(have) if have.used >= t.used => {}
+                _ => {
+                    self.tracks.insert(k, t);
+                }
+            }
+        }
+    }
+
+    /// The reuse timer `name` is on, when the spell file says.
+    pub fn timer_of(&self, name: &str) -> Option<u32> {
+        self.timers.get(&ability_key(name)).copied()
+    }
+
+    /// What a track is kept under: the timer, else the ability's line.
+    fn key(&self, name: &str) -> String {
+        match self.timer_of(name) {
+            Some(t) => format!("#{t}"),
+            None => line_key(name),
+        }
+    }
+
+    /// Every timer used, as (timer, last ability on it), for the rows a
+    /// module does not list.
+    pub fn used_timers(&self) -> Vec<(u32, String)> {
+        let mut out: Vec<(u32, String)> = self
+            .tracks
+            .iter()
+            .filter(|(_, t)| t.used.is_some())
+            .filter_map(|(k, t)| Some((k.strip_prefix('#')?.parse().ok()?, t.name.clone())))
+            .collect();
+        out.sort();
+        out
+    }
+
     /// You used `name` at `at`. `spell_recast` is the spell file's recast,
     /// when it has one.
     pub fn used(&mut self, at: i64, name: &str, spell_recast: Option<i64>) {
+        let recast = self
+            .learnt
+            .get(&ability_key(name))
+            .copied()
+            .or(spell_recast.filter(|&r| r > 0));
         let t = self.track(name);
         t.used = Some(at);
         t.learnt_this_use = false;
         t.announced = false;
-        if let Some(r) = spell_recast.filter(|&r| r > 0 && !t.recast_learnt) {
-            t.recast = Some(r);
-        }
+        t.recast = recast;
         t.ready = t.recast.map(|r| at + r);
     }
 
     /// The client said `name` is back in `remaining` seconds.
     pub fn reported(&mut self, at: i64, name: &str, remaining: i64) {
-        let t = self.track(name);
+        let k = self.key(name);
+        // A reminder about another ability on the timer says when the timer
+        // is back, not how long that ability's recast is.
+        let same = self
+            .tracks
+            .get(&k)
+            .is_none_or(|t| t.name.is_empty() || ability_key(&t.name) == ability_key(name));
+        let t = self.tracks.entry(k).or_default();
+        if t.name.is_empty() {
+            t.name = name.trim().trim_end_matches('.').to_string();
+        }
         let ready = at + remaining;
         t.ready = Some(ready);
         if remaining > 0 {
             t.announced = false;
         }
-        let learn = t
-            .used
-            .filter(|&used| !t.learnt_this_use && ready > used && ready - used <= MAX_RECAST);
+        let learn = t.used.filter(|&used| {
+            same && !t.learnt_this_use && ready > used && ready - used <= MAX_RECAST
+        });
         if let Some(used) = learn {
             t.recast = Some(ready - used);
             t.learnt_this_use = true;
-            t.recast_learnt = true;
+            let k = ability_key(&t.name);
+            self.learnt.insert(k, ready - used);
         }
     }
 
     pub fn state(&self, name: &str, now: i64) -> CooldownState {
-        let t = self.tracks.get(&line_key(name));
+        let t = self.tracks.get(&self.key(name));
         CooldownState {
+            timer: self.timer_of(name),
             name: t
                 .map(|t| t.name.clone())
                 .filter(|n| !n.is_empty())
@@ -277,7 +346,8 @@ impl Cooldowns {
     pub fn newly_ready(&mut self, now: i64, names: &[String]) -> Vec<String> {
         let mut out = Vec::new();
         for n in names {
-            let Some(t) = self.tracks.get_mut(&line_key(n)) else {
+            let k = self.key(n);
+            let Some(t) = self.tracks.get_mut(&k) else {
                 continue;
             };
             let Some(ready) = t.ready.filter(|&r| r <= now) else {
@@ -294,7 +364,8 @@ impl Cooldowns {
     }
 
     fn track(&mut self, name: &str) -> &mut Track {
-        let t = self.tracks.entry(line_key(name)).or_default();
+        let k = self.key(name);
+        let t = self.tracks.entry(k).or_default();
         t.name = name.trim().trim_end_matches('.').to_string();
         t
     }
@@ -361,6 +432,38 @@ mod tests {
             }
         }
         assert!(for_class(Class::Wizard).is_none());
+    }
+
+    /// With the spell file's timers, abilities on one timer share a track
+    /// whatever their names, each keeps its own recast, and a reminder about
+    /// one does not teach another's.
+    #[test]
+    fn abilities_on_one_timer_share_it() {
+        let mut c = Cooldowns::new();
+        c.used(0, "Assault X Rk. II", Some(30));
+        c.set_timers(HashMap::from([
+            ("assault".to_string(), 9),
+            ("vigorous dagger-throw".to_string(), 9),
+            ("mayhem".to_string(), 9),
+        ]));
+        // The track made before the timers were known moved onto timer 9.
+        let s = c.state("Mayhem", 10);
+        assert_eq!((s.ready_in, s.timer), (Some(20), Some(9)));
+        // A Dagger-Throw reminder says when timer 9 is back, and teaches
+        // nothing about Assault's recast or its own.
+        c.reported(10, "Vigorous Dagger-Throw X", 20);
+        assert_eq!(c.state("Mayhem", 10).name, "Assault X Rk. II");
+        c.used(100, "Vigorous Dagger-Throw X", Some(12));
+        assert_eq!(c.state("Mayhem", 100).ready_in, Some(12));
+        assert_eq!(c.state("Mayhem", 100).name, "Vigorous Dagger-Throw X");
+        // The server's word on Assault's own recast is learnt for Assault.
+        c.used(200, "Assault X Rk. II", Some(30));
+        c.reported(201, "Assault X Rk. II", 24);
+        c.used(300, "Vigorous Dagger-Throw X", Some(12));
+        assert_eq!(c.state("Mayhem", 300).recast, Some(12));
+        c.used(400, "Assault X Rk. II", Some(30));
+        assert_eq!(c.state("Mayhem", 400).recast, Some(25));
+        assert_eq!(c.used_timers(), vec![(9, "Assault X Rk. II".to_string())]);
     }
 
     /// A rogue's upgrades time the row of the line they replace, and Veiled

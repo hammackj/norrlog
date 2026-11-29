@@ -370,6 +370,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 1,
             category_id: 1,
+            timer: 0,
             is_charm: false,
             linked: Vec::new(),
             procs: Vec::new(),

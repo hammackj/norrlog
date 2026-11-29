@@ -65,6 +65,12 @@ pub struct Spell {
     /// [`Class::index`]. 255 means that class never can. Drives class
     /// inference; see [`crate::class`].
     pub class_levels: [u8; CLASS_COUNT],
+    /// The reuse timer the spell shares with others, 0 for none: abilities
+    /// on one timer lock each other out until it comes back, whatever their
+    /// names (Assault and Dagger-Throw, the Jugulars, a rank and its
+    /// upgrade). Read from live EverQuest's file only, where it is column 97;
+    /// Legends' layout is not known to have it there.
+    pub timer: u32,
     /// The game's own effect category; see [`Spell::category`].
     pub category_id: u8,
     /// Spells this one applies to you as a side effect.
@@ -486,6 +492,8 @@ impl SpellDb {
         // 523. Measured by comparing column value distributions across
         // both files.
         const FIELDS_LIVE: usize = 166;
+        // The shared reuse timer, in the live layout; see `Spell::timer`.
+        const F_TIMER: usize = 97;
         const F_CATEGORY_LIVE: usize = 145;
         // The effect table: slots separated by `$`, fields within a slot by
         // `|`, the second field being the SPA id. e.g. Solon's Bewitching
@@ -612,6 +620,11 @@ impl SpellDb {
                     cast_time_ms: num(F_CAST_TIME),
                     recovery_ms: num(F_RECOVERY),
                     recast_ms: num(F_RECAST),
+                    timer: if f.len() == FIELDS_LIVE {
+                        num(F_TIMER)
+                    } else {
+                        0
+                    },
                     duration_formula: num(F_DUR_FORMULA),
                     duration_cap: num(F_DUR_CAP),
                     mana: num(F_MANA),
@@ -1570,6 +1583,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 1,
             category_id: 1,
+            timer: 0,
             is_charm: false,
             linked: Vec::new(),
             procs: Vec::new(),

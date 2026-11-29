@@ -208,6 +208,17 @@ fn cooldown(c: &CooldownRow, elapsed: f64) -> Div {
                         .text_color(hex(if colour == MUTED { MUTED } else { TEXT }))
                         .child(s.name.clone()),
                 )
+                // The game's reuse timer: everything showing the same one
+                // comes back together.
+                .when_some(s.timer, |d, t| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .text_xs()
+                            .text_color(hex(MUTED))
+                            .child(format!("T{t}")),
+                    )
+                })
                 .child(div().flex_none().text_color(hex(colour)).child(text)),
         )
 }

@@ -473,6 +473,8 @@ pub struct Engine {
     actor_classes: std::collections::BTreeMap<String, norrlog_core::class::Class>,
     /// Your abilities' timers and the songs you sang, for the class module.
     cooldowns: norrlog_core::class_module::Cooldowns,
+    /// The class whose reuse timers `cooldowns` was given.
+    timers_for: Option<norrlog_core::class::Class>,
     melody: norrlog_core::class_module::Melody,
     /// Every class's module, and the classes whose module the player has
     /// switched off (`class-modules.json`).
@@ -675,6 +677,7 @@ impl Engine {
             actor_marks: Default::default(),
             actor_classes: Default::default(),
             cooldowns: Default::default(),
+            timers_for: None,
             melody: Default::default(),
             class_modules: norrlog_core::class_module::all(),
             class_modules_off: Default::default(),
@@ -1995,6 +1998,12 @@ impl Engine {
     /// Feed the ability timers and the melody.
     fn observe_cooldowns(&mut self, entry: &LogEntry) {
         let at = entry.timestamp;
+        let class = self.active_class();
+        if class != self.timers_for {
+            self.timers_for = class;
+            let timers = class.map(|c| self.class_timers(c)).unwrap_or_default();
+            self.cooldowns.set_timers(timers);
+        }
         match &entry.event {
             Event::Activated {
                 source: norrlog_core::event::Actor::You,
@@ -2023,6 +2032,31 @@ impl Engine {
             }
             _ => {}
         }
+    }
+
+    /// The reuse timer of every ability `class` has, from the spell file, by
+    /// ability name without its rank. Where one name sits on two timers
+    /// (NPC spells share player names), the class's own highest-level one.
+    fn class_timers(
+        &self,
+        class: norrlog_core::class::Class,
+    ) -> std::collections::HashMap<String, u32> {
+        let mut best: std::collections::HashMap<String, (u8, u32)> =
+            std::collections::HashMap::new();
+        for s in self.resolver.db().all() {
+            let level = s.class_levels[class.index()];
+            if s.timer == 0 || level == norrlog_core::class::CLASS_CANNOT_CAST {
+                continue;
+            }
+            let k = norrlog_core::class_module::ability_key(&s.name);
+            match best.get(&k) {
+                Some(&(l, _)) if l >= level => {}
+                _ => {
+                    best.insert(k, (level, s.timer));
+                }
+            }
+        }
+        best.into_iter().map(|(k, (_, t))| (k, t)).collect()
     }
 
     /// The spells called `name`, by its full name and failing that without
@@ -2182,7 +2216,22 @@ impl Engine {
                 },
                 group: c.group.clone(),
             })
+            .collect::<Vec<_>>();
+        // One row per timer: two of the module's names on one timer are one
+        // row, and every other timer you have used gets a row of its own.
+        let mut seen = std::collections::HashSet::new();
+        let mut cooldowns: Vec<norrlog_api::CooldownRow> = cooldowns
+            .into_iter()
+            .filter(|r| r.state.timer.is_none_or(|t| seen.insert(t)))
             .collect();
+        for (timer, name) in self.cooldowns.used_timers() {
+            if seen.insert(timer) {
+                cooldowns.push(norrlog_api::CooldownRow {
+                    state: self.cooldowns.state(&name, now),
+                    group: "other".into(),
+                });
+            }
+        }
         let panel = m.panel.clone();
         let mut out = norrlog_api::ClassPanel {
             class: m.class.name().to_string(),
@@ -4414,6 +4463,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 0,
             category_id: 3,
+            timer: 0,
             is_charm: false,
             restricted_to: None,
             linked: Vec::new(),
@@ -4907,6 +4957,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 0,
             category_id: 0,
+            timer: 0,
             is_charm,
             restricted_to: None,
             linked: Vec::new(),
@@ -4956,6 +5007,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 1,
             category_id: 0,
+            timer: 0,
             is_charm: false,
             restricted_to: None,
             linked: Vec::new(),
@@ -5068,6 +5120,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 0,
             category_id: 0,
+            timer: 0,
             is_charm: false,
             restricted_to: None,
             linked: Vec::new(),
@@ -5101,6 +5154,7 @@ mod tests {
             class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
             good_effect: 1,
             category_id: 0,
+            timer: 0,
             is_charm: false,
             restricted_to: None,
             linked: Vec::new(),
