@@ -1031,6 +1031,7 @@ impl OverlayView {
                 .cloned()
                 .unwrap_or_default(),
         );
+        rank(&mut rows);
         if self.opts.self_only {
             rows.retain(|r| flag(r, "is_you"));
         }
@@ -1987,9 +1988,30 @@ fn fold_pets(rows: Vec<Value>) -> Vec<Value> {
         .collect()
 }
 
+/// Sort the folded meter biggest first and number your side, as the app's
+/// meter does. Done before "self only" and the row limit, so your own row
+/// still says where you placed.
+fn rank(rows: &mut [Value]) {
+    rows.sort_by(|a, b| f(b, "damage").total_cmp(&f(a, "damage")));
+    let mut n = 0u64;
+    for r in rows.iter_mut() {
+        if f(r, "damage") <= 0. || (flag(r, "is_enemy") && !flag(r, "is_pet")) {
+            continue;
+        }
+        n += 1;
+        if let Some(o) = r.as_object_mut() {
+            o.insert("rank".into(), n.into());
+        }
+    }
+}
+
 /// A row's name and its tag: "+N pets", "charmed", "pet", or whose pet.
 fn name_with_tag(r: &Value, side: Side) -> Div {
-    let mut d = div().flex().items_center().gap_1().child(
+    let mut d = div().flex().items_center().gap_1();
+    if let Some(n) = r.get("rank").and_then(Value::as_u64) {
+        d = d.child(div().text_color(gpui::rgb(DIM)).child(format!("{n}.")));
+    }
+    d = d.child(
         div()
             .text_color(gpui::rgb(side.name()))
             .child(s(r, "name").to_string()),

@@ -34,6 +34,7 @@ mod format;
 mod gina;
 mod item_tip;
 mod loot;
+mod meter_export;
 mod overlay;
 mod overlay_settings;
 mod parts;

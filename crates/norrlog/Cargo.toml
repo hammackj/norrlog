@@ -37,6 +37,9 @@ regex = { workspace = true }
 roxmltree = "0.21"
 # EQLogParser's trigger exports are gzipped JSON.
 flate2 = { workspace = true }
+# The damage meter saved as a picture. The version GPUI already builds,
+# with its system-font text, so nothing new is compiled.
+resvg = { version = "0.46.0", default-features = false, features = ["text", "system-fonts"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 minisign-verify = "0.3.0"
 

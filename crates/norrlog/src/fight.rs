@@ -28,6 +28,9 @@ pub struct FightUi {
     pub open: HashSet<String>,
     /// The parse was copied for chat since this fight was opened.
     pub parse_copied: bool,
+    /// Which meter export was last done ("text", "image", "saved"), or what
+    /// went wrong with it.
+    pub exported: Option<Result<&'static str, String>>,
 }
 
 const GROUP_COLS: &[Col] = &[
@@ -178,9 +181,14 @@ impl EncountersView {
                                         v.fight.parse_copied = true;
                                         cx.notify();
                                     }))
-                            }),
+                            })
+                            .child(self.export_buttons(d, cx)),
                     )
-                    .child(sub),
+                    .child(sub)
+                    .children(match &self.fight.exported {
+                        Some(Err(e)) => Some(hint(format!("Could not export the meter: {e}"))),
+                        _ => None,
+                    }),
             )
             .child(
                 div()
@@ -231,6 +239,97 @@ impl EncountersView {
         out.child(split(deaths_card(&e.deaths), loot_card(e, &self.items)))
     }
 
+    /// The meter as a text table or a picture, ranked, your side only: see
+    /// [`crate::meter_export`].
+    fn export_buttons(&self, d: &EncounterDetail, cx: &mut Context<Self>) -> Div {
+        let s = &d.summary;
+        let heading = crate::meter_export::heading(&s.title, s.zone.as_deref(), s.duration);
+        let done = |what: &str| matches!(&self.fight.exported, Some(Ok(w)) if *w == what);
+        let text = {
+            let t = crate::meter_export::text(&heading, s.duration, &s.meter);
+            Button::new("fight-copy-text")
+                .label(if done("text") {
+                    "Copied"
+                } else {
+                    "Copy as text"
+                })
+                .small()
+                .ghost()
+                .tooltip("The ranked meter as a table, for a code block in Discord")
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(t.clone()));
+                    v.fight.exported = Some(Ok("text"));
+                    cx.notify();
+                }))
+        };
+        let image = |id: &'static str, label: &'static str, save: bool| {
+            let (heading, duration, meter) = (heading.clone(), s.duration, s.meter.clone());
+            let file = format!("{}.png", file_stem(&s.title));
+            Button::new(id)
+                .label(if done(if save { "saved" } else { "image" }) {
+                    if save { "Saved" } else { "Copied" }
+                } else {
+                    label
+                })
+                .small()
+                .ghost()
+                .tooltip(if save {
+                    "Save the ranked meter as a PNG"
+                } else {
+                    "Copy the ranked meter as a picture, to paste into chat"
+                })
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    let (heading, meter, file) = (heading.clone(), meter.clone(), file.clone());
+                    let path = save.then(|| {
+                        let dir = std::env::var_os("HOME")
+                            .or_else(|| std::env::var_os("USERPROFILE"))
+                            .map(std::path::PathBuf::from)
+                            .unwrap_or_else(|| ".".into());
+                        cx.prompt_for_new_path(&dir, Some(&file))
+                    });
+                    // Detached: a save dialog can be held open as long as
+                    // the user likes, and a dropped task would cancel it.
+                    cx.spawn_in(window, async move |this, cx| {
+                        let path = match path {
+                            Some(rx) => match rx.await {
+                                Ok(Ok(Some(p))) => Some(p),
+                                _ => return,
+                            },
+                            None => None,
+                        };
+                        let made = cx
+                            .background_spawn(async move {
+                                let png = crate::meter_export::png(&heading, duration, &meter)?;
+                                if let Some(p) = &path {
+                                    std::fs::write(p, &png).map_err(|e| e.to_string())?;
+                                }
+                                Ok::<_, String>(png)
+                            })
+                            .await;
+                        let _ = this.update(cx, |v, cx| {
+                            v.fight.exported = Some(match made {
+                                Ok(_) if save => Ok("saved"),
+                                Ok(png) => {
+                                    cx.write_to_clipboard(ClipboardItem::new_image(
+                                        &Image::from_bytes(ImageFormat::Png, png),
+                                    ));
+                                    Ok("image")
+                                }
+                                Err(e) => Err(e),
+                            });
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }))
+        };
+        h_flex()
+            .gap_1()
+            .child(text)
+            .child(image("fight-copy-image", "Copy image", false))
+            .child(image("fight-save-image", "Save image…", true))
+    }
+
     /// One row per actor that dealt damage. A row whose actor has abilities
     /// opens to their breakdown, as the renderer's `wireDrilldown`.
     fn meter(
@@ -239,12 +338,12 @@ impl EncountersView {
         actors: &HashMap<String, ActorStats>,
         cx: &mut Context<Self>,
     ) -> Div {
-        let rows = fold_pets(meter.iter().filter(|r| r.damage > 0).cloned().collect());
+        let rows = ranked(meter);
         if rows.is_empty() {
             return empty("No damage recorded");
         }
         let mut out = v_flex().gap_1();
-        for (r, folded) in rows {
+        for (r, folded, rank) in rows {
             let abilities = actors
                 .get(&r.key)
                 .filter(|_| !r.key.is_empty())
@@ -254,7 +353,8 @@ impl EncountersView {
                 .gap_1()
                 .min_w_0()
                 .overflow_hidden()
-                .font_weight(FontWeight::MEDIUM);
+                .font_weight(FontWeight::MEDIUM)
+                .child(rank_cell(rank));
             if abilities.is_some() {
                 name = name.child(div().text_color(hex(MUTED)).child(if open {
                     "▾"
@@ -626,18 +726,19 @@ pub(crate) fn plain_meter(
     empty_text: &'static str,
     mut anim: Option<&mut BarAnim>,
 ) -> Div {
-    let rows = fold_pets(meter.iter().filter(|r| r.damage > 0).cloned().collect());
+    let rows = ranked(meter);
     if rows.is_empty() {
         return empty(empty_text);
     }
     v_flex().gap_1().children(
         rows.into_iter()
-            .map(|(r, folded)| {
+            .map(|(r, folded, rank)| {
                 let mut name = h_flex()
                     .gap_1()
                     .min_w_0()
                     .overflow_hidden()
-                    .font_weight(FontWeight::MEDIUM);
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(rank_cell(rank));
                 name = name.child(
                     div()
                         .text_color(hex(side_name(&r)))
@@ -1506,6 +1607,38 @@ impl Folded {
     }
 }
 
+/// The meter's rows: pets and mercenaries folded into their owners, biggest
+/// first, and your side numbered. Enemies are on the meter too, unranked:
+/// "3rd" means third among the people you fought with.
+pub(crate) fn ranked(meter: &[MeterRow]) -> Vec<(MeterRow, Folded, Option<usize>)> {
+    let mut rows = fold_pets(meter.iter().filter(|r| r.damage > 0).cloned().collect());
+    // Folding moves damage onto owners, so the order is only right after it.
+    rows.sort_by_key(|(r, _)| std::cmp::Reverse(r.damage));
+    let mut n = 0;
+    rows.into_iter()
+        .map(|(r, folded)| {
+            let rank = (!r.is_enemy || r.is_pet).then(|| {
+                n += 1;
+                n
+            });
+            (r, folded, rank)
+        })
+        .collect()
+}
+
+/// The rank in front of a meter row's name, in a fixed width so the names
+/// line up whether there are nine rows or ninety.
+fn rank_cell(rank: Option<usize>) -> Div {
+    div()
+        .w(px(22.))
+        .flex_none()
+        .flex()
+        .justify_end()
+        .text_color(hex(MUTED))
+        .font_weight(FontWeight::NORMAL)
+        .children(rank.map(|n| format!("{n}.")))
+}
+
 /// Fold each summoned pet and each mercenary into its owner, as `foldPets`:
 /// never your own pets, never a charm, and only into an owner that is on the
 /// meter. A mercenary's owner comes from the user's mark (the log never says
@@ -1649,7 +1782,7 @@ fn mark_menu(r: &MeterRow, meter: &[MeterRow], view: WeakEntity<EncountersView>)
 }
 
 /// `petTag`: what kind of pet a row is, and whose; or what it took in.
-fn pet_tag(r: &MeterRow, folded: Folded) -> Option<(String, u32)> {
+pub(crate) fn pet_tag(r: &MeterRow, folded: Folded) -> Option<(String, u32)> {
     if folded.any() {
         let mut parts = Vec::new();
         if folded.mercs > 0 {
@@ -1981,6 +2114,24 @@ pub(crate) fn parse_line(title: &str, duration: i64, meter: &[MeterRow]) -> Stri
 }
 
 /// A number short enough for chat: 9999 as written, then K and M.
+/// A fight's title as a file name: "Lord Bob" to "lord-bob".
+fn file_stem(title: &str) -> String {
+    let mut out = String::new();
+    for c in title.chars() {
+        if c.is_alphanumeric() {
+            out.extend(c.to_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-');
+    if out.is_empty() {
+        "meter".into()
+    } else {
+        format!("{out}-meter")
+    }
+}
+
 fn compact(n: u64) -> String {
     if n < 10_000 {
         n.to_string()
