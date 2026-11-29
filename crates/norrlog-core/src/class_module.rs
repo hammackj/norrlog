@@ -372,6 +372,16 @@ mod tests {
         assert_eq!(line_key("Holdout Blade VII"), "obfuscated blade");
         assert_eq!(line_key("Veiled Blade"), "obfuscated blade");
         assert_eq!(line_key("Carve"), "carve");
+        // Timer 15: one row for the three.
+        assert_eq!(line_key("Crinotoxin Discipline"), "visaphen discipline");
+        assert_eq!(
+            line_key("Chelicerae Discipline Rk. II"),
+            "visaphen discipline"
+        );
+        assert_eq!(
+            line_key("Visaphen Discipline Rk. II"),
+            "visaphen discipline"
+        );
         let mut c = Cooldowns::new();
         c.used(100, "Assault X", Some(30));
         let s = c.state("Mayhem", 110);

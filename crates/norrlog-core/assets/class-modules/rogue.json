@@ -9,7 +9,7 @@
     { "name": "Thief's Sight" }
   ],
   "slots": [
-    { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
+    { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Visaphen Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
   ],
   "cooldowns": [
     { "name": "Mayhem", "group": "rotation", "also": ["Assault"] },
@@ -25,8 +25,7 @@
     { "name": "Ligament Slice", "group": "rotation" },
     { "name": "Twisted Chance Discipline", "group": "burn" },
     { "name": "Frenzied Stabbing Discipline", "group": "burn" },
-    { "name": "Crinotoxin Discipline", "group": "burn" },
-    { "name": "Chelicerae Discipline", "group": "burn" },
+    { "name": "Visaphen Discipline", "group": "burn", "also": ["Crinotoxin Discipline", "Chelicerae Discipline"] },
     { "name": "Reciprocal Weapons", "group": "burn" },
     { "name": "Thief's Vision", "group": "burn" }
   ],
