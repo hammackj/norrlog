@@ -95,53 +95,55 @@ fn main() {
     let rt = daemon::spawn(setup, tx, ctl_rx);
     let state = state::State::load();
 
-    gpui_platform::application().run(move |cx| {
-        gpui_component::init(cx);
-        theme::set_palette(&cfg.theme);
-        theme::set_scale(cfg.ui_scale.unwrap_or(1.));
-        features::set_sky_wanted(cfg.track_sky_quests.unwrap_or(true));
-        theme::apply(cx);
-        let bounds = match state.bounds {
-            Some(r) => {
-                let b = Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h)));
-                if state.maximized {
-                    WindowBounds::Maximized(b)
-                } else {
-                    WindowBounds::Windowed(b)
+    gpui_platform::application()
+        .with_assets(gpui_kit_assets::Assets)
+        .run(move |cx| {
+            gpui_component::init(cx);
+            theme::set_palette(&cfg.theme);
+            theme::set_scale(cfg.ui_scale.unwrap_or(1.));
+            features::set_sky_wanted(cfg.track_sky_quests.unwrap_or(true));
+            theme::apply(cx);
+            let bounds = match state.bounds {
+                Some(r) => {
+                    let b = Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h)));
+                    if state.maximized {
+                        WindowBounds::Maximized(b)
+                    } else {
+                        WindowBounds::Windowed(b)
+                    }
                 }
-            }
-            None => WindowBounds::centered(size(px(1180.), px(800.)), cx),
-        };
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some("Norrlog".into()),
+                None => WindowBounds::centered(size(px(1180.), px(800.)), cx),
+            };
+            let options = WindowOptions {
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Norrlog".into()),
+                    ..Default::default()
+                }),
+                window_bounds: Some(bounds),
+                window_min_size: Some(size(px(900.), px(600.))),
+                app_id: Some("norrlog".into()),
                 ..Default::default()
-            }),
-            window_bounds: Some(bounds),
-            window_min_size: Some(size(px(900.), px(600.))),
-            app_id: Some("norrlog".into()),
-            ..Default::default()
-        };
-        let main = cx
-            .open_window(options, move |window, cx| {
-                let restart = settings::Restart {
-                    ctl: ctl_tx,
-                    daemon: daemon_bin,
-                };
-                let view = cx.new(|cx| view::Shell::new(rx, rt, state, restart, window, cx));
-                cx.new(|cx| Root::new(view, window, cx))
+            };
+            let main = cx
+                .open_window(options, move |window, cx| {
+                    let restart = settings::Restart {
+                        ctl: ctl_tx,
+                        daemon: daemon_bin,
+                    };
+                    let view = cx.new(|cx| view::Shell::new(rx, rt, state, restart, window, cx));
+                    cx.new(|cx| Root::new(view, window, cx))
+                })
+                .expect("could not open the window");
+            // Closing the main window quits, overlays or not: an overlay left
+            // over a game with nothing to close it from would be stranded.
+            let main_id = main.window_id();
+            cx.on_window_closed(move |cx, closed| {
+                if closed == main_id || cx.windows().is_empty() {
+                    cx.quit();
+                }
             })
-            .expect("could not open the window");
-        // Closing the main window quits, overlays or not: an overlay left
-        // over a game with nothing to close it from would be stranded.
-        let main_id = main.window_id();
-        cx.on_window_closed(move |cx, closed| {
-            if closed == main_id || cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-    });
+            .detach();
+        });
 }
 
 fn die(msg: &str) -> ! {

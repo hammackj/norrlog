@@ -4168,6 +4168,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "gpui-component",
+ "gpui-kit-assets",
  "gpui-pre",
  "gpui-pre-platform",
  "image",

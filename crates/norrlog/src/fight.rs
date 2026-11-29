@@ -1769,16 +1769,6 @@ pub(crate) struct MarkTarget {
     owners: Vec<String>,
 }
 
-/// A menu label with a tick when it is the current choice. The menu's own
-/// check is an icon, and no icon set is bundled, so it would draw nothing.
-fn ticked(label: &str, checked: bool) -> String {
-    if checked {
-        format!("✓ {label}")
-    } else {
-        label.to_string()
-    }
-}
-
 impl MarkTarget {
     pub(crate) fn of(r: &MeterRow, meter: &[MeterRow]) -> Option<Self> {
         if r.is_you || r.is_pet || r.is_enemy {
@@ -1812,7 +1802,8 @@ impl MarkTarget {
             |menu: gpui_component::menu::PopupMenu, label: String, checked: bool, ask: MarkAsk| {
                 let (on, name) = (on.clone(), self.name.clone());
                 menu.item(
-                    PopupMenuItem::new(ticked(&label, checked))
+                    PopupMenuItem::new(label)
+                        .checked(checked)
                         .on_click(move |_, _, cx| on(name.clone(), ask.clone(), cx)),
                 )
             };
@@ -1869,8 +1860,9 @@ impl MarkTarget {
                 for (v, l, _) in norrlog_api::MERC_TYPES {
                     let (on, name, owner) = (on.clone(), name.clone(), owner.clone());
                     sub = sub.item(
-                        PopupMenuItem::new(ticked(l, current.as_deref() == Some(v))).on_click(
-                            move |_, _, cx| {
+                        PopupMenuItem::new(l)
+                            .checked(current.as_deref() == Some(v))
+                            .on_click(move |_, _, cx| {
                                 on(
                                     name.clone(),
                                     MarkAsk::Role(
@@ -1880,8 +1872,7 @@ impl MarkTarget {
                                     ),
                                     cx,
                                 )
-                            },
-                        ),
+                            }),
                     );
                 }
                 sub
@@ -1899,11 +1890,11 @@ impl MarkTarget {
                 for (c, _) in norrlog_api::CLASSES {
                     let (on, name) = (on.clone(), name.clone());
                     sub = sub.item(
-                        PopupMenuItem::new(ticked(c, class.as_deref() == Some(c))).on_click(
-                            move |_, _, cx| {
+                        PopupMenuItem::new(c)
+                            .checked(class.as_deref() == Some(c))
+                            .on_click(move |_, _, cx| {
                                 on(name.clone(), MarkAsk::Class(Some(c.to_string())), cx)
-                            },
-                        ),
+                            }),
                     );
                 }
                 if class.is_some() {
