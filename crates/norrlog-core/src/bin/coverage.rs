@@ -106,7 +106,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             } else if resolver.db().is_fade_text(body) {
-                resolver.resolve_fade(body);
+                resolver.resolve_fade(entry.timestamp, body);
                 buff_fades += 1;
                 kind = "EffectFaded";
             } else if resolver.db().split_landing_on_other(body).is_some() {

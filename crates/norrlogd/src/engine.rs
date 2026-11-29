@@ -1584,11 +1584,11 @@ impl Engine {
                 // message, and reading a buff's expiry as a debuff landing
                 // conjures effects the player never had.
                 if self.resolver.is_fade_of_active(body) {
-                    self.resolver.resolve_fade(body);
+                    self.resolver.resolve_fade(entry.timestamp, body);
                 } else if self.resolver.db().is_landing_text(body) {
                     self.resolver.resolve_landing(entry.timestamp, body);
                 } else if self.resolver.db().is_fade_text(body) {
-                    self.resolver.resolve_fade(body);
+                    self.resolver.resolve_fade(entry.timestamp, body);
                 } else {
                     // A spell landing on somebody else. Tried last, after
                     // every reading that concerns you: the strings overlap,
@@ -1620,7 +1620,7 @@ impl Engine {
             // and is still the stance taking hold.
             Event::System { text } => {
                 if self.resolver.is_fade_of_active(text) {
-                    self.resolver.resolve_fade(text);
+                    self.resolver.resolve_fade(entry.timestamp, text);
                 } else if self.resolver.db().is_landing_text(text) {
                     self.resolver.resolve_landing(entry.timestamp, text);
                 }

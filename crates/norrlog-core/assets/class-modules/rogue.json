@@ -9,23 +9,25 @@
     { "name": "Thief's Sight" }
   ],
   "slots": [
-    { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Visaphen Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
+    { "label": "Discipline", "any_of": ["Executioner Discipline", "Assassin Discipline", "Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Visaphen Discipline", "Crinotoxin Discipline", "Chelicerae Discipline", "Reckless Edge Discipline", "Knifeplay Discipline"], "empty": "none running" }
   ],
   "cooldowns": [
     { "name": "Mayhem", "group": "rotation", "also": ["Assault"] },
     { "name": "Trickery", "group": "rotation", "also": ["Misdirection"] },
-    { "name": "Invidious Puncture", "group": "rotation" },
-    { "name": "Vindictive Puncture", "group": "rotation" },
+    { "name": "Vindictive Puncture", "group": "rotation", "also": ["Invidious Puncture"] },
     { "name": "Queseris' Dagger", "group": "rotation" },
     { "name": "Obfuscated Blade", "group": "rotation", "also": ["Veiled Blade", "Holdout Blade"] },
     { "name": "Carve", "group": "rotation" },
     { "name": "Pinpoint Fault", "group": "rotation" },
-    { "name": "Jugular Hew", "group": "rotation" },
+    { "name": "Jugular Hew", "group": "rotation", "also": ["Jugular Slash", "Jugular Cut"] },
     { "name": "Twisted Shank", "group": "rotation" },
     { "name": "Ligament Slice", "group": "rotation" },
+    { "name": "Executioner Discipline", "group": "burn", "also": ["Assassin Discipline"] },
     { "name": "Twisted Chance Discipline", "group": "burn" },
     { "name": "Frenzied Stabbing Discipline", "group": "burn" },
     { "name": "Visaphen Discipline", "group": "burn", "also": ["Crinotoxin Discipline", "Chelicerae Discipline"] },
+    { "name": "Reckless Edge Discipline", "group": "burn" },
+    { "name": "Knifeplay Discipline", "group": "burn" },
     { "name": "Reciprocal Weapons", "group": "burn" },
     { "name": "Thief's Vision", "group": "burn" }
   ],

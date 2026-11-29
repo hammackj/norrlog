@@ -917,6 +917,10 @@ impl ActiveBuff {
     }
 }
 
+/// How long an expired buff is kept for a late wear-off to be matched to,
+/// and the longest duration learnt from one.
+const LAPSED_FOR: i64 = 3600;
+
 /// How long after a cast begins we will still associate a landing message with
 /// it. Generous enough to cover long cast times plus client lag.
 const CAST_ASSOCIATION_WINDOW: i64 = 20;
@@ -978,6 +982,14 @@ pub struct SpellResolver {
     /// spell, and nothing of yours extends it.
     overrun: Option<u32>,
     active: Vec<ActiveBuff>,
+    /// Buffs dropped as expired in the last hour, kept so a wear-off that
+    /// comes later than the spell file says can still be matched to one.
+    lapsed: Vec<ActiveBuff>,
+    /// How long a buff has been seen to last, where that is longer than the
+    /// spell file says, keyed by [`crate::class_module::ability_key`]. Focus
+    /// effects and AAs extend durations, and nothing in the log states them:
+    /// Thief's Vision is listed at a minute and lasts ten with a rogue's gear.
+    lasts: HashMap<String, i64>,
     /// Confidence of the most recent [`Self::resolve_landing`]. Diagnostic
     /// only — the authoritative per-buff value lives on [`ActiveBuff`].
     last_confidence: f32,
@@ -995,6 +1007,8 @@ impl SpellResolver {
             level,
             overrun: None,
             active: Vec::new(),
+            lapsed: Vec::new(),
+            lasts: HashMap::new(),
             last_confidence: 0.0,
         }
     }
@@ -1161,7 +1175,14 @@ impl SpellResolver {
         if !spell.is_timed_buff() {
             return;
         }
-        let secs = spell.duration_seconds(self.level);
+        let listed = spell.duration_seconds(self.level);
+        let secs = match self
+            .lasts
+            .get(&crate::class_module::ability_key(&spell.name))
+        {
+            Some(&seen) if listed > 0 => seen.max(listed),
+            _ => listed,
+        };
         let expires = (secs > 0).then(|| timestamp + secs);
 
         let mark = self.marks.get(&spell.name.to_lowercase()).copied();
@@ -1314,31 +1335,70 @@ impl SpellResolver {
         self.active.iter().any(|b| candidates.contains(&b.spell_id))
     }
 
-    /// Try to interpret `text` as an effect wearing off. Removes the matching
-    /// active buff if one is tracked.
-    pub fn resolve_fade(&mut self, text: &str) -> Option<u32> {
-        let candidates = self.db.candidates_for_fade(text);
+    /// Try to interpret `text` as an effect wearing off at `now`. Removes the
+    /// matching active buff if one is tracked, and learns how long it really
+    /// lasted when that was longer than listed.
+    pub fn resolve_fade(&mut self, now: i64, text: &str) -> Option<u32> {
+        let candidates = self.db.candidates_for_fade(text).to_vec();
         if candidates.is_empty() {
             return None;
         }
-        // Prefer removing a buff we actually believe is active.
-        if let Some(pos) = self
+        // Prefer removing a buff we actually believe is active, then one
+        // that was given up on as expired.
+        let found = match self
             .active
             .iter()
             .position(|b| candidates.contains(&b.spell_id))
         {
-            return Some(self.active.remove(pos).spell_id);
+            Some(pos) => Some(self.active.remove(pos)),
+            None => self
+                .lapsed
+                .iter()
+                .rposition(|b| candidates.contains(&b.spell_id))
+                .map(|pos| self.lapsed.remove(pos)),
+        };
+        if let Some(b) = found {
+            self.learn_duration(&b, now);
+            return Some(b.spell_id);
         }
         // Otherwise, still recognise the line so it counts as parsed.
         candidates.first().copied()
     }
 
+    /// A buff that wore off later than it was timed to lasts that long from
+    /// now on. Only longer: one clicked off or dispelled early says nothing
+    /// about how long it runs. A tick's slack, since a log line lands to the
+    /// second and a buff to the tick.
+    fn learn_duration(&mut self, b: &ActiveBuff, now: i64) {
+        let (Some(expires), true) = (b.expires, b.beneficial) else {
+            return;
+        };
+        let lasted = now - b.started;
+        if lasted > expires - b.started + TICK_SECONDS && lasted <= LAPSED_FOR {
+            self.lasts
+                .insert(crate::class_module::ability_key(&b.name), lasted);
+        }
+    }
+
+    /// How long `name` has been seen to last, where longer than listed.
+    pub fn learnt_duration(&self, name: &str) -> Option<i64> {
+        self.lasts
+            .get(&crate::class_module::ability_key(name))
+            .copied()
+    }
+
     /// Drop effects whose time has passed: a buff's with the overrun
-    /// allowance, a debuff's as listed.
+    /// allowance, a debuff's as listed. A buff is kept aside for an hour, in
+    /// case its wear-off says it lasted longer.
     pub fn expire(&mut self, now: i64) {
         let overrun = self.overrun;
-        self.active
-            .retain(|b| b.alive(now, if b.beneficial { overrun } else { None }));
+        let (alive, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.active)
+            .into_iter()
+            .partition(|b| b.alive(now, if b.beneficial { overrun } else { None }));
+        self.active = alive;
+        self.lapsed
+            .extend(gone.into_iter().filter(|b| b.beneficial && !b.permanent));
+        self.lapsed.retain(|b| now - b.started <= LAPSED_FOR);
     }
 
     /// Drop every buff, because you died.
@@ -1917,7 +1977,7 @@ mod tests {
             r.is_fade_of_active("You slow down."),
             "should be recognised as ending the active buff"
         );
-        r.resolve_fade("You slow down.");
+        r.resolve_fade(1000, "You slow down.");
         assert!(r.active_buffs(1000).is_empty(), "the buff is gone");
         assert!(
             r.active_debuffs(1000).is_empty(),
@@ -1956,6 +2016,34 @@ mod tests {
         );
     }
 
+    /// Thief's Vision is listed at a minute and lasts ten with a rogue's
+    /// gear. Its wear-off comes long after the overrun allowance gave up on
+    /// it, and is still matched to it: from then on it is timed at ten.
+    #[test]
+    fn a_buff_that_outlasts_its_listing_is_timed_as_it_lasted() {
+        let db = db_with(vec![spell(
+            1,
+            "Thief's Vision",
+            "You begin to see the weaknesses in your opponents.",
+            "Your battle sense falters.",
+            3,
+            10,
+        )]);
+        let mut r = SpellResolver::new(db, 125);
+        r.set_overrun(Some(3));
+        r.resolve_landing(1000, "You begin to see the weaknesses in your opponents.");
+        assert_eq!(r.active_buffs(1000)[0].remaining(1000), Some(60));
+        r.expire(1200);
+        assert!(r.active_buffs(1200).is_empty(), "given up on at 3x");
+        assert_eq!(r.resolve_fade(1601, "Your battle sense falters."), Some(1));
+        assert_eq!(r.learnt_duration("Thief's Vision Rk. II"), Some(601));
+        r.resolve_landing(2000, "You begin to see the weaknesses in your opponents.");
+        assert_eq!(r.active_buffs(2000)[0].remaining(2000), Some(601));
+        // Clicked off early: nothing learnt, the ten minutes stand.
+        r.resolve_fade(2030, "Your battle sense falters.");
+        assert_eq!(r.learnt_duration("Thief's Vision"), Some(601));
+    }
+
     #[test]
     fn fade_text_removes_active_buff() {
         let db = db_with(vec![spell(
@@ -1969,7 +2057,7 @@ mod tests {
         let mut r = SpellResolver::new(db, 50);
         r.resolve_landing(1000, "Your feet move faster.");
         assert_eq!(r.active_buffs(1000).len(), 1);
-        assert_eq!(r.resolve_fade("You slow down."), Some(1));
+        assert_eq!(r.resolve_fade(1000, "You slow down."), Some(1));
         assert!(r.active_buffs(1000).is_empty());
     }
 
@@ -2379,7 +2467,7 @@ mod tests {
     fn unknown_text_resolves_to_nothing() {
         let mut r = SpellResolver::new(SpellDb::empty(), 50);
         assert_eq!(r.resolve_landing(0, "Something unrelated."), None);
-        assert_eq!(r.resolve_fade("Also unrelated."), None);
+        assert_eq!(r.resolve_fade(1000, "Also unrelated."), None);
     }
 
     /// Ranks share a landing phrase, and the candidates used to come back in

@@ -372,6 +372,10 @@ mod tests {
         assert_eq!(line_key("Holdout Blade VII"), "obfuscated blade");
         assert_eq!(line_key("Veiled Blade"), "obfuscated blade");
         assert_eq!(line_key("Carve"), "carve");
+        // Timer 18, and timer 12.
+        assert_eq!(line_key("Jugular Slash XI Rk. III"), "jugular hew");
+        assert_eq!(line_key("Jugular Cut"), "jugular hew");
+        assert_eq!(line_key("Invidious Puncture"), "vindictive puncture");
         // Timer 15: one row for the three.
         assert_eq!(line_key("Crinotoxin Discipline"), "visaphen discipline");
         assert_eq!(
