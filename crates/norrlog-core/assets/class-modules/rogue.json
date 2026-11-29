@@ -12,14 +12,13 @@
     { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
   ],
   "cooldowns": [
-    { "name": "Mayhem", "group": "rotation" },
-    { "name": "Trickery", "group": "rotation" },
+    { "name": "Mayhem", "group": "rotation", "also": ["Assault"] },
+    { "name": "Trickery", "group": "rotation", "also": ["Misdirection"] },
     { "name": "Invidious Puncture", "group": "rotation" },
     { "name": "Vindictive Puncture", "group": "rotation" },
     { "name": "Queseris' Dagger", "group": "rotation" },
-    { "name": "Obfuscated Blade", "group": "rotation" },
+    { "name": "Obfuscated Blade", "group": "rotation", "also": ["Veiled Blade", "Holdout Blade"] },
     { "name": "Carve", "group": "rotation" },
-    { "name": "Veiled Blade", "group": "rotation" },
     { "name": "Pinpoint Fault", "group": "rotation" },
     { "name": "Jugular Hew", "group": "rotation" },
     { "name": "Twisted Shank", "group": "rotation" },

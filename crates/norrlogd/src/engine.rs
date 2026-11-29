@@ -2163,11 +2163,22 @@ impl Engine {
             .cooldowns
             .iter()
             .map(|c| norrlog_api::CooldownRow {
-                // The module's name, without the rank: shorter, and the same
-                // whichever rank the character has trained.
-                state: norrlog_core::class_module::CooldownState {
-                    name: c.name.clone(),
-                    ..self.cooldowns.state(&c.name, now)
+                state: {
+                    let s = self.cooldowns.state(&c.name, now);
+                    // The module's name, without the rank: shorter, and the
+                    // same whichever rank the character has trained. An
+                    // upgrade with a name of its own is named as used, so
+                    // "Assault X" is not shown as Mayhem.
+                    let upgrade = norrlog_core::class_module::ability_key(&s.name)
+                        != norrlog_core::class_module::ability_key(&c.name);
+                    norrlog_core::class_module::CooldownState {
+                        name: if upgrade {
+                            s.name.clone()
+                        } else {
+                            c.name.clone()
+                        },
+                        ..s
+                    }
                 },
                 group: c.group.clone(),
             })

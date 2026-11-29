@@ -71,6 +71,11 @@ pub struct WatchCooldown {
     /// "rotation", "burn", "defence", ...: how the panel groups them.
     #[serde(default)]
     pub group: String,
+    /// Other abilities in the same line, the upgrades that replace it at
+    /// higher levels ("Assault" for Mayhem): using any of them times this
+    /// row. Without the rank, like `name`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
 }
 
 /// A class's preset.
@@ -138,6 +143,28 @@ pub fn ability_key(name: &str) -> String {
         }
     }
     s.to_lowercase()
+}
+
+/// The key an ability is timed under: [`ability_key`], with an upgrade
+/// folded onto the line it belongs to (a module's `also`), so "Assault X"
+/// and "Mayhem" share one timer.
+pub fn line_key(name: &str) -> String {
+    static LINES: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
+    let key = ability_key(name);
+    LINES
+        .get_or_init(|| {
+            all()
+                .iter()
+                .flat_map(|m| &m.cooldowns)
+                .flat_map(|c| {
+                    let line = ability_key(&c.name);
+                    c.also.iter().map(move |a| (ability_key(a), line.clone()))
+                })
+                .collect()
+        })
+        .get(&key)
+        .cloned()
+        .unwrap_or(key)
 }
 
 /// Whether a buff called `buff` is the watched `name`: the same ability at
@@ -231,7 +258,7 @@ impl Cooldowns {
     }
 
     pub fn state(&self, name: &str, now: i64) -> CooldownState {
-        let t = self.tracks.get(&ability_key(name));
+        let t = self.tracks.get(&line_key(name));
         CooldownState {
             name: t
                 .map(|t| t.name.clone())
@@ -250,7 +277,7 @@ impl Cooldowns {
     pub fn newly_ready(&mut self, now: i64, names: &[String]) -> Vec<String> {
         let mut out = Vec::new();
         for n in names {
-            let Some(t) = self.tracks.get_mut(&ability_key(n)) else {
+            let Some(t) = self.tracks.get_mut(&line_key(n)) else {
                 continue;
             };
             let Some(ready) = t.ready.filter(|&r| r <= now) else {
@@ -267,7 +294,7 @@ impl Cooldowns {
     }
 
     fn track(&mut self, name: &str) -> &mut Track {
-        let t = self.tracks.entry(ability_key(name)).or_default();
+        let t = self.tracks.entry(line_key(name)).or_default();
         t.name = name.trim().trim_end_matches('.').to_string();
         t
     }
@@ -334,6 +361,26 @@ mod tests {
             }
         }
         assert!(for_class(Class::Wizard).is_none());
+    }
+
+    /// A rogue's upgrades time the row of the line they replace, and Veiled
+    /// Blade, the same line as Obfuscated Blade, has no row of its own.
+    #[test]
+    fn an_upgrade_times_the_line_it_replaces() {
+        assert_eq!(line_key("Assault X"), "mayhem");
+        assert_eq!(line_key("Misdirection IX"), "trickery");
+        assert_eq!(line_key("Holdout Blade VII"), "obfuscated blade");
+        assert_eq!(line_key("Veiled Blade"), "obfuscated blade");
+        assert_eq!(line_key("Carve"), "carve");
+        let mut c = Cooldowns::new();
+        c.used(100, "Assault X", Some(30));
+        let s = c.state("Mayhem", 110);
+        assert_eq!((s.name.as_str(), s.ready_in), ("Assault X", Some(20)));
+        c.reported(112, "Assault X", 5);
+        assert_eq!(c.state("Mayhem", 112).ready_in, Some(5));
+        assert_eq!(c.newly_ready(118, &["Mayhem".into()]), vec!["Assault X"]);
+        let rogue = for_class(Class::Rogue).unwrap();
+        assert!(!rogue.cooldowns.iter().any(|c| c.name == "Veiled Blade"));
     }
 
     #[test]
