@@ -218,6 +218,12 @@ impl Client {
                 });
             }
             Err(Error::Unreachable { .. }) => {}
+            // Somebody else's daemon, on its first parse: wait it out, as
+            // a daemon that answered nothing until then used to be waited
+            // out inside the hello's own deadline.
+            Err(Error::Parsing { .. }) if !spawn.report_parsing => {
+                return Self::await_parse(http, port, spawn.wait).await;
+            }
             Err(e) => return Err(e),
         }
 
@@ -281,6 +287,38 @@ impl Client {
                     port,
                     waited: spawn.wait,
                 });
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// Wait for the daemon on `port` to finish its first parse and attach.
+    /// `wait` is how long it may go without saying it has got further.
+    async fn await_parse(http: reqwest::Client, port: u16, wait: Duration) -> Result<Client> {
+        let mut last = None;
+        let mut since = Instant::now();
+        loop {
+            match hello_at(&http, port).await {
+                Ok(hello) => {
+                    check(port, &hello)?;
+                    return Ok(Client {
+                        port,
+                        http,
+                        hello,
+                        started: false,
+                    });
+                }
+                Err(Error::Parsing { progress, .. }) => {
+                    if last != Some(progress.read) {
+                        last = Some(progress.read);
+                        since = Instant::now();
+                    }
+                }
+                Err(Error::Busy { .. }) => {}
+                Err(e) => return Err(e),
+            }
+            if since.elapsed() >= wait {
+                return Err(Error::Timeout { port, waited: wait });
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
