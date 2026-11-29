@@ -159,6 +159,12 @@ pub struct Life {
     /// Stay up with no client: the tray's "keep running". An OBS browser
     /// source polls rather than holding a socket, so it never counts.
     stay: std::sync::atomic::AtomicBool,
+    /// On the initial parse of the log. Not idle, however long it takes: the
+    /// engine is held for all of it, so nobody's request is answered and
+    /// nothing can count as wanting the daemon. An 800 MB log takes over a
+    /// minute, past the app's idle exit, and the daemon used to stop itself
+    /// before it had ever answered.
+    parsing: std::sync::atomic::AtomicBool,
 }
 
 impl Life {
@@ -168,7 +174,16 @@ impl Life {
             clients: Default::default(),
             last_activity: std::sync::atomic::AtomicI64::new(unix_now()),
             stay: Default::default(),
+            parsing: Default::default(),
         }
+    }
+
+    /// Mark the initial parse begun or done. Done starts the idle wait from
+    /// now: a client that gave up waiting is retrying, and needs the time to
+    /// find the daemon answering.
+    pub fn set_parsing(&self, on: bool) {
+        self.parsing.store(on, std::sync::atomic::Ordering::SeqCst);
+        self.touch();
     }
 
     pub fn stays(&self) -> bool {
@@ -201,8 +216,10 @@ impl Life {
     /// Seconds since anybody needed this daemon, or `None` while a client is
     /// connected or it has been told to stay.
     pub fn idle_for(&self, now: i64) -> Option<i64> {
-        (self.clients() == 0 && !self.stays())
-            .then(|| now - self.last_activity.load(std::sync::atomic::Ordering::SeqCst))
+        (self.clients() == 0
+            && !self.stays()
+            && !self.parsing.load(std::sync::atomic::Ordering::SeqCst))
+        .then(|| now - self.last_activity.load(std::sync::atomic::Ordering::SeqCst))
     }
 
     /// Count a socket for as long as the returned guard lives.
@@ -3005,6 +3022,20 @@ mod tests {
         // and a daemon that knows nobody must not answer with nothing.
         assert!(mine("inventory.txt", Some(&tharn)));
         assert!(mine("Mirela_freeport-Inventory.txt", None));
+    }
+
+    /// A long initial parse is not idleness: nobody can be answered during
+    /// it, so it once outlasted the idle exit and the daemon stopped before
+    /// it ever answered. Finishing starts the wait from then.
+    #[test]
+    fn the_initial_parse_holds_off_the_idle_exit() {
+        let life = Life::new(test_hello());
+        let now = unix_now();
+        life.set_parsing(true);
+        assert_eq!(life.idle_for(now + 1000), None);
+        life.set_parsing(false);
+        let idle = life.idle_for(unix_now()).unwrap();
+        assert!(idle < 5, "the wait starts when the parse ends, got {idle}");
     }
 
     /// The tray's "keep running" holds off the idle exit, and letting go

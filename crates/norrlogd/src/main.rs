@@ -648,16 +648,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    spawn_follower_since(
-        log_path.clone(),
-        cfg.since,
-        Arc::clone(&engine),
-        Arc::clone(&snapshot),
-        updates.clone(),
-        events.clone(),
-        history.clone(),
-    );
-
     let itemdb = std::sync::Arc::new(crate::itemdb::ItemDb::new(cfg.eqdb.clone()));
 
     if let Some(ids) = &ids {
@@ -720,6 +710,17 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                 .collect(),
         ),
     }));
+    // After `life`, which the initial parse holds off the idle exit with.
+    spawn_follower_since(
+        log_path.clone(),
+        cfg.since,
+        Arc::clone(&engine),
+        Arc::clone(&snapshot),
+        updates.clone(),
+        events.clone(),
+        history.clone(),
+        Arc::clone(&life),
+    );
     if let Some(secs) = cfg.idle_exit {
         crate::server::spawn_idle_exit(Arc::clone(&life), secs);
     }
@@ -1352,6 +1353,7 @@ pub(crate) fn flush_history(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)] // the shared state, one handle each
 fn spawn_follower_since(
     path: PathBuf,
     since: Option<i64>,
@@ -1360,6 +1362,7 @@ fn spawn_follower_since(
     updates: broadcast::Sender<()>,
     events: broadcast::Sender<norrlog_api::Event>,
     store: Option<Arc<Mutex<store::Store>>>,
+    life: Arc<crate::server::Life>,
 ) {
     std::thread::spawn(move || {
         // EverQuest creates the log at `/log on`, so a chosen log that is not
@@ -1401,6 +1404,7 @@ fn spawn_follower_since(
         // Initial pass over the whole file builds history.
         let start = std::time::Instant::now();
         let mut backlog = 0usize;
+        life.set_parsing(true);
         {
             let mut eng = engine.locked("engine");
             if let Err(e) = follower.read_available(|line| {
@@ -1411,6 +1415,7 @@ fn spawn_follower_since(
             }
             eng.set_live(true);
         }
+        life.set_parsing(false);
         publish(&engine, &snapshot, &updates, &events);
         eprintln!(
             "[norrlogd] parsed {backlog} lines in {:.2}s; following live",
