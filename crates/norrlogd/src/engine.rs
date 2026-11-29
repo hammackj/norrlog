@@ -1082,6 +1082,11 @@ impl Engine {
             Event::Heal {
                 spell: Some(spell), ..
             } => self.resolver.note_cast_by_other(entry.timestamp, spell),
+            // "Xeker activates Thief's Sight Rk. III." names what lands next,
+            // which shares its text with your own Thief's Vision.
+            Event::Activated { source, ability } if !source.is_you() => {
+                self.resolver.note_cast_by_other(entry.timestamp, ability)
+            }
             _ => {}
         }
 
@@ -4990,6 +4995,76 @@ mod tests {
         m.insert(20, mk(20, "Harm Touch XII", 3, 6));
         m.insert(30, mk(30, "Harm Touch XXXIII", 3, 6));
         SpellDb::from_spells(m)
+    }
+
+    /// Three rogue AAs that land with one line. Yours is named by "You
+    /// activate", another rogue's by "Xeker activates", which is what blocks
+    /// yours when theirs is the higher rank.
+    fn thief_db() -> SpellDb {
+        use norrlog_core::class::{CLASS_CANNOT_CAST, CLASS_COUNT};
+        use norrlog_core::spell::Spell;
+        let mk = |id: u32, name: &str| Spell {
+            id,
+            name: name.into(),
+            cast_time_ms: 0,
+            recovery_ms: 0,
+            recast_ms: 0,
+            duration_formula: 3,
+            duration_cap: 10,
+            mana: 0,
+            landed_on_you: Some("You begin to see the weaknesses in your opponents.".into()),
+            landed_on_other: Some("'s eyes gleam.".into()),
+            fades: Some("Your battle sense falters.".into()),
+            class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
+            good_effect: 1,
+            category_id: 0,
+            is_charm: false,
+            restricted_to: None,
+            linked: Vec::new(),
+            procs: Vec::new(),
+        };
+        let mut m = std::collections::HashMap::new();
+        for (id, name) in [
+            (8001, "Thief's Eyes"),
+            (40294, "Thief's Vision"),
+            (65359, "Thief's Sight Rk. III"),
+        ] {
+            m.insert(id, mk(id, name));
+        }
+        SpellDb::from_spells(m)
+    }
+
+    fn thief_buffs(who: &str, ability: &str) -> Vec<String> {
+        let mut e = Engine::new("Tharn".to_string(), thief_db());
+        feed(
+            &mut e,
+            &[
+                "[Sat Nov 28 20:21:30 2026] You have entered The Plane of Knowledge.",
+                &format!("[Sat Nov 28 20:21:37 2026] {who} {ability}."),
+                "[Sat Nov 28 20:21:37 2026] You begin to see the weaknesses in your opponents.",
+            ],
+        );
+        e.resolver
+            .active_buffs(e.now())
+            .into_iter()
+            .map(|b| b.name)
+            .collect()
+    }
+
+    #[test]
+    fn your_thiefs_vision_is_named_by_your_activation() {
+        assert_eq!(
+            thief_buffs("You", "activate Thief's Vision"),
+            ["Thief's Vision"]
+        );
+    }
+
+    #[test]
+    fn another_rogues_thiefs_sight_is_named_by_theirs() {
+        assert_eq!(
+            thief_buffs("Xeker", "activates Thief's Sight Rk. III"),
+            ["Thief's Sight Rk. III"]
+        );
     }
 
     fn harm_touch_effects(cast: &str) -> Vec<String> {

@@ -5,7 +5,8 @@
   "buffs": [
     { "name": "Bite of the Shissar Poison", "warn": true },
     { "name": "Shadow's Flanking" },
-    { "name": "Thief's Eyes" }
+    { "name": "Thief's Vision", "note": "Blocked by Thief's Sight, another rogue's version: while theirs is on you, yours does not take hold." },
+    { "name": "Thief's Sight" }
   ],
   "slots": [
     { "label": "Discipline", "any_of": ["Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Crinotoxin Discipline", "Chelicerae Discipline"], "empty": "none running" }
@@ -27,7 +28,8 @@
     { "name": "Frenzied Stabbing Discipline", "group": "burn" },
     { "name": "Crinotoxin Discipline", "group": "burn" },
     { "name": "Chelicerae Discipline", "group": "burn" },
-    { "name": "Reciprocal Weapons", "group": "burn" }
+    { "name": "Reciprocal Weapons", "group": "burn" },
+    { "name": "Thief's Vision", "group": "burn" }
   ],
   "alerts": [
     { "id": "class-rogue-poison", "name": "Weapon poison fading", "trigger": { "type": "buff_expiring", "seconds": 30, "name": "Bite of the Shissar Poison" }, "sound": "chime" },
