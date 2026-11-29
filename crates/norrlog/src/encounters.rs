@@ -303,26 +303,15 @@ impl EncountersView {
     /// Say what a name on the meter is, and whose, then show the open fight
     /// again with the mark applied. The daemon applies a mark to every fight,
     /// so the list's other fights pick it up as they are opened.
-    pub(crate) fn mark_actor(
+    /// Say what a name on the meter is, whose, its job or its class.
+    pub(crate) fn mark(
         &mut self,
         name: String,
-        role: Option<&'static str>,
-        owner: Option<String>,
+        ask: crate::fight::MarkAsk,
         cx: &mut Context<Self>,
     ) {
-        let body = serde_json::json!({ "name": name, "role": role, "owner": owner });
-        self.post_mark("/api/actor-marks", name, body, cx);
-    }
-
-    /// Say what class someone is, or take it back with `None`.
-    pub(crate) fn mark_class(
-        &mut self,
-        name: String,
-        class: Option<String>,
-        cx: &mut Context<Self>,
-    ) {
-        let body = serde_json::json!({ "name": name, "class": class });
-        self.post_mark("/api/actor-classes", name, body, cx);
+        let (path, body) = ask.request(&name);
+        self.post_mark(path, name, body, cx);
     }
 
     /// Send a mark, then fetch the fight again so its meter shows it.

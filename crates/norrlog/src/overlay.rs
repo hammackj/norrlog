@@ -1954,12 +1954,11 @@ fn fold_pets(rows: Vec<Value>) -> Vec<Value> {
     for i in 0..out.len() {
         let r = out[i].clone();
         let owner = s(&r, "pet_owner");
-        // Summoned pets, and mercenaries the user has said are someone's.
-        let merc = s(&r, "pet_kind") == "mercenary";
+        // Summoned pets only: a mercenary keeps its own row.
         if owner.is_empty()
             || flag(&r, "is_you")
             || flag(&r, "is_pet")
-            || !(merc || s(&r, "pet_kind") == "summoned")
+            || s(&r, "pet_kind") != "summoned"
         {
             continue;
         }
@@ -1976,9 +1975,8 @@ fn fold_pets(rows: Vec<Value>) -> Vec<Value> {
             let sum = o.get(k).and_then(Value::as_f64).unwrap_or(0.) + f(&r, k);
             o.insert(k.into(), sum.into());
         }
-        let k = if merc { "folded_mercs" } else { "folded_pets" };
-        let n = o.get(k).and_then(Value::as_u64).unwrap_or(0) + 1;
-        o.insert(k.into(), n.into());
+        let n = o.get("folded_pets").and_then(Value::as_u64).unwrap_or(0) + 1;
+        o.insert("folded_pets".into(), n.into());
         absorbed[i] = true;
     }
     out.into_iter()
@@ -1995,7 +1993,8 @@ fn rank(rows: &mut [Value]) {
     rows.sort_by(|a, b| f(b, "damage").total_cmp(&f(a, "damage")));
     let mut n = 0u64;
     for r in rows.iter_mut() {
-        if f(r, "damage") <= 0. || (flag(r, "is_enemy") && !flag(r, "is_pet")) {
+        let merc = s(r, "pet_kind") == "mercenary" || s(r, "role") == "mercenary";
+        if f(r, "damage") <= 0. || (flag(r, "is_enemy") && !flag(r, "is_pet")) || merc {
             continue;
         }
         n += 1;
@@ -2020,29 +2019,27 @@ fn name_with_tag(r: &Value, side: Side) -> Div {
         d = d.child(div().text_color(gpui::rgb(DIM)).text_size(u(10.)).child(a));
     }
     let count = |k: &str| r.get(k).and_then(Value::as_u64).unwrap_or(0);
-    let (pets, mercs) = (count("folded_pets"), count("folded_mercs"));
+    let pets = count("folded_pets");
     let plural = |n: u64| if n == 1 { "" } else { "s" };
-    let tag = if pets + mercs > 0 {
-        let mut parts = Vec::new();
-        if mercs > 0 {
-            parts.push(format!("+{mercs} merc{}", plural(mercs)));
-        }
-        if pets > 0 {
-            parts.push(format!("+{pets} pet{}", plural(pets)));
-        }
-        Some(parts.join(" "))
+    let tag = if pets > 0 {
+        Some(format!("+{pets} pet{}", plural(pets)))
     } else {
         match s(r, "pet_kind") {
             "" => None,
             k => {
+                let job = norrlog_api::MERC_TYPES
+                    .iter()
+                    .find(|(v, ..)| *v == s(r, "merc_type"))
+                    .map(|(.., t)| format!("{t} merc"));
                 let what = match k {
-                    "charmed" => "charmed",
-                    "mercenary" => "merc",
-                    _ => "pet",
+                    "charmed" => "charmed".to_string(),
+                    "mercenary" => job.unwrap_or_else(|| "merc".into()),
+                    _ => "pet".to_string(),
                 };
                 let owner = s(r, "pet_owner");
                 Some(if !flag(r, "is_pet") && !owner.is_empty() {
-                    format!("{what} {owner}")
+                    let sep = if k == "mercenary" { " · " } else { " " };
+                    format!("{what}{sep}{owner}")
                 } else {
                     what.to_string()
                 })

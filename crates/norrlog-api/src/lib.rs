@@ -1101,6 +1101,10 @@ pub struct MeterRow {
     /// anyone else's from the user's mark. Absent when nobody said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<String>,
+    /// A mercenary's job as the user marked it: "healer", "tank", "melee"
+    /// or "caster".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merc_type: Option<String>,
     /// Damage this actor dealt while charmed by you.
     pub pet_damage: u64,
 }
@@ -1124,6 +1128,14 @@ pub const CLASSES: [(&str, &str); 16] = [
     ("Enchanter", "ENC"),
     ("Beastlord", "BST"),
     ("Berserker", "BER"),
+];
+
+/// The mercenary jobs as (stored value, menu label, tag).
+pub const MERC_TYPES: [(&str, &str, &str); 4] = [
+    ("healer", "Healer", "healer"),
+    ("tank", "Tank", "tank"),
+    ("melee", "Melee DPS", "melee dps"),
+    ("caster", "Caster DPS", "caster dps"),
 ];
 
 /// "ROG" for "Rogue".

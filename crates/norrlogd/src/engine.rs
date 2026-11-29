@@ -442,6 +442,9 @@ pub struct ActorMark {
     /// Whose mercenary or pet; meaningless for a player.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
+    /// A mercenary's job: "healer", "tank", "melee" or "caster".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merc_type: Option<String>,
 }
 
 pub struct Engine {
@@ -3978,6 +3981,10 @@ impl Engine {
                     role: role.map(|r| r.as_str().to_string()),
                     role_marked: marked,
                     class: self.class_of(key, &s.name),
+                    merc_type: (role == Some(Role::Mercenary))
+                        .then(|| self.actor_marks.get(&s.name.to_lowercase()))
+                        .flatten()
+                        .and_then(|m| m.merc_type.clone()),
                     // What this pet contributed to your total, which for a charmed
                     // mob is only the part it dealt while held and for anything
                     // else of yours is all of it. Reading `damage_while_charmed`

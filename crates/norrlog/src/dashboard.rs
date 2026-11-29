@@ -89,17 +89,7 @@ impl DashboardView {
     fn on_mark(&self) -> Option<crate::fight::OnMark> {
         let api = self.api.clone()?;
         Some(std::rc::Rc::new(move |name, ask, cx| {
-            use crate::fight::MarkAsk;
-            let (path, body) = match ask {
-                MarkAsk::Role(role, owner) => (
-                    "/api/actor-marks",
-                    serde_json::json!({ "name": name, "role": role, "owner": owner }),
-                ),
-                MarkAsk::Class(class) => (
-                    "/api/actor-classes",
-                    serde_json::json!({ "name": name, "class": class }),
-                ),
-            };
+            let (path, body) = ask.request(&name);
             let sent = api.post_json(path.into(), body);
             cx.spawn(async move |_| {
                 if let Err(e) = sent.await {

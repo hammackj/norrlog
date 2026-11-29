@@ -1401,7 +1401,9 @@ async fn get_actor_marks(State(s): State<AppState>) -> Json<serde_json::Value> {
     let marks: Vec<_> = engine
         .actor_marks()
         .into_iter()
-        .map(|(n, m)| serde_json::json!({ "name": n, "role": m.role, "owner": m.owner }))
+        .map(|(n, m)| {
+            serde_json::json!({ "name": n, "role": m.role, "owner": m.owner, "merc_type": m.merc_type })
+        })
         .collect();
     Json(serde_json::json!({ "marks": marks }))
 }
@@ -1413,6 +1415,9 @@ struct ActorMarkRequest {
     role: Option<String>,
     /// Whose mercenary or pet.
     owner: Option<String>,
+    /// A mercenary's job: "healer", "tank", "melee" or "caster".
+    #[serde(default)]
+    merc_type: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1451,7 +1456,15 @@ async fn set_actor_mark(State(s): State<AppState>, Json(req): Json<ActorMarkRequ
             role,
             owner: match role {
                 norrlog_core::roster::Role::Player => None,
-                _ => req.owner.filter(|o| !o.trim().is_empty()),
+                _ => req.owner.clone().filter(|o| !o.trim().is_empty()),
+            },
+            merc_type: match role {
+                norrlog_core::roster::Role::Mercenary => req
+                    .merc_type
+                    .as_deref()
+                    .map(str::to_lowercase)
+                    .filter(|t| norrlog_api::MERC_TYPES.iter().any(|(v, ..)| v == t)),
+                _ => None,
             },
         });
     {
