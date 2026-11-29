@@ -2016,6 +2016,9 @@ fn name_with_tag(r: &Value, side: Side) -> Div {
             .text_color(gpui::rgb(side.name()))
             .child(s(r, "name").to_string()),
     );
+    if let Some(a) = norrlog_api::class_abbrev(s(r, "class")) {
+        d = d.child(div().text_color(gpui::rgb(DIM)).text_size(u(10.)).child(a));
+    }
     let count = |k: &str| r.get(k).and_then(Value::as_u64).unwrap_or(0);
     let (pets, mercs) = (count("folded_pets"), count("folded_mercs"));
     let plural = |n: u64| if n == 1 { "" } else { "s" };

@@ -84,6 +84,32 @@ pub struct DashboardView {
 }
 
 impl DashboardView {
+    /// Right-clicking a meter row marks it in the daemon, which republishes
+    /// the snapshot this view is already following.
+    fn on_mark(&self) -> Option<crate::fight::OnMark> {
+        let api = self.api.clone()?;
+        Some(std::rc::Rc::new(move |name, ask, cx| {
+            use crate::fight::MarkAsk;
+            let (path, body) = match ask {
+                MarkAsk::Role(role, owner) => (
+                    "/api/actor-marks",
+                    serde_json::json!({ "name": name, "role": role, "owner": owner }),
+                ),
+                MarkAsk::Class(class) => (
+                    "/api/actor-classes",
+                    serde_json::json!({ "name": name, "class": class }),
+                ),
+            };
+            let sent = api.post_json(path.into(), body);
+            cx.spawn(async move |_| {
+                if let Err(e) = sent.await {
+                    eprintln!("[norrlog] could not mark {name}: {e}");
+                }
+            })
+            .detach();
+        }))
+    }
+
     pub fn new(cx: &mut Context<Self>) -> Self {
         let cards = cx.new(|_| ItemCards::new());
         let subs = vec![cx.observe(&cards, |_, _, cx| cx.notify())];
@@ -458,6 +484,7 @@ impl DashboardView {
                         &e.meter,
                         "No damage recorded",
                         Some(&mut self.bars.borrow_mut()),
+                        self.on_mark(),
                     ),
                     Pane::Healing => metric(
                         &e.meter,

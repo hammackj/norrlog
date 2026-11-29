@@ -14,6 +14,7 @@ use crate::theme::*;
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::button::{Button, ButtonVariants as _};
+use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{Sizable as _, h_flex, v_flex};
 use norrlog_api::{AbilityGroup, AbilityStats, ActorStats, EncounterDetail, MeterRow};
@@ -343,6 +344,7 @@ impl EncountersView {
             return empty("No damage recorded");
         }
         let mut out = v_flex().gap_1();
+        let on = self.on_mark(cx);
         for (r, folded, rank) in rows {
             let abilities = actors
                 .get(&r.key)
@@ -369,6 +371,7 @@ impl EncountersView {
                     .text_ellipsis()
                     .child(r.name.clone()),
             );
+            name = name.children(class_tag(&r));
             if let Some((label, color)) = pet_tag(&r, folded) {
                 name = name.child(tag(label, color));
             }
@@ -381,8 +384,9 @@ impl EncountersView {
                 );
             }
             // Not on a creature you fought: nothing there to say.
-            if !r.is_you && !r.is_pet && !r.is_enemy {
-                name = name.child(mark_menu(&r, meter, cx.entity().downgrade()));
+            let target = MarkTarget::of(&r, meter);
+            if let Some(t) = &target {
+                name = name.child(mark_menu(t.clone(), on.clone()));
             }
             let nums = h_flex()
                 .gap_3()
@@ -415,12 +419,32 @@ impl EncountersView {
                         cx.notify();
                     }));
             }
-            out = out.child(row);
+            out = match target {
+                Some(t) => {
+                    let on = on.clone();
+                    out.child(
+                        row.context_menu(move |menu, window, cx| t.menu(menu, &on, window, cx)),
+                    )
+                }
+                None => out.child(row),
+            };
             if let (true, Some(list)) = (open, abilities) {
                 out = out.child(list);
             }
         }
         out
+    }
+
+    /// Marks from this view go to the daemon, then the fight is fetched again
+    /// so the meter shows them.
+    fn on_mark(&self, cx: &mut Context<Self>) -> OnMark {
+        let view = cx.entity().downgrade();
+        std::rc::Rc::new(move |name, ask, cx| {
+            let _ = view.update(cx, |v, cx| match ask {
+                MarkAsk::Role(role, owner) => v.mark_actor(name, role, owner, cx),
+                MarkAsk::Class(class) => v.mark_class(name, class, cx),
+            });
+        })
     }
 
     /// Outgoing and Incoming, two panes of one card: the same question from
@@ -725,6 +749,7 @@ pub(crate) fn plain_meter(
     meter: &[MeterRow],
     empty_text: &'static str,
     mut anim: Option<&mut BarAnim>,
+    on_mark: Option<OnMark>,
 ) -> Div {
     let rows = ranked(meter);
     if rows.is_empty() {
@@ -746,6 +771,7 @@ pub(crate) fn plain_meter(
                         .text_ellipsis()
                         .child(r.name.clone()),
                 );
+                name = name.children(class_tag(&r));
                 if let Some((label, color)) = pet_tag(&r, folded) {
                     name = name.child(tag(label, color));
                 }
@@ -770,14 +796,22 @@ pub(crate) fn plain_meter(
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(num(Some(r.dps))),
                     );
-                bar_with(fill_for(
+                let row = bar_with(fill_for(
                     &mut anim,
                     format!("dmg-{}", r.key),
                     r.share,
                     side_bar(&r),
                 ))
+                .id(SharedString::from(format!("dash-meter-{}", r.key)))
                 .child(name)
-                .child(nums)
+                .child(nums);
+                // Right-click to say what someone is, as on a fight's meter.
+                match (MarkTarget::of(&r, meter), on_mark.clone()) {
+                    (Some(t), Some(on)) => row
+                        .context_menu(move |menu, window, cx| t.menu(menu, &on, window, cx))
+                        .into_any_element(),
+                    _ => row.into_any_element(),
+                }
             })
             .collect::<Vec<_>>(),
     )
@@ -1688,90 +1722,182 @@ fn fold_pets(rows: Vec<MeterRow>) -> Vec<(MeterRow, Folded)> {
         .collect()
 }
 
-/// The "⋯" beside a name: say it is a player, or whose mercenary or pet it
-/// is. The owners offered are the fight's own players, you included.
-fn mark_menu(r: &MeterRow, meter: &[MeterRow], view: WeakEntity<EncountersView>) -> AnyElement {
-    use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
-    let name = r.name.clone();
-    let role = r.role.clone();
-    let owner = r.pet_owner.clone();
-    let marked = r.role_marked;
-    let owners: Vec<String> = meter
-        .iter()
-        .filter(|o| {
-            o.name != r.name
-                && !o.is_enemy
-                && o.pet_kind.is_none()
-                && o.role.as_deref() != Some("mercenary")
+/// What a mark menu asks for: what a name is and whose, or its class.
+pub(crate) enum MarkAsk {
+    /// "player", "mercenary" or "pet" with the owner; `None` takes it back.
+    Role(Option<&'static str>, Option<String>),
+    /// A class's full name; `None` takes it back.
+    Class(Option<String>),
+}
+
+/// Who acts on a mark: the Encounters view refetches the fight, the
+/// dashboard waits for the snapshot the daemon republishes.
+pub(crate) type OnMark = std::rc::Rc<dyn Fn(String, MarkAsk, &mut App)>;
+
+/// A meter row that can be marked, with what the menu needs to know about
+/// it. You, your pets and creatures you fought cannot be.
+#[derive(Clone)]
+pub(crate) struct MarkTarget {
+    name: String,
+    role: Option<String>,
+    owner: Option<String>,
+    marked: bool,
+    class: Option<String>,
+    /// The fight's players, as owners to offer.
+    owners: Vec<String>,
+}
+
+impl MarkTarget {
+    pub(crate) fn of(r: &MeterRow, meter: &[MeterRow]) -> Option<Self> {
+        if r.is_you || r.is_pet || r.is_enemy {
+            return None;
+        }
+        Some(Self {
+            name: r.name.clone(),
+            role: r.role.clone(),
+            owner: r.pet_owner.clone(),
+            marked: r.role_marked,
+            class: r.class.clone(),
+            owners: meter
+                .iter()
+                .filter(|o| {
+                    o.name != r.name
+                        && !o.is_enemy
+                        && o.pet_kind.is_none()
+                        && o.role.as_deref() != Some("mercenary")
+                })
+                .map(|o| o.name.clone())
+                .collect(),
         })
-        .map(|o| o.name.clone())
-        .collect();
-    let button = Button::new(SharedString::from(format!("mark-{}", r.key)))
+    }
+
+    /// The menu, the same from the "⋯" button and from a right click.
+    pub(crate) fn menu(
+        &self,
+        mut menu: gpui_component::menu::PopupMenu,
+        on: &OnMark,
+        window: &mut Window,
+        cx: &mut Context<gpui_component::menu::PopupMenu>,
+    ) -> gpui_component::menu::PopupMenu {
+        use gpui_component::menu::PopupMenuItem;
+        let item = |menu: gpui_component::menu::PopupMenu,
+                    label: String,
+                    checked: bool,
+                    ask: fn(Option<String>) -> MarkAsk,
+                    arg: Option<String>| {
+            let (on, name) = (on.clone(), self.name.clone());
+            menu.item(
+                PopupMenuItem::new(label)
+                    .checked(checked)
+                    .on_click(move |_, _, cx| on(name.clone(), ask(arg.clone()), cx)),
+            )
+        };
+        let role = |set: &'static str| -> fn(Option<String>) -> MarkAsk {
+            match set {
+                "player" => |o| MarkAsk::Role(Some("player"), o),
+                "mercenary" => |o| MarkAsk::Role(Some("mercenary"), o),
+                _ => |o| MarkAsk::Role(Some("pet"), o),
+            }
+        };
+        let is = |k: &str, o: Option<&str>| {
+            self.marked && self.role.as_deref() == Some(k) && self.owner.as_deref() == o
+        };
+        menu = menu.label(self.name.clone());
+        menu = item(
+            menu,
+            "Player".into(),
+            is("player", None),
+            role("player"),
+            None,
+        );
+        for o in &self.owners {
+            menu = item(
+                menu,
+                format!("{o}'s mercenary"),
+                is("mercenary", Some(o)),
+                role("mercenary"),
+                Some(o.clone()),
+            );
+        }
+        menu = item(
+            menu,
+            "A mercenary, owner unknown".into(),
+            is("mercenary", None),
+            role("mercenary"),
+            None,
+        );
+        for o in &self.owners {
+            menu = item(
+                menu,
+                format!("{o}'s pet"),
+                is("pet", Some(o)),
+                role("pet"),
+                Some(o.clone()),
+            );
+        }
+        let (on, name, class) = (on.clone(), self.name.clone(), self.class.clone());
+        menu = menu.separator().submenu(
+            match &class {
+                Some(c) => format!("Class: {c}"),
+                None => "Class".into(),
+            },
+            window,
+            cx,
+            move |mut sub, _, _| {
+                for (c, _) in norrlog_api::CLASSES {
+                    let (on, name) = (on.clone(), name.clone());
+                    sub = sub.item(
+                        PopupMenuItem::new(c)
+                            .checked(class.as_deref() == Some(c))
+                            .on_click(move |_, _, cx| {
+                                on(name.clone(), MarkAsk::Class(Some(c.to_string())), cx)
+                            }),
+                    );
+                }
+                if class.is_some() {
+                    let (on, name) = (on.clone(), name.clone());
+                    sub = sub.separator().item(
+                        PopupMenuItem::new("Not known")
+                            .on_click(move |_, _, cx| on(name.clone(), MarkAsk::Class(None), cx)),
+                    );
+                }
+                sub
+            },
+        );
+        if self.marked {
+            menu = menu.separator();
+            menu = item(
+                menu,
+                "Take the mark back".into(),
+                false,
+                |_| MarkAsk::Role(None, None),
+                None,
+            );
+        }
+        menu
+    }
+}
+
+/// The class beside a name, "ROG", when anybody said it.
+pub(crate) fn class_tag(r: &MeterRow) -> Option<AnyElement> {
+    let abbrev = norrlog_api::class_abbrev(r.class.as_deref()?)?;
+    Some(tag(abbrev, MUTED).into_any_element())
+}
+
+/// The "⋯" beside a name: the mark menu, for anyone who does not know to
+/// right-click the row.
+fn mark_menu(t: MarkTarget, on: OnMark) -> AnyElement {
+    use gpui_component::menu::DropdownMenu as _;
+    let button = Button::new(SharedString::from(format!("mark-{}", t.name)))
         .label("⋯")
         .ghost()
         .xsmall()
-        .tooltip(if marked {
-            "Marked by you. Change what this is, or take the mark back"
+        .tooltip(if t.marked {
+            "Marked by you. Change what this is, or take the mark back. Right-click the row does the same"
         } else {
-            "Say what this is: a player, or whose mercenary or pet"
+            "Say what this is: a player, or whose mercenary or pet, and its class. Right-click the row does the same"
         })
-        .dropdown_menu(move |mut menu, _, _| {
-            let item =
-                |menu: gpui_component::menu::PopupMenu,
-                 label: String,
-                 checked: bool,
-                 set: Option<&'static str>,
-                 whose: Option<String>| {
-                    let view = view.clone();
-                    let name = name.clone();
-                    menu.item(PopupMenuItem::new(label).checked(checked).on_click(
-                        move |_, _, cx| {
-                            let (name, whose) = (name.clone(), whose.clone());
-                            let _ = view.update(cx, |v, cx| v.mark_actor(name, set, whose, cx));
-                        },
-                    ))
-                };
-            let is = |k: &str, o: Option<&str>| {
-                marked && role.as_deref() == Some(k) && owner.as_deref() == o
-            };
-            menu = item(
-                menu,
-                "Player".into(),
-                is("player", None),
-                Some("player"),
-                None,
-            );
-            for o in &owners {
-                menu = item(
-                    menu,
-                    format!("{o}'s mercenary"),
-                    is("mercenary", Some(o)),
-                    Some("mercenary"),
-                    Some(o.clone()),
-                );
-            }
-            menu = item(
-                menu,
-                "A mercenary, owner unknown".into(),
-                is("mercenary", None),
-                Some("mercenary"),
-                None,
-            );
-            for o in &owners {
-                menu = item(
-                    menu,
-                    format!("{o}'s pet"),
-                    is("pet", Some(o)),
-                    Some("pet"),
-                    Some(o.clone()),
-                );
-            }
-            if marked {
-                menu = menu.separator();
-                menu = item(menu, "Take the mark back".into(), false, None, None);
-            }
-            menu
-        });
+        .dropdown_menu(move |menu, window, cx| t.menu(menu, &on, window, cx));
     // The row itself opens the ability breakdown on a click; the menu's
     // click is not that.
     div()

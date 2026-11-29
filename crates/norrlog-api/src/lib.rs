@@ -1097,8 +1097,41 @@ pub struct MeterRow {
     /// Whether `role` is the user's mark rather than the log's evidence.
     #[serde(default)]
     pub role_marked: bool,
+    /// The class, full name ("Shadow Knight"): yours from what the log says,
+    /// anyone else's from the user's mark. Absent when nobody said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
     /// Damage this actor dealt while charmed by you.
     pub pet_damage: u64,
+}
+
+/// The sixteen classes as (name, abbreviation), in the game's order, for
+/// the meter's class mark and its tag.
+pub const CLASSES: [(&str, &str); 16] = [
+    ("Warrior", "WAR"),
+    ("Cleric", "CLR"),
+    ("Paladin", "PAL"),
+    ("Ranger", "RNG"),
+    ("Shadow Knight", "SHD"),
+    ("Druid", "DRU"),
+    ("Monk", "MNK"),
+    ("Bard", "BRD"),
+    ("Rogue", "ROG"),
+    ("Shaman", "SHM"),
+    ("Necromancer", "NEC"),
+    ("Wizard", "WIZ"),
+    ("Magician", "MAG"),
+    ("Enchanter", "ENC"),
+    ("Beastlord", "BST"),
+    ("Berserker", "BER"),
+];
+
+/// "ROG" for "Rogue".
+pub fn class_abbrev(name: &str) -> Option<&'static str> {
+    CLASSES
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|(_, a)| *a)
 }
 
 /// A compact view of one fight, for lists and the overlay.

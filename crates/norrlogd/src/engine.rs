@@ -465,6 +465,9 @@ pub struct Engine {
     /// The user's word on what a name is, and whose: it outranks `roster`.
     /// Keyed lowercase; see [`Engine::set_actor_mark`].
     actor_marks: std::collections::BTreeMap<String, ActorMark>,
+    /// The user's word on someone's class, keyed lowercase. Apart from the
+    /// marks because it is a separate question: a mercenary has a class too.
+    actor_classes: std::collections::BTreeMap<String, norrlog_core::class::Class>,
     /// Your abilities' timers and the songs you sang, for the class module.
     cooldowns: norrlog_core::class_module::Cooldowns,
     melody: norrlog_core::class_module::Melody,
@@ -667,6 +670,7 @@ impl Engine {
             xp_bar_moved: false,
             roster: Default::default(),
             actor_marks: Default::default(),
+            actor_classes: Default::default(),
             cooldowns: Default::default(),
             melody: Default::default(),
             class_modules: norrlog_core::class_module::all(),
@@ -738,6 +742,7 @@ impl Engine {
         e.procs.set_registry(registry);
         e.load_marks();
         e.load_actor_marks();
+        e.load_actor_classes();
         e.load_class_modules_off();
         e.load_task_defs();
         e.load_sky_quests();
@@ -1876,6 +1881,65 @@ impl Engine {
             }
         }
         self.save_actor_marks();
+    }
+
+    /// Say what class `name` is, or take it back with `None`. Saved at once
+    /// and applied to every fight, as the marks are.
+    pub fn set_actor_class(&mut self, name: &str, class: Option<norrlog_core::class::Class>) {
+        let key = name.trim().to_lowercase();
+        if key.is_empty() {
+            return;
+        }
+        match class {
+            Some(c) => {
+                self.actor_classes.insert(key, c);
+            }
+            None => {
+                self.actor_classes.remove(&key);
+            }
+        }
+        let Some(path) = crate::paths::config_file("actor-classes.json") else {
+            return;
+        };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let named: std::collections::BTreeMap<&str, &str> = self
+            .actor_classes
+            .iter()
+            .map(|(k, c)| (k.as_str(), c.name()))
+            .collect();
+        if let Ok(json) = serde_json::to_string_pretty(&named) {
+            let _ = std::fs::write(&path, json);
+        }
+    }
+
+    fn load_actor_classes(&mut self) {
+        let Some(text) = crate::paths::config_file("actor-classes.json")
+            .and_then(|p| std::fs::read_to_string(p).ok())
+        else {
+            return;
+        };
+        match serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text) {
+            Ok(map) => {
+                self.actor_classes = map
+                    .into_iter()
+                    .filter_map(|(k, c)| Some((k, norrlog_core::class::parse_class_name(&c)?)))
+                    .collect();
+            }
+            Err(_) => eprintln!("[norrlogd] actor-classes.json is unreadable; ignoring it"),
+        }
+    }
+
+    /// The class to show for a meter row: yours as the log says it, anyone
+    /// else's as you marked it.
+    fn class_of(&self, key: &str, name: &str) -> Option<String> {
+        let class = if key == "you" {
+            self.active_class()
+        } else {
+            self.actor_classes.get(&name.to_lowercase()).copied()
+        };
+        class.map(|c| c.name().to_string())
     }
 
     pub fn actor_marks(&self) -> Vec<(String, ActorMark)> {
@@ -3913,6 +3977,7 @@ impl Engine {
                     },
                     role: role.map(|r| r.as_str().to_string()),
                     role_marked: marked,
+                    class: self.class_of(key, &s.name),
                     // What this pet contributed to your total, which for a charmed
                     // mob is only the part it dealt while held and for anything
                     // else of yours is all of it. Reading `damage_while_charmed`
@@ -5049,6 +5114,35 @@ mod tests {
             .into_iter()
             .map(|b| b.name)
             .collect()
+    }
+
+    /// A marked class reaches the meter row, in any case of the name, and
+    /// nobody else's row picks it up.
+    #[test]
+    fn a_marked_class_is_on_the_meter() {
+        let mut e = engine();
+        e.actor_classes
+            .insert("xeker".into(), norrlog_core::class::Class::Rogue);
+        feed(
+            &mut e,
+            &[
+                "[Tue Jul 28 14:00:00 2026] You have entered West Commonlands.",
+                "[Tue Jul 28 14:00:01 2026] Xeker hits a giant spider for 40 points of damage.",
+                "[Tue Jul 28 14:00:02 2026] Orrin hits a giant spider for 30 points of damage.",
+            ],
+        );
+        let enc = e.tracker.current().expect("a fight");
+        let meter = e.meter_for(enc);
+        let class = |n: &str| {
+            meter
+                .iter()
+                .find(|r| r.name == n)
+                .unwrap_or_else(|| panic!("{n} on the meter"))
+                .class
+                .clone()
+        };
+        assert_eq!(class("Xeker").as_deref(), Some("Rogue"));
+        assert_eq!(class("Orrin"), None);
     }
 
     #[test]

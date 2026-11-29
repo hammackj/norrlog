@@ -108,6 +108,7 @@ pub fn router(state: AppState) -> Router {
             "/api/actor-marks",
             get(get_actor_marks).post(set_actor_mark),
         )
+        .route("/api/actor-classes", post(set_actor_class))
         .route(
             "/api/class-modules",
             get(get_class_modules).post(set_class_module),
@@ -1412,6 +1413,32 @@ struct ActorMarkRequest {
     role: Option<String>,
     /// Whose mercenary or pet.
     owner: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ActorClassRequest {
+    name: String,
+    /// "Rogue", "Shadow Knight", "ROG"; absent or unknown clears it.
+    class: Option<String>,
+}
+
+/// Say what class a name on the meter is, or take it back.
+async fn set_actor_class(
+    State(s): State<AppState>,
+    Json(req): Json<ActorClassRequest>,
+) -> Response {
+    let class = req
+        .class
+        .as_deref()
+        .and_then(norrlog_core::class::parse_class_name);
+    {
+        let mut engine = s.engine.locked("engine");
+        engine.set_actor_class(&req.name, class);
+    }
+    let snap = { s.engine.locked("engine").snapshot(40) };
+    *s.snapshot.writing("snapshot") = snap;
+    let _ = s.updates.send(());
+    (StatusCode::OK, "ok").into_response()
 }
 
 /// Say what a name on the meter is, and whose, or take the mark back.

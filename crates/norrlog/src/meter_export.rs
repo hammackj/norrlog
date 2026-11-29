@@ -38,7 +38,18 @@ fn lines(meter: &[MeterRow]) -> Vec<Line> {
     rows.into_iter()
         .map(|(r, folded, rank)| Line {
             rank,
-            tag: pet_tag(&r, folded).map(|(t, _)| t),
+            // "ROG", "+1 pet", or both.
+            tag: {
+                let parts: Vec<String> = r
+                    .class
+                    .as_deref()
+                    .and_then(norrlog_api::class_abbrev)
+                    .map(str::to_string)
+                    .into_iter()
+                    .chain(pet_tag(&r, folded).map(|(t, _)| t))
+                    .collect();
+                (!parts.is_empty()).then(|| parts.join(" "))
+            },
             share: if total == 0 {
                 0.
             } else {
@@ -362,6 +373,15 @@ mod tests {
             "{t}"
         );
         assert!(!t.contains("Lord Bob  "), "no enemy row: {t}");
+    }
+
+    #[test]
+    fn a_marked_class_is_shown_beside_the_name() {
+        let mut m = meter();
+        m[0].class = Some("Rogue".into());
+        let t = text("Lord Bob", 10, &m);
+        assert!(t.contains("Xeker (ROG)"), "{t}");
+        assert!(svg("Lord Bob", 10, &m, "sans-serif").contains(">ROG</tspan>"));
     }
 
     #[test]

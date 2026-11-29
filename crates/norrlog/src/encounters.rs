@@ -310,14 +310,36 @@ impl EncountersView {
         owner: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        let body = serde_json::json!({ "name": name, "role": role, "owner": owner });
+        self.post_mark("/api/actor-marks", name, body, cx);
+    }
+
+    /// Say what class someone is, or take it back with `None`.
+    pub(crate) fn mark_class(
+        &mut self,
+        name: String,
+        class: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let body = serde_json::json!({ "name": name, "class": class });
+        self.post_mark("/api/actor-classes", name, body, cx);
+    }
+
+    /// Send a mark, then fetch the fight again so its meter shows it.
+    fn post_mark(
+        &mut self,
+        path: &'static str,
+        name: String,
+        body: serde_json::Value,
+        cx: &mut Context<Self>,
+    ) {
         let Some(api) = self.api.clone() else { return };
         let Some(Detail::Shown(d)) = &self.detail else {
             return;
         };
         let id = d.summary.id;
         cx.spawn(async move |this, cx| {
-            let body = serde_json::json!({ "name": name, "role": role, "owner": owner });
-            if let Err(e) = api.post_json("/api/actor-marks".into(), body).await {
+            if let Err(e) = api.post_json(path.into(), body).await {
                 eprintln!("[norrlog] could not mark {name}: {e}");
                 return;
             }
