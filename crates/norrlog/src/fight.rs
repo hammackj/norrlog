@@ -303,19 +303,26 @@ impl EncountersView {
                                 let png = crate::meter_export::png(&heading, duration, &meter)?;
                                 if let Some(p) = &path {
                                     std::fs::write(p, &png).map_err(|e| e.to_string())?;
+                                    return Ok(None);
                                 }
-                                Ok::<_, String>(png)
+                                // Copied by the system's tool where GPUI
+                                // cannot hold a picture; else left to GPUI.
+                                match crate::meter_export::copy_png_natively(&png) {
+                                    Some(done) => done.map(|()| None),
+                                    None => Ok(Some(png)),
+                                }
                             })
                             .await;
                         let _ = this.update(cx, |v, cx| {
                             v.fight.exported = Some(match made {
                                 Ok(_) if save => Ok("saved"),
-                                Ok(png) => {
+                                Ok(Some(png)) => {
                                     cx.write_to_clipboard(ClipboardItem::new_image(
                                         &Image::from_bytes(ImageFormat::Png, png),
                                     ));
                                     Ok("image")
                                 }
+                                Ok(None) => Ok("image"),
                                 Err(e) => Err(e),
                             });
                             cx.notify();

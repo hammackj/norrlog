@@ -327,6 +327,56 @@ pub(crate) fn png(heading: &str, duration: i64, meter: &[MeterRow]) -> Result<Ve
     pixmap.encode_png().map_err(|e| e.to_string())
 }
 
+/// Put a PNG on the clipboard through the system's own tool where GPUI
+/// cannot: its Wayland clipboard offers text only and drops a picture
+/// without a word, so nothing is there to paste. `None` means GPUI's own
+/// clipboard takes pictures here (X11, Windows, macOS).
+pub(crate) fn copy_png_natively(png: &[u8]) -> Option<Result<(), String>> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        return Some(pipe_png("wl-copy", png));
+    }
+    let _ = png;
+    None
+}
+
+/// Hand a PNG to `program --type image/png` on its standard input.
+#[cfg(target_os = "linux")]
+fn pipe_png(program: &str, png: &[u8]) -> Result<(), String> {
+    {
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        // wl-copy forks a process that serves the clipboard until something
+        // else takes it, and that one holds any pipe it was given: so no
+        // output pipes, or waiting would last until the next copy.
+        let child = Command::new(program)
+            .args(["--type", "image/png"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(_) => {
+                return Err("copying a picture on Wayland needs wl-copy, from the \
+                            wl-clipboard package. Save image… works without it"
+                    .into());
+            }
+        };
+        let wrote = child
+            .stdin
+            .take()
+            .ok_or_else(|| "wl-copy took no input".to_string())
+            .and_then(|mut i| i.write_all(png).map_err(|e| e.to_string()));
+        let status = child.wait().map_err(|e| e.to_string());
+        match (wrote, status) {
+            (Err(e), _) | (_, Err(e)) => Err(format!("{program}: {e}")),
+            (Ok(()), Ok(s)) if !s.success() => Err(format!("{program} failed ({s})")),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,6 +432,34 @@ mod tests {
         let t = text("Lord Bob", 10, &m);
         assert!(t.contains("Xeker (ROG)"), "{t}");
         assert!(svg("Lord Bob", 10, &m, "sans-serif").contains(">ROG</tspan>"));
+    }
+
+    /// The picture reaches the tool whole, as a PNG typed as one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_picture_is_piped_to_the_clipboard_tool() {
+        let dir = std::env::temp_dir().join(format!("norrlog-wlcopy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("got.png");
+        let tool = dir.join("fake-wl-copy");
+        std::fs::write(
+            &tool,
+            format!(
+                "#!/bin/sh\necho \"$@\" > '{0}.args'\ncat > '{0}'\n",
+                out.display()
+            ),
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let png = png("Lord Bob", 10, &meter()).unwrap();
+        pipe_png(tool.to_str().unwrap(), &png).expect("piped");
+        assert_eq!(std::fs::read(&out).unwrap(), png);
+        let args = std::fs::read_to_string(format!("{}.args", out.display())).unwrap();
+        assert_eq!(args.trim(), "--type image/png");
+        let missing = pipe_png(dir.join("nope").to_str().unwrap(), &png).unwrap_err();
+        assert!(missing.contains("wl-clipboard"), "{missing}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
