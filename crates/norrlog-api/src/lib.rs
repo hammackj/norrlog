@@ -1619,3 +1619,21 @@ pub struct SearchReply {
     #[serde(default)]
     pub error: Option<String>,
 }
+
+pub use norrlog_core::questline::{LineState, Make, Need, QuestlineReport, Ready};
+
+/// `GET /api/questlines`: the quest lines there are, and one of them
+/// evaluated against the log and the bags.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QuestlineReply {
+    /// Id and name of each.
+    pub questlines: Vec<(String, String)>,
+    pub report: norrlog_core::questline::QuestlineReport,
+}
+
+/// `POST /api/questlines/tick`: tick a line by hand, or take the tick off.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QuestlineTick {
+    pub line: String,
+    pub on: bool,
+}

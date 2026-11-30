@@ -3143,6 +3143,53 @@ impl Engine {
         }
     }
 
+    /// What the log has said that the quest lines can use.
+    pub fn questline_evidence(&self) -> norrlog_core::questline::Evidence {
+        self.quests.questline_evidence().clone()
+    }
+
+    /// Quest-line lines ticked by hand, by character then line id. A tick is
+    /// the player's word and nothing can regenerate it, so it goes to the
+    /// config directory. See `crate::paths`.
+    fn questline_ticks_path() -> Option<std::path::PathBuf> {
+        crate::paths::config_file("questline-ticks.json")
+    }
+
+    fn read_questline_ticks(
+    ) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
+        Self::questline_ticks_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    /// This character's hand ticks.
+    pub fn questline_ticks(&self) -> std::collections::BTreeSet<String> {
+        Self::read_questline_ticks()
+            .remove(&self.player.to_lowercase())
+            .unwrap_or_default()
+    }
+
+    /// Tick or untick a line for this character.
+    pub fn set_questline_tick(&self, line: &str, on: bool) -> anyhow::Result<()> {
+        let path = Self::questline_ticks_path()
+            .ok_or_else(|| anyhow::anyhow!("no config directory to keep ticks in"))?;
+        let mut all = Self::read_questline_ticks();
+        let mine = all.entry(self.player.to_lowercase()).or_default();
+        if on {
+            mine.insert(line.to_string());
+        } else {
+            mine.remove(line);
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(&all)?)?;
+        std::fs::rename(&tmp, &path)?;
+        Ok(())
+    }
+
     /// Tasks and achievements.
     pub fn task_report(&self) -> TaskReport {
         self.quests.task_tracker().report()
@@ -5227,6 +5274,44 @@ mod tests {
             thief_buffs("You", "activate Thief's Vision"),
             ["Thief's Vision"]
         );
+    }
+
+    /// Log lines tick the Artisan's Prize: a combine, a skill-up, a
+    /// tradeskill achievement and the Solstice achievement.
+    #[test]
+    fn the_artisans_prize_ticks_from_the_log() {
+        use norrlog_core::questline::{evaluate, shipped, Extra, LineState};
+        let mut e = engine();
+        feed(
+            &mut e,
+            &[
+                "[Tue Jul 28 14:00:00 2026] You have entered Fungus Grove.",
+                "[Tue Jul 28 14:00:01 2026] You have become better at Baking! (16)",
+                "[Tue Jul 28 14:00:01 2026] You have fashioned the items together to create something new: Celestial Essence.",
+                "[Tue Jul 28 14:00:05 2026] You have completed achievement: Brewing (250)",
+                "[Tue Jul 28 14:00:09 2026] You have completed achievement: Earring of the Solstice",
+            ],
+        );
+        let all = shipped();
+        let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
+        let r = evaluate(prize, all, &e.questline_evidence(), &Extra::default());
+        fn find<'a>(s: &'a [LineState], label: &str) -> Option<&'a LineState> {
+            s.iter().find_map(|l| {
+                (l.label == label)
+                    .then_some(l)
+                    .or_else(|| find(&l.parts, label))
+            })
+        }
+        assert_eq!(r.skills.get("Baking"), Some(&16));
+        assert_eq!(r.skills.get("Brewing"), Some(&250));
+        assert!(find(&r.parts, "3. Earring of the Solstice").unwrap().done);
+        let skills = find(&r.parts, "7. Skills to 250").unwrap();
+        assert!(find(&skills.parts, "Brewing 250").unwrap().done);
+        assert!(!find(&skills.parts, "Baking 250").unwrap().done);
+        // The essence is counted once, in the first line that wants one
+        // outside the finished earring.
+        let baking = find(&r.parts, "Baking Supplies").unwrap();
+        assert!(!baking.done);
     }
 
     /// Thief's Sight is the same line as Thief's Vision: one chip, named

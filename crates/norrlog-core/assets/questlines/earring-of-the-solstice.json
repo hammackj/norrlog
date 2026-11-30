@@ -1,0 +1,440 @@
+{
+  "id": "earring-of-the-solstice",
+  "name": "Earring of the Solstice",
+  "about": "Nine gifts made across seven tradeskills, combined in a forge into Xanthe's Earring of Nature, which Rebecca Cabbageleaf in Fungus Grove trades for the Earring of the Solstice. Items are vendor-sold unless a line says otherwise. Written from Bonzz's guide; see it for pictures and the finer points.",
+  "source": "https://bonzz.com/solstice.htm",
+  "parts": [
+    {
+      "item": "Earring of the Solstice",
+      "get": "quest",
+      "from": "Rebecca Cabbageleaf",
+      "where": "Fungus Grove",
+      "note": "Hand her Xanthe's Earring of Nature. Xanthe's is druid-only, which is why everyone else trades it in.",
+      "parts": [
+        {
+          "item": "Xanthe's Earring of Nature",
+          "make": { "skill": "Smithing", "trivial": 0, "in": "Forge" },
+          "note": "Any forge, no fail. Also hands you the spell Protection of the Cabbages (druid only), which can be destroyed. Rebecca Cabbageleaf sells the Liber Brassica Felix books (v1 to v10) that describe the nine gifts.",
+          "parts": [
+            {
+              "item": "Demi-Sec Champagne",
+              "make": { "skill": "Brewing", "trivial": 250 },
+              "parts": [
+                { "item": "Soda Water", "make": { "skill": "Brewing", "trivial": 58 }, "parts": [
+                  { "item": "Soda", "get": "buy" },
+                  { "item": "Water Flask", "get": "buy" }
+                ]},
+                { "item": "Wine Yeast", "get": "buy" },
+                { "item": "Grapes", "count": 2, "get": "buy" },
+                { "item": "Champagne Magnum", "make": { "skill": "Jewelry", "trivial": 196 }, "parts": [
+                  { "item": "Enchanted Gold Bar", "get": "cast", "from": "an Enchanter, level 24+", "parts": [
+                    { "item": "Gold Bar", "get": "buy" }
+                  ]},
+                  { "item": "Opal", "get": "buy" },
+                  { "item": "Bottle", "get": "buy" }
+                ]}
+              ]
+            },
+            {
+              "item": "Mistletoe Cutting Sickle",
+              "make": { "skill": "Smithing", "trivial": 250 },
+              "parts": [
+                {
+                  "item": "Blessed Sickle Blade",
+                  "make": { "skill": "Smithing" },
+                  "parts": [
+                    { "item": "Sheet Metal", "make": { "skill": "Smithing", "trivial": 31 }, "parts": [
+                      { "item": "Small Brick of Ore", "count": 2, "get": "buy" },
+                      { "item": "Water Flask", "get": "buy" }
+                    ]},
+                    { "item": "Smithy Hammer", "tool": true, "get": "buy" },
+                    { "item": "Emerald", "get": "buy" },
+                    { "item": "Curved Blade Mold", "get": "buy" },
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Celestial Solvent", "get": "buy" },
+                      { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Blessed Dust of Tunare", "make": { "skill": "Pottery", "trivial": 122 }, "parts": [
+                      { "item": "Imbued Emerald", "get": "cast", "from": "a Cleric or Druid of Tunare, level 29+", "parts": [
+                        { "item": "Emerald", "get": "buy" }
+                      ]},
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Jar of Acid", "get": "buy" }
+                    ]},
+                    { "item": "Mistletoe Temper", "make": { "skill": "Brewing", "trivial": 136 }, "parts": [
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Elven Wine", "get": "buy" },
+                      { "item": "Mistletoe", "get": "buy" }
+                    ]}
+                  ]
+                },
+                {
+                  "item": "Blessed Sickle Hilt",
+                  "make": { "skill": "Smithing" },
+                  "parts": [
+                    { "item": "Sheet Metal", "make": { "skill": "Smithing", "trivial": 31 }, "parts": [
+                      { "item": "Small Brick of Ore", "count": 2, "get": "buy" },
+                      { "item": "Water Flask", "get": "buy" }
+                    ]},
+                    { "item": "Smithy Hammer", "tool": true, "get": "buy" },
+                    { "item": "Ruby", "get": "buy" },
+                    { "item": "Hilt Mold", "get": "buy" },
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Celestial Solvent", "get": "buy" },
+                      { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Blessed Dust of Tunare", "make": { "skill": "Pottery", "trivial": 122 }, "parts": [
+                      { "item": "Imbued Emerald", "get": "cast", "from": "a Cleric or Druid of Tunare, level 29+", "parts": [
+                        { "item": "Emerald", "get": "buy" }
+                      ]},
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Jar of Acid", "get": "buy" }
+                    ]},
+                    { "item": "Mistletoe Temper", "make": { "skill": "Brewing", "trivial": 136 }, "parts": [
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Elven Wine", "get": "buy" },
+                      { "item": "Mistletoe", "get": "buy" }
+                    ]}
+                  ]
+                },
+                {
+                  "item": "Blessed Sickle Pommel",
+                  "make": { "skill": "Smithing" },
+                  "parts": [
+                    { "item": "Sheet Metal", "make": { "skill": "Smithing", "trivial": 31 }, "parts": [
+                      { "item": "Small Brick of Ore", "count": 2, "get": "buy" },
+                      { "item": "Water Flask", "get": "buy" }
+                    ]},
+                    { "item": "Smithy Hammer", "tool": true, "get": "buy" },
+                    { "item": "Sapphire", "get": "buy" },
+                    { "item": "Pommel Mold", "get": "buy" },
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Celestial Solvent", "get": "buy" },
+                      { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Blessed Dust of Tunare", "make": { "skill": "Pottery", "trivial": 122 }, "parts": [
+                      { "item": "Imbued Emerald", "get": "cast", "from": "a Cleric or Druid of Tunare, level 29+", "parts": [
+                        { "item": "Emerald", "get": "buy" }
+                      ]},
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Jar of Acid", "get": "buy" }
+                    ]},
+                    { "item": "Mistletoe Temper", "make": { "skill": "Brewing", "trivial": 136 }, "parts": [
+                      { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                      ]},
+                      { "item": "Elven Wine", "get": "buy" },
+                      { "item": "Mistletoe", "get": "buy" }
+                    ]}
+                  ]
+                },
+                { "item": "Smithy Hammer", "tool": true, "get": "buy" }
+              ]
+            },
+            {
+              "item": "Golden Idol of Tunare",
+              "make": { "skill": "Pottery", "trivial": 41, "in": "Kiln" },
+              "parts": [
+                {
+                  "item": "Unfired Idol of Tunare",
+                  "make": { "skill": "Pottery", "trivial": 242 },
+                  "parts": [
+                    { "item": "Gold Bar", "get": "buy" },
+                    { "item": "Idol Sketch", "get": "buy" },
+                    { "item": "Large Block of Magic Clay", "get": "cast", "from": "an Enchanter, level 8+", "parts": [
+                      { "item": "Large Block of Clay", "get": "buy" }
+                    ]},
+                    { "item": "Water Flask", "get": "buy" },
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Celestial Solvent", "get": "buy" },
+                      { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Sculpting Tools", "tool": true, "get": "buy" },
+                    { "item": "Vial of Distilled Mana", "get": "cast", "from": "an Enchanter, level 8+", "parts": [
+                      { "item": "Sapphire", "count": 2, "get": "buy" },
+                      { "item": "Poison Vial", "get": "buy" }
+                    ]},
+                    { "item": "Imbued Emerald", "get": "cast", "from": "a Cleric or Druid of Tunare, level 29+", "parts": [
+                      { "item": "Emerald", "get": "buy" }
+                    ]}
+                  ]
+                },
+                {
+                  "item": "Divine Crystalline Glaze",
+                  "make": { "skill": "", "trivial": 0, "in": "Glaze Mortar" },
+                  "note": "Not a tradeskill combine: it cannot fail.",
+                  "parts": [
+                    { "item": "Permafrost Crystals", "get": "forage", "where": "Permafrost", "note": "Also drops, and spawns on the ground." },
+                    { "item": "Iron Oxide", "get": "ground", "where": "Steamfont Mountains", "note": "By the giant gears near the minotaur caves." },
+                    { "item": "White Lead", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Lead Sulfide", "get": "buy" },
+                      { "item": "Limestone", "get": "buy" }
+                    ]}
+                  ]
+                },
+                { "item": "High Quality Firing Sheet", "get": "buy" }
+              ]
+            },
+            {
+              "item": "Blessed Fishing Rod",
+              "make": { "skill": "Fishing", "trivial": 202 },
+              "parts": [
+                { "item": "Branch of Planar Oak", "get": "forage", "where": "Plane of Growth" },
+                { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                  { "item": "Celestial Solvent", "get": "buy" },
+                  { "item": "Scent of Marr", "get": "buy" }
+                ]},
+                { "item": "Blessed Dust of Karana", "make": { "skill": "Pottery", "trivial": 122 }, "parts": [
+                  { "item": "Imbued Plains Pebble", "get": "cast", "from": "a Cleric or Druid of Karana, level 25+", "parts": [
+                    { "item": "Plains Pebble", "get": "forage", "where": "any of the four Karana zones" }
+                  ]},
+                  { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                    { "item": "Celestial Solvent", "get": "buy" },
+                    { "item": "Scent of Marr", "get": "buy" }
+                  ]},
+                  { "item": "Jar of Acid", "get": "buy" }
+                ]},
+                { "item": "Spool", "make": { "skill": "Smithing", "trivial": 106 }, "parts": [
+                  { "item": "Sandalwood", "get": "buy" },
+                  { "item": "Velium Bits", "count": 2, "make": { "skill": "Smithing", "trivial": 21 }, "note": "One combine makes one, so this is two combines.", "parts": [
+                    { "item": "Small Piece of Velium", "count": 4, "get": "drop", "where": "Velious zones" },
+                    { "item": "Coldain Velium Temper", "count": 2, "get": "buy" }
+                  ]}
+                ]},
+                { "item": "Treated Silk Fibres", "make": { "skill": "Tailoring", "trivial": 150 }, "parts": [
+                  { "item": "Silk Cord", "make": { "skill": "Tailoring", "trivial": 16 }, "parts": [
+                    { "item": "Silk Thread", "count": 3, "make": { "skill": "Tailoring", "trivial": 16 }, "note": "One combine makes one, so this is three combines.", "parts": [
+                      { "item": "Spiderling Silk", "count": 6, "get": "drop", "note": "Spiderlings." }
+                    ]}
+                  ]},
+                  { "item": "Dragon Egg Oil", "make": { "skill": "Brewing", "trivial": 150 }, "parts": [
+                    { "item": "Water Flask", "get": "buy" },
+                    { "item": "Dragon Egg", "get": "forage", "where": "Western Wastes" }
+                  ]},
+                  { "item": "Water Flask", "get": "buy" }
+                ]}
+              ]
+            },
+            {
+              "item": "Star Ruby Encrusted Stein",
+              "make": { "skill": "Pottery", "trivial": 33, "in": "Kiln" },
+              "parts": [
+                {
+                  "item": "Unfired Star Ruby Encrusted Stein",
+                  "make": { "skill": "Pottery", "trivial": 335 },
+                  "parts": [
+                    { "item": "Lacquered Star Ruby", "make": { "skill": "Jewelry", "trivial": 128 }, "parts": [
+                      { "item": "Star Ruby", "get": "buy" },
+                      { "item": "Jar of Lacquer", "get": "buy" }
+                    ]},
+                    { "item": "Large Block of Magic Clay", "get": "cast", "from": "an Enchanter, level 8+", "parts": [
+                      { "item": "Large Block of Clay", "get": "buy" }
+                    ]},
+                    { "item": "Sculpting Tools", "tool": true, "get": "buy" },
+                    { "item": "Ceramic Lining Sketch", "get": "buy" },
+                    { "item": "Water Flask", "get": "buy" },
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Celestial Solvent", "get": "buy" },
+                      { "item": "Scent of Marr", "get": "buy" }
+                    ]}
+                  ]
+                },
+                { "item": "High Quality Firing Sheet", "get": "buy" }
+              ]
+            },
+            {
+              "item": "Ceremonial Solstice Robe",
+              "make": { "skill": "Tailoring", "trivial": 335 },
+              "parts": [
+                { "item": "Gem Studded Chain", "make": { "skill": "Jewelry", "trivial": 250 }, "parts": [
+                  { "item": "Worked Silver Chain", "make": { "skill": "Smithing", "trivial": 111 }, "parts": [
+                    { "item": "Enchanted Bar of Silver", "get": "cast", "from": "an Enchanter, level 7+", "parts": [
+                      { "item": "Silver Bar", "get": "buy" }
+                    ]},
+                    { "item": "Metal Bits", "make": { "skill": "Smithing", "trivial": 18, "makes": 2 }, "parts": [
+                      { "item": "Small Piece of Ore", "count": 2, "get": "buy" },
+                      { "item": "Water Flask", "get": "buy" }
+                    ]},
+                    { "item": "Water Flask", "get": "buy" }
+                  ]},
+                  { "item": "Ruby", "get": "buy" },
+                  { "item": "Sapphire", "get": "buy" },
+                  { "item": "Emerald", "get": "buy" }
+                ]},
+                { "item": "Sacred Tunare Silk", "count": 3, "get": "buy" },
+                { "item": "Tunic Pattern", "get": "buy" },
+                { "item": "Embroidering Needle", "make": { "skill": "Smithing", "trivial": 122 }, "parts": [
+                  { "item": "Needle Mold", "get": "buy" },
+                  { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                    { "item": "Celestial Solvent", "get": "buy" },
+                    { "item": "Scent of Marr", "get": "buy" }
+                  ]},
+                  { "item": "Metal Bits", "make": { "skill": "Smithing", "trivial": 18, "makes": 2 }, "parts": [
+                    { "item": "Small Piece of Ore", "count": 2, "get": "buy" },
+                    { "item": "Water Flask", "get": "buy" }
+                  ]},
+                  { "item": "Water Flask", "get": "buy" }
+                ]}
+              ]
+            },
+            {
+              "item": "Lotus Pie",
+              "make": { "skill": "Baking", "trivial": 236 },
+              "parts": [
+                { "item": "Thick Lotus Paste", "make": { "skill": "Baking", "trivial": 141 }, "parts": [
+                  { "item": "Allspice", "get": "buy" },
+                  { "item": "Cup of Flour", "get": "buy" },
+                  { "item": "Cream", "make": { "skill": "Baking", "trivial": 83, "in": "Mixing Bowl", "makes": 8 }, "parts": [
+                    { "item": "Dairy Spoon", "tool": true, "make": { "skill": "Smithing", "trivial": 74 }, "note": "Keep it: the Misty Thicket Picnic's cheese uses it again.", "parts": [
+                      { "item": "Water Flask", "get": "buy" },
+                      { "item": "Scaler Mold", "get": "buy" },
+                      { "item": "Metal Bits", "count": 2, "make": { "skill": "Smithing", "trivial": 18, "makes": 2 }, "parts": [
+                        { "item": "Small Piece of Ore", "count": 2, "get": "buy" },
+                        { "item": "Water Flask", "get": "buy" }
+                      ]}
+                    ]},
+                    { "item": "Bottle of Milk", "get": "buy" },
+                    { "item": "Benzoin", "get": "buy" }
+                  ]},
+                  { "title": "Any one lotus", "any": true, "parts": [
+                    { "item": "Sweet Lotus Sap", "get": "drop", "where": "Fungus Grove" },
+                    { "item": "Soft Lotus Petals", "get": "drop", "where": "Fungus Grove" },
+                    { "item": "Black Lotus Stem", "get": "drop", "where": "Fungus Grove" },
+                    { "item": "Sticky Lotus Sap", "get": "drop", "where": "Fungus Grove" }
+                  ]}
+                ]},
+                { "item": "Clump of Dough", "make": { "skill": "Baking", "trivial": 17, "in": "Mixing Bowl" }, "note": "Makes 1 to 20, by the egg.", "parts": [
+                  { "item": "Cup of Flour", "get": "buy" },
+                  { "item": "Bottle of Milk", "get": "buy" },
+                  { "title": "Any egg", "note": "Any kind of egg.", "parts": [] }
+                ]},
+                { "item": "Pie Tin", "make": { "skill": "Pottery", "trivial": 17, "in": "Kiln" }, "parts": [
+                  { "item": "Unfired Pie Tin", "make": { "skill": "Pottery", "trivial": 115 }, "parts": [
+                    { "item": "Block of Clay", "count": 2, "get": "buy" },
+                    { "item": "Pie Tin Sketch", "get": "buy" },
+                    { "item": "Water Flask", "get": "buy" }
+                  ]},
+                  { "item": "High Quality Firing Sheet", "get": "buy" }
+                ]}
+              ]
+            },
+            {
+              "item": "Misty Thicket Picnic",
+              "make": { "skill": "Baking", "trivial": 335 },
+              "parts": [
+                { "item": "Marmalade Sandwich", "make": { "skill": "Baking", "trivial": 99, "makes": 12 }, "parts": [
+                  { "item": "Apricot Marmalade", "make": { "skill": "Baking", "trivial": 99, "in": "Mixing Bowl", "makes": 6 }, "parts": [
+                    { "item": "Frosting", "count": 3, "get": "buy" },
+                    { "item": "Fruit", "get": "forage", "where": "The Broodlands" }
+                  ]},
+                  { "item": "Loaf of Bread", "get": "buy" }
+                ]},
+                { "item": "Jumjum Spiced Beer", "make": { "skill": "Brewing", "trivial": 162, "makes": 10 }, "parts": [
+                  { "item": "Barley", "get": "buy" },
+                  { "item": "Spices", "get": "buy" },
+                  { "item": "Water Flask", "get": "buy" },
+                  { "item": "Bottle", "get": "buy" },
+                  { "item": "Hops", "get": "buy" },
+                  { "item": "Jumjum Stalk", "get": "buy" }
+                ]},
+                { "item": "Slice of Jumjum Cake", "count": 2, "make": { "skill": "Baking", "trivial": 27, "makes": 10 }, "parts": [
+                  { "item": "Jumjum Cake", "make": { "skill": "Baking" }, "parts": [
+                    { "item": "Jumjum Stalk", "get": "buy" },
+                    { "item": "Frosting", "get": "buy" },
+                    { "item": "Cake Round", "make": { "skill": "Pottery", "trivial": 15, "in": "Kiln" }, "parts": [
+                      { "item": "High Quality Firing Sheet", "get": "buy" },
+                      { "item": "Unfired Cake Round", "make": { "skill": "Pottery", "trivial": 115 }, "parts": [
+                        { "item": "Water Flask", "get": "buy" },
+                        { "item": "Glass Shard", "get": "buy" },
+                        { "item": "Cake Round Sketch", "get": "buy" },
+                        { "item": "Block of Clay", "get": "buy" }
+                      ]}
+                    ]},
+                    { "item": "Winter Chocolate", "make": { "skill": "Baking", "trivial": 95, "in": "Mixing Bowl" }, "parts": [
+                      { "item": "Frosting", "count": 2, "get": "buy" },
+                      { "item": "Brownie Parts", "get": "drop", "where": "Lesser Faydark", "note": "Brownies." }
+                    ]},
+                    { "item": "Clump of Dough", "make": { "skill": "Baking", "trivial": 17, "in": "Mixing Bowl" }, "note": "Makes 1 to 20, by the egg.", "parts": [
+                      { "item": "Cup of Flour", "get": "buy" },
+                      { "item": "Bottle of Milk", "get": "buy" },
+                      { "title": "Any egg", "note": "Any kind of egg.", "parts": [] }
+                    ]}
+                  ]}
+                ]},
+                { "item": "Jumjum Salad", "make": { "skill": "Baking", "trivial": 142, "in": "Mixing Bowl", "makes": 10 }, "parts": [
+                  { "item": "Jumjum Stalk", "get": "buy" },
+                  { "item": "Vegetables", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                    { "item": "Carrot", "get": "buy" },
+                    { "item": "Turnip", "get": "buy" },
+                    { "item": "Lettuce", "get": "buy" }
+                  ]},
+                  { "item": "Lettuce", "get": "buy" },
+                  { "item": "Fennel", "get": "buy" }
+                ]},
+                { "item": "Royal Mints", "make": { "skill": "Baking", "trivial": 76, "in": "Mixing Bowl", "makes": 10 }, "parts": [
+                  { "item": "Eucalyptus Leaf", "get": "buy" },
+                  { "item": "Frosting", "get": "buy" }
+                ]},
+                { "item": "Mature Cheese", "make": { "skill": "Baking", "trivial": 84, "in": "Mixing Bowl", "makes": 10 }, "parts": [
+                  { "item": "Bottle of Milk", "count": 2, "get": "buy" },
+                  { "item": "Dairy Spoon", "tool": true, "note": "The one made for the Lotus Pie's cream." },
+                  { "item": "Rennett", "get": "buy" }
+                ]},
+                { "item": "Picnic Basket", "make": { "skill": "Tailoring", "trivial": 76, "makes": 10 }, "parts": [
+                  { "item": "Steel Boning", "make": { "skill": "Smithing", "trivial": 37 }, "parts": [
+                    { "item": "File", "tool": true, "make": { "skill": "Smithing", "trivial": 21 }, "parts": [
+                      { "item": "File Mold", "get": "buy" },
+                      { "item": "Metal Bits", "make": { "skill": "Smithing", "trivial": 18, "makes": 2 }, "parts": [
+                        { "item": "Small Piece of Ore", "count": 2, "get": "buy" },
+                        { "item": "Water Flask", "get": "buy" }
+                      ]},
+                      { "item": "Water Flask", "get": "buy" }
+                    ]},
+                    { "item": "Small Brick of Ore", "get": "buy" },
+                    { "item": "Water Flask", "get": "buy" }
+                  ]},
+                  { "item": "Woven Mandrake", "make": { "skill": "Tailoring", "trivial": 66 }, "parts": [
+                    { "item": "Mandrake Root", "count": 2, "get": "buy" }
+                  ]}
+                ]}
+              ]
+            },
+            {
+              "item": "Lucky Cabbage",
+              "make": { "skill": "Baking", "trivial": 182, "in": "Mixing Bowl" },
+              "parts": [
+                { "item": "Wild Cabbage", "get": "forage", "where": "North Karana" },
+                { "item": "Blessed Dust of Karana", "make": { "skill": "Pottery", "trivial": 122 }, "parts": [
+                  { "item": "Imbued Plains Pebble", "get": "cast", "from": "a Cleric or Druid of Karana, level 25+", "parts": [
+                    { "item": "Plains Pebble", "get": "forage", "where": "any of the four Karana zones" }
+                  ]},
+                  { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15, "in": "Mixing Bowl" }, "parts": [
+                    { "item": "Celestial Solvent", "get": "buy" },
+                    { "item": "Scent of Marr", "get": "buy" }
+                  ]},
+                  { "item": "Jar of Acid", "get": "buy" }
+                ]}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

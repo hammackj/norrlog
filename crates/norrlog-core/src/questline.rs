@@ -1,0 +1,950 @@
+//! Quest lines: a long quest written down as a tree, and ticked off from the
+//! log.
+//!
+//! # Why a tree
+//!
+//! The Artisan's Prize is months of work: every tradeskill to 300, a trophy
+//! per skill, three earlier quests whose rewards are combined at the end, and
+//! nine supply tasks of five combines each. The Earring of the Solstice alone
+//! is nine items made from about a hundred parts, many of them made in turn.
+//! Written down, that is a tree: a step, the items it needs, what each item is
+//! made of. The definition is hand-written from the guides (see the `source`
+//! of each quest line) and shipped in `assets/questlines`.
+//!
+//! # What ticks a line
+//!
+//! Nothing in the log says "step 3 done". What it does say:
+//!
+//! - an item entered your bags: looted, foraged, bought, or made;
+//! - an item went into a combine, or to an NPC in a trade;
+//! - a skill went up, and to what;
+//! - an achievement was completed, which for the tradeskills names the level
+//!   ("Baking (250)");
+//! - a task was assigned or updated.
+//!
+//! An inventory dump (`/outputfile inventory`) adds what you are holding now.
+//! What none of those can show, the player ticks by hand.
+//!
+//! # Counting the same item twice
+//!
+//! Celestial Essence appears fifteen times in the Solstice tree. Three in
+//! the bags should tick three of them, not all fifteen, so the items you have
+//! are a pool handed out in the tree's order. An item that has been made, or
+//! is held, also stands for everything it was made from: a Blessed Sickle
+//! Blade in the bags means its Sheet Metal, gem, mold and the rest are done
+//! without spending any of the pool on them. A tool comes back from the
+//! combine, so one Smithy Hammer ticks every line that names one.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+fn one() -> u32 {
+    1
+}
+
+/// How an item is made.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Make {
+    /// The tradeskill, as the guide names it ("Brewing", "Smithing"). Empty
+    /// when the guide does not say.
+    #[serde(default)]
+    pub skill: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trivial: Option<u32>,
+    /// The container, when it matters ("Mixing Bowl", "Glaze Mortar").
+    #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
+    /// How many one combine makes.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub makes: u32,
+}
+
+fn is_one(n: &u32) -> bool {
+    *n == 1
+}
+
+/// One line of a quest line. Which fields are set says what it is: a heading
+/// with parts, an item, a skill level, an achievement, or a quest line
+/// included whole.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Node {
+    /// A heading: a step, or a group of items.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// An item to have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    #[serde(default = "one")]
+    pub count: u32,
+    /// A skill to reach: `skill` at `level`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u32>,
+    /// Done when this achievement is completed. On a heading, it finishes
+    /// the whole heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub achievement: Option<String>,
+    /// A heading finished when this item has been had: a supply task by its
+    /// seal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reward: Option<String>,
+    /// The task window's name for it, shown as taken or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
+    /// Another quest line, by id, in place of this node's parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub make: Option<Make>,
+    /// Where it comes from when not made: buy, forage, drop, ground, cast,
+    /// quest, player.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub get: Option<String>,
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
+    /// Who drops, sells or casts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Handed back by the combine.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tool: bool,
+    /// Any one of the parts will do.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub any: bool,
+    /// The title of an earlier heading beside this one whose being done
+    /// finishes this one too: what a supply task's turn-ins are made from
+    /// stops being asked for once they are made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serves: Option<String>,
+    /// Not needed for the quest: shown, never counted against it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Node>,
+}
+
+impl Node {
+    fn label(&self) -> String {
+        if let Some(t) = &self.title {
+            return t.clone();
+        }
+        if let Some(i) = &self.item {
+            return i.clone();
+        }
+        if let (Some(s), Some(l)) = (&self.skill, self.level) {
+            return format!("{s} {l}");
+        }
+        if let Some(a) = &self.achievement {
+            return a.clone();
+        }
+        self.include.clone().unwrap_or_default()
+    }
+}
+
+/// A quest line as shipped.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Questline {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    /// The guide it was written from.
+    pub source: String,
+    pub parts: Vec<Node>,
+}
+
+const SHIPPED: &[&str] = &[
+    include_str!("../assets/questlines/artisans-prize.json"),
+    include_str!("../assets/questlines/earring-of-the-solstice.json"),
+];
+
+/// The quest lines that come with the app.
+pub fn shipped() -> &'static [Questline] {
+    static ALL: std::sync::OnceLock<Vec<Questline>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        SHIPPED
+            .iter()
+            .map(|j| serde_json::from_str(j).expect("a shipped quest line parses"))
+            .collect()
+    })
+}
+
+/// What the log has said that a quest line can use. One character's: the
+/// daemon follows one log.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Evidence {
+    /// Best value seen, by [`skill_key`].
+    pub skills: HashMap<String, u32>,
+    /// Lowercased.
+    pub achievements: HashSet<String>,
+    /// Items into the bags (looted, foraged, bought, made), by [`item_key`].
+    pub got: HashMap<String, u64>,
+    pub made: HashMap<String, u64>,
+    /// Used up in combines.
+    pub used: HashMap<String, u64>,
+    /// Handed to an NPC in a completed trade.
+    pub gave: HashMap<String, u64>,
+    /// Task name, lowercased, to updates seen since it was assigned.
+    pub tasks: HashMap<String, u32>,
+    /// Offered and not yet traded.
+    #[serde(skip)]
+    offered: Vec<(String, u64)>,
+}
+
+/// An item's name as counted: lowercased, without a `+N` grade.
+pub fn item_key(name: &str) -> String {
+    crate::drops::split_grade(name).0.trim().to_lowercase()
+}
+
+/// The guides, the skill-up lines and the achievements each name the
+/// tradeskills their own way.
+pub fn skill_key(name: &str) -> String {
+    let n = name.trim().to_lowercase();
+    match n.as_str() {
+        "smithing" | "blacksmithing" => "blacksmithing".into(),
+        "jewelry" | "jewelry making" | "jewelcrafting" | "jewelcraft" => "jewelry making".into(),
+        "poison" | "poisonmaking" | "poison making" | "poisoncrafting" | "make poison" => {
+            "make poison".into()
+        }
+        "tinker" | "tinkering" => "tinkering".into(),
+        _ => n,
+    }
+}
+
+impl Evidence {
+    fn add(map: &mut HashMap<String, u64>, item: &str, n: u64) {
+        *map.entry(item_key(item)).or_default() += n;
+    }
+
+    pub fn on_skill(&mut self, skill: &str, value: u32) {
+        let v = self.skills.entry(skill_key(skill)).or_default();
+        *v = (*v).max(value);
+    }
+
+    /// "Baking (250)" is the level as well as the achievement.
+    pub fn on_achievement(&mut self, name: &str) {
+        self.achievements.insert(name.trim().to_lowercase());
+        let Some((skill, rest)) = name.trim().rsplit_once(" (") else {
+            return;
+        };
+        let level = rest.strip_suffix(')').and_then(|l| l.parse::<u32>().ok());
+        if let Some(level) = level {
+            if crate::tradeskill::is_tradeskill(&canonical_skill(skill)) {
+                self.on_skill(skill, level);
+            }
+        }
+    }
+
+    pub fn on_got(&mut self, item: &str, n: u64) {
+        Self::add(&mut self.got, item, n);
+    }
+
+    pub fn on_made(&mut self, item: &str) {
+        Self::add(&mut self.made, item, 1);
+        Self::add(&mut self.got, item, 1);
+    }
+
+    pub fn on_used(&mut self, item: &str, n: u64) {
+        Self::add(&mut self.used, item, n);
+    }
+
+    pub fn on_offer(&mut self, item: &str, n: u64) {
+        self.offered.push((item.to_string(), n));
+    }
+
+    pub fn on_trade_complete(&mut self) {
+        for (item, n) in std::mem::take(&mut self.offered) {
+            Self::add(&mut self.gave, &item, n);
+        }
+    }
+
+    pub fn on_task_assigned(&mut self, task: &str) {
+        self.tasks.insert(task.trim().to_lowercase(), 0);
+    }
+
+    pub fn on_task_updated(&mut self, task: &str) {
+        *self.tasks.entry(task.trim().to_lowercase()).or_default() += 1;
+    }
+}
+
+/// The skill-up line's own name for a tradeskill, for
+/// [`crate::tradeskill::is_tradeskill`].
+fn canonical_skill(name: &str) -> String {
+    match skill_key(name).as_str() {
+        "blacksmithing" => "Blacksmithing".into(),
+        "jewelry making" => "Jewelry Making".into(),
+        "make poison" => "Make Poison".into(),
+        "tinkering" => "Tinkering".into(),
+        other => {
+            let mut c = other.chars();
+            c.next()
+                .map(|f| f.to_uppercase().chain(c).collect())
+                .unwrap_or_default()
+        }
+    }
+}
+
+/// One line of the evaluated tree.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LineState {
+    /// Stable across runs while the names above it stay: what a hand tick
+    /// is kept under.
+    pub id: String,
+    /// "step", "item", "skill", "achievement".
+    pub kind: String,
+    pub label: String,
+    pub count: u32,
+    /// Of `count`, how many are accounted for.
+    pub have: u32,
+    pub done: bool,
+    /// Why it is done, or how far it is: "made 2", "in your bags",
+    /// "ticked", "Baking 212 of 250".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// Ticked by hand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ticked: bool,
+    /// Every part is done and this is not: it can be combined now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ready: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub make: Option<Make>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub get: Option<String>,
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tool: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub any: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    /// A task window entry's state: "not taken", "taken", "3 updates".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
+    /// Lines below, done and total, counting only items, skills and
+    /// achievements.
+    pub leaves_done: u32,
+    pub leaves: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<LineState>,
+}
+
+/// Something still to get, summed across the tree.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Need {
+    pub item: String,
+    pub count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub get: Option<String>,
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Handed back by each combine, so one does for every line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tool: bool,
+}
+
+/// A combine whose parts are all in hand.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Ready {
+    pub id: String,
+    pub item: String,
+    /// A combine, or else a hand-in to `from`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub make: Option<Make>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub zone: Option<String>,
+    /// Your skill in it, when a skill-up has said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_now: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QuestlineReport {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    pub source: String,
+    pub parts: Vec<LineState>,
+    pub leaves_done: u32,
+    pub leaves: u32,
+    /// Leaves not yet in hand, raw materials first: what to go and get.
+    pub needs: Vec<Need>,
+    pub ready: Vec<Ready>,
+    /// Your tradeskills as the log has them, by the skill-up line's name.
+    pub skills: BTreeMap<String, u32>,
+    /// Whether an inventory dump was read, and how old the newest is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bags_age_seconds: Option<u64>,
+    pub bags_read: bool,
+}
+
+/// What evaluation needs besides the log.
+#[derive(Debug, Clone, Default)]
+pub struct Extra {
+    /// Item key to count held, from inventory dumps.
+    pub held: Option<HashMap<String, u64>>,
+    pub bags_age_seconds: Option<u64>,
+    /// Line ids ticked by hand.
+    pub ticked: BTreeSet<String>,
+}
+
+struct Eval<'a> {
+    ev: &'a Evidence,
+    extra: &'a Extra,
+    /// Items left to hand out, by key.
+    pool: HashMap<String, u64>,
+    needs: Vec<Need>,
+    ready: Vec<Ready>,
+}
+
+impl Eval<'_> {
+    fn of(map: &HashMap<String, u64>, k: &str) -> u64 {
+        map.get(k).copied().unwrap_or(0)
+    }
+
+    /// What there is of an item to hand out: what is held now, or what the
+    /// log says came in and did not go into a combine, whichever is more. A
+    /// dump can be old, and a log can start after the item was had.
+    fn available(&mut self, k: &str) -> u64 {
+        if let Some(n) = self.pool.get(k) {
+            return *n;
+        }
+        let held = self
+            .extra
+            .held
+            .as_ref()
+            .map_or(0, |h| h.get(k).copied().unwrap_or(0));
+        let kept = Self::of(&self.ev.got, k).saturating_sub(Self::of(&self.ev.used, k));
+        let n = held.max(kept);
+        self.pool.insert(k.to_string(), n);
+        n
+    }
+
+    fn skill(&self, name: &str) -> Option<u32> {
+        self.ev.skills.get(&skill_key(name)).copied()
+    }
+
+    fn line(&mut self, n: &Node, id: String, covered: bool, quests: &[Questline]) -> LineState {
+        let ticked = self.extra.ticked.contains(&id);
+        let mut s = LineState {
+            id: id.clone(),
+            label: n.label(),
+            count: n.count,
+            ticked,
+            make: n.make.clone(),
+            get: n.get.clone(),
+            zone: n.zone.clone(),
+            from: n.from.clone(),
+            note: n.note.clone(),
+            tool: n.tool,
+            any: n.any,
+            optional: n.optional,
+            link: n.link.clone(),
+            ..Default::default()
+        };
+        if let Some(t) = &n.task {
+            let k = t.to_lowercase();
+            s.task = Some(match self.ev.tasks.get(&k) {
+                None => format!("task {t}: not taken"),
+                Some(0) => format!("task {t}: taken"),
+                Some(u) => format!("task {t}: {u} update{}", if *u == 1 { "" } else { "s" }),
+            });
+        }
+
+        // An item: in hand, made, turned in, or part of something that is.
+        if let Some(item) = &n.item {
+            s.kind = "item".into();
+            let k = item_key(item);
+            let need = n.count as u64;
+            let (have, why) = if covered {
+                (need, Some("used in what it makes".to_string()))
+            } else if ticked {
+                (need, Some("ticked".to_string()))
+            } else if Self::of(&self.ev.gave, &k) >= need {
+                (need, Some("turned in".to_string()))
+            } else {
+                let avail = self.available(&k);
+                let take = avail.min(need);
+                if !n.tool {
+                    self.pool.insert(k.clone(), avail - take);
+                }
+                let made = Self::of(&self.ev.made, &k);
+                let why = (take > 0).then(|| {
+                    if made > 0 {
+                        format!("made {made}")
+                    } else {
+                        "in hand".to_string()
+                    }
+                });
+                (take, why)
+            };
+            s.have = have as u32;
+            s.done = have >= need;
+            s.status = why;
+            let child_covered = covered || s.done;
+            self.parts(n, &id, child_covered, quests, &mut s);
+            if !s.done && !n.parts.is_empty() {
+                s.ready = all_done(n.any, &s.parts)
+                    && (n.make.is_some() || n.get.as_deref() == Some("quest"));
+                if s.ready {
+                    self.ready.push(Ready {
+                        id: id.clone(),
+                        item: item.clone(),
+                        make: n.make.clone(),
+                        from: n.from.clone(),
+                        zone: n.zone.clone(),
+                        skill_now: n.make.as_ref().and_then(|m| self.skill(&m.skill)),
+                    });
+                }
+            }
+            if !s.done && n.parts.is_empty() && !n.optional {
+                self.needs.push(Need {
+                    item: item.clone(),
+                    count: n.count - s.have,
+                    get: n.get.clone(),
+                    zone: n.zone.clone(),
+                    from: n.from.clone(),
+                    note: n.note.clone(),
+                    tool: n.tool,
+                });
+            }
+            let (d, t) = leaves(&s.parts);
+            s.leaves_done = d + s.done as u32;
+            s.leaves = t + 1;
+            return s;
+        }
+
+        if let (Some(skill), Some(level)) = (&n.skill, n.level) {
+            s.kind = "skill".into();
+            let now = self.skill(skill);
+            s.done = covered || ticked || now.is_some_and(|v| v >= level);
+            s.status = Some(match now {
+                _ if ticked => "ticked".into(),
+                Some(v) if v >= level => format!("at {v}"),
+                Some(v) => format!("{v} of {level}"),
+                None if covered => "done".into(),
+                None => "no skill-up logged yet".into(),
+            });
+            s.have = s.done as u32;
+            s.leaves_done = s.done as u32;
+            s.leaves = 1;
+            return s;
+        }
+
+        // A heading, an achievement, or an included quest line.
+        let earned = n
+            .achievement
+            .as_ref()
+            .is_some_and(|a| self.ev.achievements.contains(&a.trim().to_lowercase()));
+        let rewarded = n.reward.as_ref().is_some_and(|r| {
+            let k = item_key(r);
+            Self::of(&self.ev.got, &k) > 0
+                || Self::of(&self.ev.gave, &k) > 0
+                || self
+                    .extra
+                    .held
+                    .as_ref()
+                    .is_some_and(|h| h.get(&k).is_some_and(|n| *n > 0))
+        });
+        let finished = covered || ticked || earned || rewarded;
+        s.kind = if n.title.is_some() || n.include.is_some() {
+            "step".into()
+        } else {
+            "achievement".into()
+        };
+        let included = n
+            .include
+            .as_ref()
+            .and_then(|inc| quests.iter().find(|q| &q.id == inc));
+        if let Some(q) = included {
+            let inc = &q.id;
+            if s.label == *inc {
+                s.label = q.name.clone();
+            }
+            if s.link.is_none() {
+                s.link = Some(q.source.clone());
+            }
+            let sub = Node {
+                parts: q.parts.clone(),
+                ..Default::default()
+            };
+            self.parts(&sub, &id, finished, quests, &mut s);
+        } else {
+            self.parts(n, &id, finished, quests, &mut s);
+        }
+        s.done =
+            finished || (!n.parts.is_empty() || n.include.is_some()) && all_done(n.any, &s.parts);
+        s.status = if ticked {
+            Some("ticked".into())
+        } else if earned {
+            Some("achievement earned".into())
+        } else if rewarded {
+            Some(format!("have {}", n.reward.as_deref().unwrap_or_default()))
+        } else {
+            None
+        };
+        s.have = s.done as u32;
+        let (d, t) = leaves(&s.parts);
+        if s.parts.is_empty() {
+            s.leaves_done = s.done as u32;
+            s.leaves = 1;
+        } else {
+            s.leaves_done = if s.done { t } else { d };
+            s.leaves = t;
+        }
+        s
+    }
+
+    fn parts(
+        &mut self,
+        n: &Node,
+        id: &str,
+        covered: bool,
+        quests: &[Questline],
+        s: &mut LineState,
+    ) {
+        let mut seen: HashMap<String, u32> = HashMap::new();
+        let mut done_titles: HashSet<String> = HashSet::new();
+        for p in &n.parts {
+            let covered = covered || p.serves.as_ref().is_some_and(|t| done_titles.contains(t));
+            let slug = slug(&p.label());
+            let k = seen.entry(slug.clone()).or_default();
+            *k += 1;
+            let pid = if *k == 1 {
+                format!("{id}/{slug}")
+            } else {
+                format!("{id}/{slug}~{k}")
+            };
+            let line = self.line(p, pid, covered, quests);
+            if let (true, Some(t)) = (line.done, &p.title) {
+                done_titles.insert(t.clone());
+            }
+            s.parts.push(line);
+        }
+        // Of alternatives, one done is enough: the rest stop being asked for.
+        if n.any && s.parts.iter().any(|p| p.done) {
+            let gone: Vec<String> = s
+                .parts
+                .iter()
+                .filter(|p| !p.done)
+                .map(|p| p.label.clone())
+                .collect();
+            self.needs.retain(|need| !gone.contains(&need.item));
+        }
+    }
+}
+
+fn all_done(any: bool, parts: &[LineState]) -> bool {
+    let mut needed = parts.iter().filter(|p| !p.optional);
+    if any {
+        parts.iter().any(|p| p.done)
+    } else {
+        needed.all(|p| p.done)
+    }
+}
+
+fn leaves(parts: &[LineState]) -> (u32, u32) {
+    parts
+        .iter()
+        .filter(|p| !p.optional)
+        .fold((0, 0), |(d, t), p| (d + p.leaves_done, t + p.leaves))
+}
+
+/// A line's id piece: lowercase letters and digits, words joined by `-`.
+fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for w in s
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+    {
+        if !out.is_empty() {
+            out.push('-');
+        }
+        out.push_str(w);
+    }
+    out
+}
+
+/// Evaluate a quest line against what the log and the bags say.
+pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) -> QuestlineReport {
+    let mut e = Eval {
+        ev,
+        extra,
+        pool: HashMap::new(),
+        needs: Vec::new(),
+        ready: Vec::new(),
+    };
+    let root = Node {
+        parts: q.parts.clone(),
+        ..Default::default()
+    };
+    let mut top = LineState::default();
+    e.parts(&root, &q.id, false, all, &mut top);
+    let (leaves_done, leaves) = leaves(&top.parts);
+
+    // One row per item and source, summed.
+    let mut needs: Vec<Need> = Vec::new();
+    for n in e.needs {
+        match needs
+            .iter_mut()
+            .find(|m| item_key(&m.item) == item_key(&n.item) && m.get == n.get && m.zone == n.zone)
+        {
+            Some(m) if m.tool || n.tool => {
+                m.tool = true;
+                m.count = m.count.max(n.count);
+            }
+            Some(m) => m.count += n.count,
+            None => needs.push(n),
+        }
+    }
+    let order = |g: &Option<String>| match g.as_deref() {
+        Some("buy") => 9,
+        None => 8,
+        _ => 0,
+    };
+    needs.sort_by(|a, b| {
+        order(&a.get)
+            .cmp(&order(&b.get))
+            .then_with(|| a.get.cmp(&b.get))
+            .then_with(|| a.zone.cmp(&b.zone))
+            .then_with(|| a.item.cmp(&b.item))
+    });
+    let mut ready: Vec<Ready> = Vec::new();
+    for r in e.ready {
+        if !ready.iter().any(|x| x.item == r.item) {
+            ready.push(r);
+        }
+    }
+    let skills = ev
+        .skills
+        .iter()
+        .filter(|(k, _)| crate::tradeskill::is_tradeskill(&canonical_skill(k)))
+        .map(|(k, v)| (canonical_skill(k), *v))
+        .collect();
+    QuestlineReport {
+        id: q.id.clone(),
+        name: q.name.clone(),
+        about: q.about.clone(),
+        source: q.source.clone(),
+        parts: top.parts,
+        leaves_done,
+        leaves,
+        needs,
+        ready,
+        skills,
+        bags_age_seconds: extra.bags_age_seconds,
+        bags_read: extra.held.is_some(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(json: &str) -> Questline {
+        serde_json::from_str(json).unwrap()
+    }
+
+    fn find<'a>(s: &'a [LineState], label: &str) -> &'a LineState {
+        fn walk<'a>(s: &'a [LineState], label: &str) -> Option<&'a LineState> {
+            s.iter().find_map(|l| {
+                if l.label == label {
+                    Some(l)
+                } else {
+                    walk(&l.parts, label)
+                }
+            })
+        }
+        walk(s, label).unwrap_or_else(|| panic!("{label} in the tree"))
+    }
+
+    const CAKE: &str = r#"{
+        "id": "cake", "name": "Cake", "about": "", "source": "",
+        "parts": [
+            { "title": "Bake", "parts": [
+                { "item": "Cake", "make": { "skill": "Baking", "trivial": 50 }, "parts": [
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15 }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Celestial Essence", "make": { "skill": "Baking", "trivial": 15 }, "parts": [
+                        { "item": "Celestial Solvent", "get": "buy" },
+                        { "item": "Scent of Marr", "get": "buy" }
+                    ]},
+                    { "item": "Smithy Hammer", "tool": true, "get": "buy" },
+                    { "item": "Spoon", "tool": true, "get": "buy" },
+                    { "title": "an egg", "any": true, "parts": [
+                        { "item": "Egg", "get": "buy" },
+                        { "item": "Lizard Egg", "get": "drop" }
+                    ]}
+                ]}
+            ]},
+            { "skill": "Baking", "level": 250 },
+            { "title": "Earring", "achievement": "Earring of the Solstice", "parts": [
+                { "item": "Earring of the Solstice" }
+            ]}
+        ]
+    }"#;
+
+    #[test]
+    fn one_item_in_hand_ticks_one_line_of_it() {
+        let q = q(CAKE);
+        let mut ev = Evidence::default();
+        ev.on_made("Celestial Essence");
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        let cake = find(&r.parts, "Cake");
+        let ess: Vec<_> = cake
+            .parts
+            .iter()
+            .filter(|p| p.label == "Celestial Essence")
+            .collect();
+        assert!(ess[0].done && !ess[1].done, "{ess:?}");
+        assert_eq!(ess[0].status.as_deref(), Some("made 1"));
+        // The made one needs nothing more; the other still wants its solvent.
+        assert!(ess[0].parts.iter().all(|p| p.done));
+        assert!(r
+            .needs
+            .iter()
+            .any(|n| n.item == "Celestial Solvent" && n.count == 1));
+    }
+
+    #[test]
+    fn a_made_item_stands_for_its_parts_and_a_tool_is_not_used_up() {
+        let q = q(CAKE);
+        let mut ev = Evidence::default();
+        ev.on_got("Celestial Solvent", 2);
+        ev.on_got("Scent of Marr", 2);
+        ev.on_got("Smithy Hammer", 1);
+        ev.on_got("Spoon", 1);
+        ev.on_got("Lizard Egg", 1);
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        let cake = find(&r.parts, "Cake");
+        assert!(!cake.done);
+        // Both essences are ready to combine, and so, once they are, is the cake.
+        assert_eq!(r.ready.len(), 1, "{:?}", r.ready);
+        assert_eq!(r.ready[0].item, "Celestial Essence");
+        assert!(
+            r.needs
+                .iter()
+                .all(|n| n.item != "Egg" && n.item != "Celestial Solvent"),
+            "the egg is one of two: {:?}",
+            r.needs
+        );
+
+        ev.on_made("Cake");
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        let cake = find(&r.parts, "Cake");
+        assert!(cake.done && cake.parts.iter().all(|p| p.done));
+        assert_eq!(
+            find(&r.parts, "Bake").leaves_done,
+            find(&r.parts, "Bake").leaves
+        );
+    }
+
+    #[test]
+    fn skills_come_from_skill_ups_and_tradeskill_achievements() {
+        let q = q(CAKE);
+        let mut ev = Evidence::default();
+        ev.on_skill("Baking", 212);
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        let b = find(&r.parts, "Baking 250");
+        assert!(!b.done);
+        assert_eq!(b.status.as_deref(), Some("212 of 250"));
+
+        ev.on_achievement("Baking (250)");
+        ev.on_achievement("Jewelcrafting (200)");
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        assert!(find(&r.parts, "Baking 250").done);
+        assert_eq!(r.skills.get("Jewelry Making"), Some(&200));
+    }
+
+    #[test]
+    fn an_achievement_finishes_its_heading_and_ticks_are_kept_by_id() {
+        let q = q(CAKE);
+        let mut ev = Evidence::default();
+        ev.on_achievement("Earring of the Solstice");
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        let e = find(&r.parts, "Earring");
+        assert!(e.done && e.parts[0].done);
+
+        let mut extra = Extra::default();
+        extra.ticked.insert("cake/baking-250".into());
+        let r = evaluate(&q, &[], &Evidence::default(), &extra);
+        assert!(find(&r.parts, "Baking 250").done);
+    }
+
+    #[test]
+    fn a_turn_in_counts_and_held_items_beat_an_old_log() {
+        let q = q(CAKE);
+        let mut ev = Evidence::default();
+        ev.on_offer("Earring of the Solstice", 1);
+        ev.on_trade_complete();
+        let r = evaluate(&q, &[], &ev, &Extra::default());
+        assert_eq!(
+            find(&r.parts, "Earring of the Solstice").status.as_deref(),
+            Some("turned in")
+        );
+        let extra = Extra {
+            held: Some([("celestial essence".to_string(), 2)].into()),
+            ..Default::default()
+        };
+        let r = evaluate(&q, &[], &Evidence::default(), &extra);
+        let cake = find(&r.parts, "Cake");
+        assert!(cake
+            .parts
+            .iter()
+            .filter(|p| p.label == "Celestial Essence")
+            .all(|p| p.done));
+    }
+
+    #[test]
+    fn the_shipped_quest_lines_parse_and_include_each_other() {
+        let all = shipped();
+        let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
+        let r = evaluate(prize, all, &Evidence::default(), &Extra::default());
+        assert!(r.leaves > 100, "{} leaves", r.leaves);
+        assert_eq!(r.leaves_done, 0);
+        let sol = find(&r.parts, "Lucky Cabbage");
+        assert!(!sol.done);
+        // One Sculpting Tools does for every line that names one.
+        let tools: Vec<_> = r
+            .needs
+            .iter()
+            .filter(|n| n.item == "Sculpting Tools")
+            .collect();
+        assert_eq!(tools.len(), 1);
+        assert_eq!(tools[0].count, 1);
+        // Ids are unique, so a tick lands on one line.
+        fn ids(s: &[LineState], out: &mut Vec<String>) {
+            for l in s {
+                out.push(l.id.clone());
+                ids(&l.parts, out);
+            }
+        }
+        let mut v = Vec::new();
+        ids(&r.parts, &mut v);
+        let n = v.len();
+        v.sort();
+        v.dedup();
+        assert_eq!(v.len(), n);
+    }
+}

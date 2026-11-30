@@ -7,6 +7,7 @@ use crate::daemon::Msg;
 use crate::state::{Rect, State};
 use crate::theme::px;
 use crate::theme::*;
+use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::v_flex;
@@ -71,6 +72,9 @@ pub struct Shell {
     forage: Entity<crate::forage::ForageView>,
     bestiary: Entity<crate::bestiary::BestiaryView>,
     sky: Entity<crate::sky::SkyView>,
+    questlines: Entity<crate::questlines::QuestlineView>,
+    /// The Quest Tracker's section: "lines" or "sky".
+    quest_section: &'static str,
     tells: Entity<crate::tells::TellsView>,
     search: Entity<crate::search::SearchView>,
     alerts: Entity<crate::alerts::AlertsView>,
@@ -138,6 +142,7 @@ impl Shell {
         let forage = cx.new(|_| crate::forage::ForageView::new());
         let bestiary = cx.new(|cx| crate::bestiary::BestiaryView::new(window, cx));
         let sky = cx.new(crate::sky::SkyView::new);
+        let questlines = cx.new(crate::questlines::QuestlineView::new);
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
         // The dashboard's Sky bars follow the Quest Tracker's own loads.
         subs.push(
@@ -191,6 +196,8 @@ impl Shell {
             forage,
             bestiary,
             sky,
+            questlines,
+            quest_section: "lines",
             tells,
             search,
             alerts,
@@ -304,6 +311,12 @@ impl Shell {
                         v.load(false, cx);
                     }
                 });
+                self.questlines.update(cx, |v, cx| {
+                    v.set_api(Some(api.clone()), cx);
+                    if open == "quests" {
+                        v.load(cx);
+                    }
+                });
                 self.loot.update(cx, |v, cx| {
                     v.set_api(Some(api), cx);
                     if open == "loot" {
@@ -359,8 +372,11 @@ impl Shell {
                 let bestiary_open = self.tab == "bestiary";
                 self.bestiary
                     .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
-                let sky_open = self.tab == "quests";
+                let sky_open = self.tab == "quests" && self.quest_section() == "sky";
                 self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
+                let lines_open = self.tab == "quests" && self.quest_section() == "lines";
+                self.questlines
+                    .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
                 let current = s
                     .get("current")
                     .filter(|c| !c.is_null())
@@ -426,6 +442,7 @@ impl Shell {
                 self.forage.update(cx, |v, cx| v.set_api(None, cx));
                 self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
                 self.sky.update(cx, |v, cx| v.set_api(None, cx));
+                self.questlines.update(cx, |v, cx| v.set_api(None, cx));
                 self.tells.update(cx, |v, cx| v.set_api(None, cx));
                 self.search.update(cx, |v, cx| v.set_api(None, cx));
                 self.alerts.update(cx, |v, cx| v.set_api(None, cx));
@@ -490,7 +507,11 @@ impl Shell {
             self.tells.update(cx, |v, cx| v.load(cx));
         }
         if tab == "quests" {
-            self.sky.update(cx, |v, cx| v.load(false, cx));
+            if self.quest_section() == "sky" {
+                self.sky.update(cx, |v, cx| v.load(false, cx));
+            } else {
+                self.questlines.update(cx, |v, cx| v.load(cx));
+            }
         }
         self.state.tab = tab.to_string();
         self.state.save();
@@ -693,7 +714,65 @@ impl Shell {
         nav
     }
 
-    fn render_body(&self) -> AnyElement {
+    /// The Quest Tracker's section, with Plane of Sky only where it is
+    /// tracked.
+    fn quest_section(&self) -> &'static str {
+        if crate::features::sky_tracked() {
+            self.quest_section
+        } else {
+            "lines"
+        }
+    }
+
+    /// Quest lines, and Plane of Sky beside them where it is tracked.
+    fn render_quests(&self, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_component::button::{Button, ButtonVariants};
+        use gpui_component::{Sizable, h_flex};
+        let section = self.quest_section();
+        let body = if section == "sky" {
+            self.sky
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element()
+        } else {
+            self.questlines
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element()
+        };
+        if !crate::features::sky_tracked() {
+            return body;
+        }
+        let pick = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
+            Button::new(id)
+                .label(label)
+                .small()
+                .when(section == id, |b| b.primary())
+                .when(section != id, |b| b.ghost())
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.quest_section = id;
+                    if id == "sky" {
+                        v.sky.update(cx, |s, cx| s.load(false, cx));
+                    } else {
+                        v.questlines.update(cx, |s, cx| s.load(cx));
+                    }
+                    cx.notify();
+                }))
+        };
+        v_flex()
+            .size_full()
+            .gap_2()
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(pick("lines", "Quest lines", cx))
+                    .child(pick("sky", "Plane of Sky", cx)),
+            )
+            .child(div().flex_1().min_h_0().child(body))
+            .into_any_element()
+    }
+
+    fn render_body(&self, cx: &mut Context<Self>) -> AnyElement {
         // Settings stays reachable without a daemon: a wrong path or port is
         // the likeliest reason there is none.
         if let Link::Lost(why) = &self.link
@@ -807,11 +886,7 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "quests" => self
-                .sky
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
+            "quests" => self.render_quests(cx),
             "settings" => self
                 .settings
                 .clone()
@@ -866,7 +941,7 @@ impl Render for Shell {
                         .flex_1()
                         .min_h_0()
                         .p_4()
-                        .child(self.render_body())
+                        .child(self.render_body(cx))
                         .into_any_element()
                 } else {
                     div()
@@ -875,7 +950,7 @@ impl Render for Shell {
                         .min_h_0()
                         .overflow_y_scrollbar()
                         .p_4()
-                        .child(self.render_body())
+                        .child(self.render_body(cx))
                         .into_any_element()
                 },
             )

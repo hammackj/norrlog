@@ -101,6 +101,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/item-icon", get(item_icon))
         .route("/api/spell", get(spell_lookup))
         .route("/api/sky", get(sky).post(define_sky_quest))
+        .route("/api/questlines", get(questlines))
+        .route("/api/questlines/tick", post(questline_tick))
         .route("/api/wiki", get(wiki))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
@@ -2712,6 +2714,87 @@ fn island_of_npc(npc: &str) -> Option<&'static str> {
         .map(|(code, _, _)| *code)
 }
 
+#[derive(Deserialize)]
+struct QuestlineQuery {
+    #[serde(default)]
+    id: Option<String>,
+}
+
+/// `GET /api/questlines?id=`: a quest line, by default the first, ticked off
+/// from the log, the hand ticks and the followed character's inventory dumps.
+async fn questlines(State(s): State<AppState>, Query(q): Query<QuestlineQuery>) -> Response {
+    use norrlog_core::questline;
+    let all = questline::shipped();
+    let Some(line) =
+        q.id.as_deref()
+            .map_or(all.first(), |id| all.iter().find(|l| l.id == id))
+    else {
+        return api_error(StatusCode::NOT_FOUND, "no such quest line");
+    };
+    let (evidence, ticked) = {
+        let e = s.engine.locked("engine");
+        (e.questline_evidence(), e.questline_ticks())
+    };
+    let mut extra = questline::Extra {
+        ticked,
+        ..Default::default()
+    };
+    if let Some(ids) = &s.ids {
+        let (_, read, seen) = my_dumps(&s, ids);
+        if !read.is_empty() {
+            extra.held = Some(bag_counts(&read));
+            extra.bags_age_seconds = seen.first().and_then(|b| b.age_seconds);
+        }
+    }
+    let report = questline::evaluate(line, all, &evidence, &extra);
+    Json(norrlog_api::QuestlineReply {
+        questlines: all.iter().map(|l| (l.id.clone(), l.name.clone())).collect(),
+        report,
+    })
+    .into_response()
+}
+
+/// How many of each item the dumps hold, bank included, by
+/// [`norrlog_core::questline::item_key`].
+fn bag_counts(dumps: &[(String, String)]) -> std::collections::HashMap<String, u64> {
+    let mut out = std::collections::HashMap::new();
+    for (_, text) in dumps {
+        let mut lines = text.lines().map(|l| l.trim_end_matches('\r'));
+        let header: Vec<&str> = lines
+            .next()
+            .map(|h| h.split('\t').map(str::trim).collect())
+            .unwrap_or_default();
+        let col = |want: &str| header.iter().position(|h| h.eq_ignore_ascii_case(want));
+        let (Some(name_at), Some(count_at)) = (col("Name"), col("Count")) else {
+            continue;
+        };
+        for line in lines {
+            let cells: Vec<&str> = line.split('\t').collect();
+            let (Some(name), Some(count)) = (cells.get(name_at), cells.get(count_at)) else {
+                continue;
+            };
+            let n: u64 = count.trim().parse().unwrap_or(0);
+            let name = name.trim();
+            if n == 0 || name.is_empty() || name.eq_ignore_ascii_case("empty") {
+                continue;
+            }
+            *out.entry(norrlog_core::questline::item_key(name))
+                .or_default() += n;
+        }
+    }
+    out
+}
+
+async fn questline_tick(
+    State(s): State<AppState>,
+    Json(t): Json<norrlog_api::QuestlineTick>,
+) -> Response {
+    match s.engine.locked("engine").set_questline_tick(&t.line, t.on) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => api_error(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
+    }
+}
+
 /// Add or replace one Sky quest, for classes not in the built-in table.
 async fn define_sky_quest(
     State(s): State<AppState>,
@@ -3008,6 +3091,19 @@ type QueryMap = HashMap<String, String>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bag_counts_sum_stacks_and_fold_grades() {
+        let dump = "Location\tName\tID\tCount\tSlots\n\
+            General1-Slot1\tCelestial Essence\t1\t3\t0\n\
+            Bank2-Slot4\tCelestial Essence\t1\t2\t0\n\
+            General2\tEmpty\t0\t0\t0\n\
+            Charm\tLucky Cabbage +1\t2\t1\t0\n";
+        let c = bag_counts(&[("Tharn_drinal-Inventory.txt".into(), dump.into())]);
+        assert_eq!(c.get("celestial essence"), Some(&5));
+        assert_eq!(c.get("lucky cabbage"), Some(&1));
+        assert_eq!(c.len(), 2);
+    }
 
     #[test]
     fn only_this_daemons_own_pages_and_hosts_are_local() {

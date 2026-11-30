@@ -1,0 +1,2579 @@
+{
+ "id": "artisans-prize",
+ "name": "The Artisan's Prize",
+ "about": "The tradeskill ear augment: every tradeskill to 300, the trophies, the Earring of the Solstice, the Signet of the Arcane and Eron's Jewelry combined in Lebounde Ab Dolmen's Transmutation Case, and a seal from each of his supply tasks. Written from Bonzz's guide, which has the pictures, maps and the finer points.",
+ "source": "https://bonzz.com/prize.htm",
+ "parts": [
+  {
+   "title": "1. Skills to 54",
+   "link": "https://bonzz.com/prize.htm#54",
+   "note": "The tradeskill NPCs in the Abysmal Sea give a free quest that takes a skill to 54 and flags you to refine Gates of Discord materials (the Crescent Reach ones do not flag you). Research's is in Crescent Reach. There is none for Fishing. On a persona, specialty skills do not count.",
+   "parts": [
+    {
+     "skill": "Baking",
+     "level": 54
+    },
+    {
+     "skill": "Brewing",
+     "level": 54
+    },
+    {
+     "skill": "Fletching",
+     "level": 54
+    },
+    {
+     "skill": "Jewelry",
+     "level": 54
+    },
+    {
+     "skill": "Pottery",
+     "level": 54
+    },
+    {
+     "skill": "Research",
+     "level": 54
+    },
+    {
+     "skill": "Smithing",
+     "level": 54
+    },
+    {
+     "skill": "Tailoring",
+     "level": 54
+    },
+    {
+     "skill": "Alchemy",
+     "level": 54,
+     "optional": true
+    },
+    {
+     "skill": "Poison",
+     "level": 54,
+     "optional": true
+    },
+    {
+     "skill": "Tinkering",
+     "level": 54,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "title": "2. Trophies",
+   "link": "https://bonzz.com/trophy.htm",
+   "note": "From skill 50: Event Coordinator Baublie Diggs in West Freeport gives a task for the skill you name, at the tier your skill is at. Make what the task window lists, give one of each to Judge Marion Teld'Mare beside him for a scorecard, and the scorecard to Diggs for the trophy. Tick each once you have it; level 7 comes in step 12.",
+   "parts": [
+    {
+     "title": "Baking trophy"
+    },
+    {
+     "title": "Brewing trophy"
+    },
+    {
+     "title": "Fletching trophy"
+    },
+    {
+     "title": "Jewelry trophy"
+    },
+    {
+     "title": "Pottery trophy"
+    },
+    {
+     "title": "Research trophy"
+    },
+    {
+     "title": "Smithing trophy"
+    },
+    {
+     "title": "Tailoring trophy"
+    },
+    {
+     "title": "Alchemy trophy",
+     "optional": true
+    },
+    {
+     "title": "Poison trophy",
+     "optional": true
+    },
+    {
+     "title": "Tinkering trophy",
+     "optional": true
+    }
+   ]
+  },
+  {
+   "title": "3. Earring of the Solstice",
+   "include": "earring-of-the-solstice",
+   "achievement": "Earring of the Solstice",
+   "reward": "Earring of the Solstice",
+   "note": "Keep it: it goes into the final combine."
+  },
+  {
+   "title": "4. Planes of Power flags",
+   "link": "https://bonzz.com/planprog.htm",
+   "note": "Aid Grimel gives no quests until you are flagged through the Elemental Planes.",
+   "parts": [
+    {
+     "achievement": "Conqueror of Doomfire, the Burning Lands"
+    },
+    {
+     "achievement": "Conqueror of Drunder, the Fortress of Zek"
+    },
+    {
+     "achievement": "Conqueror of The Halls of Honor"
+    },
+    {
+     "achievement": "Conqueror of the Lair of Terris Thule"
+    },
+    {
+     "achievement": "Conqueror of The Plane of Disease"
+    },
+    {
+     "achievement": "Conqueror of The Plane of Innovation"
+    },
+    {
+     "achievement": "Conqueror of the Plane of Justice"
+    },
+    {
+     "achievement": "Conqueror of The Plane of Nightmare"
+    },
+    {
+     "achievement": "Conqueror of The Plane of Storms"
+    },
+    {
+     "achievement": "Conqueror of The Plane of Valor"
+    },
+    {
+     "achievement": "Conqueror of The Ruins of Lxanvom"
+    },
+    {
+     "achievement": "Conqueror of Solusek's Ro Tower"
+    },
+    {
+     "achievement": "Conqueror of The Temple of Marr"
+    },
+    {
+     "achievement": "Conqueror of the Bastion of Thunder"
+    },
+    {
+     "achievement": "Conqueror of Torment, the Plane of Pain"
+    }
+   ]
+  },
+  {
+   "title": "5. Skills to 220",
+   "link": "https://bonzz.com/master.htm",
+   "note": "Past 200 needs the New Tanaan Crafting Mastery AA (six ranks). Also worth having: the Mastery AAs for each skill, Forage, and Salvage.",
+   "parts": [
+    {
+     "skill": "Baking",
+     "level": 220
+    },
+    {
+     "skill": "Brewing",
+     "level": 220
+    },
+    {
+     "skill": "Fletching",
+     "level": 220
+    },
+    {
+     "skill": "Jewelry",
+     "level": 220
+    },
+    {
+     "skill": "Pottery",
+     "level": 220
+    },
+    {
+     "skill": "Smithing",
+     "level": 220
+    },
+    {
+     "skill": "Tailoring",
+     "level": 220
+    }
+   ]
+  },
+  {
+   "title": "6. Aid Grimel: Signet of the Arcane",
+   "achievement": "Signet of the Arcane",
+   "link": "https://bonzz.com/arcane.htm",
+   "note": "Needs level 60, skill 220, and the Planes of Power flags. Keep the signet: it goes into the final combine.",
+   "parts": [
+    {
+     "title": "Either signet",
+     "any": true,
+     "parts": [
+      {
+       "item": "Signet of the Arcane",
+       "get": "quest"
+      },
+      {
+       "item": "Signet of Might",
+       "get": "quest"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "7. Skills to 250",
+   "parts": [
+    {
+     "skill": "Baking",
+     "level": 250
+    },
+    {
+     "skill": "Brewing",
+     "level": 250
+    },
+    {
+     "skill": "Fletching",
+     "level": 250
+    },
+    {
+     "skill": "Jewelry",
+     "level": 250
+    },
+    {
+     "skill": "Pottery",
+     "level": 250
+    },
+    {
+     "skill": "Smithing",
+     "level": 250
+    },
+    {
+     "skill": "Tailoring",
+     "level": 250
+    }
+   ]
+  },
+  {
+   "title": "8. Eron's Jewelry",
+   "achievement": "Eron's Jewelry",
+   "link": "https://bonzz.com/eron.htm",
+   "note": "Eron Nurwistle. Needs level 75 and 250 in every basic skill but Fishing and Research. Keep it: it goes into the final combine.",
+   "parts": [
+    {
+     "item": "Eron's Jewelry",
+     "get": "quest",
+     "from": "Eron Nurwistle"
+    }
+   ]
+  },
+  {
+   "title": "9. Fishing 200",
+   "link": "https://bonzz.com/fisherman.htm",
+   "note": "Fishing tops out at 200 and has no free quest. A Fisherman's Companion summons a pole; a Hargar Brand Fishing Pail summons bait (Frostfell only); a tinkered Anziok's Bait Dispenser makes bait from fish.",
+   "parts": [
+    {
+     "skill": "Fishing",
+     "level": 200
+    }
+   ]
+  },
+  {
+   "title": "10. Specialty skills to 300",
+   "optional": true,
+   "note": "Not needed for the Prize, only to make those seals yourself; they can be bought.",
+   "parts": [
+    {
+     "skill": "Alchemy",
+     "level": 300,
+     "optional": true
+    },
+    {
+     "skill": "Poison",
+     "level": 300,
+     "optional": true
+    },
+    {
+     "skill": "Tinkering",
+     "level": 300,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "title": "11. Skills to 300",
+   "link": "https://bonzz.com/master.htm",
+   "note": "Maxing the augment later wants these near 350.",
+   "parts": [
+    {
+     "skill": "Baking",
+     "level": 300
+    },
+    {
+     "skill": "Brewing",
+     "level": 300
+    },
+    {
+     "skill": "Fletching",
+     "level": 300
+    },
+    {
+     "skill": "Jewelry",
+     "level": 300
+    },
+    {
+     "skill": "Pottery",
+     "level": 300
+    },
+    {
+     "skill": "Research",
+     "level": 300
+    },
+    {
+     "skill": "Smithing",
+     "level": 300
+    },
+    {
+     "skill": "Tailoring",
+     "level": 300
+    }
+   ]
+  },
+  {
+   "title": "12. A trophy at level 7",
+   "any": true,
+   "note": "About 1,000 successful combines per level, each between 1 and 100 over your base skill, with the trophy equipped. One maxed trophy is enough to be given the tasks; the rest are optional.",
+   "parts": [
+    {
+     "item": "Denmother's Rolling Pin",
+     "get": "quest",
+     "note": "The Baking trophy at level 7."
+    },
+    {
+     "item": "Brewmaster's Mug",
+     "get": "quest",
+     "note": "The Brewing trophy at level 7."
+    },
+    {
+     "item": "Fletcher's Arrow",
+     "get": "quest",
+     "note": "The Fletching trophy at level 7."
+    },
+    {
+     "item": "Intricate Jewelers Glass",
+     "get": "quest",
+     "note": "The Jewelry trophy at level 7."
+    },
+    {
+     "item": "Clay Flinger's Loop",
+     "get": "quest",
+     "note": "The Pottery trophy at level 7."
+    },
+    {
+     "item": "Ethereal Quill",
+     "get": "quest",
+     "note": "The Research trophy at level 7."
+    },
+    {
+     "item": "Blacksmith's Adamantine Hammer",
+     "get": "quest",
+     "note": "The Smithing trophy at level 7."
+    },
+    {
+     "item": "Mystical Bolt",
+     "get": "quest",
+     "note": "The Tailoring trophy at level 7."
+    },
+    {
+     "item": "Mundunugu Medicine Stick",
+     "get": "quest",
+     "optional": true,
+     "note": "The Alchemy trophy at level 7."
+    },
+    {
+     "item": "Peerless Pestle",
+     "get": "quest",
+     "optional": true,
+     "note": "The Poison trophy at level 7."
+    },
+    {
+     "item": "Hovering Contraption",
+     "get": "quest",
+     "optional": true,
+     "note": "The Tinkering trophy at level 7."
+    }
+   ]
+  },
+  {
+   "title": "13. The Artisan's Wares",
+   "achievement": "The Artisan's Wares",
+   "note": "Sixteen ground spawns for Lebounde Ab Dolmen in Halas (top left circle, lower left hut). He sleeps from 7PM to 5AM game time; say work if a hail does not stop him. Any book he hands you can be destroyed.",
+   "parts": [
+    {
+     "item": "Timeless Oil",
+     "get": "ground",
+     "where": "Plane of Innovation",
+     "note": "Needs the Plane of Time flag, or someone who has it. Through the factory door, first left, to Chronographer Muon at the dead end; say Yes to be ported to the clock. In a cubby on the far side of the dial."
+    },
+    {
+     "item": "Oily Gear",
+     "get": "ground",
+     "where": "Meldrath's Majestic Mansion",
+     "note": "From Fortress Mechanotus up the elevators and in the top door; in the fountain ahead on the left."
+    },
+    {
+     "item": "Blood Clay",
+     "get": "ground",
+     "where": "Erudin Burning",
+     "note": "At the back of the zone: over the wall at the corner before the back stairs, into the small building, left side of the pool of blood."
+    },
+    {
+     "item": "Iridescent Frond",
+     "get": "ground",
+     "where": "Beast's Domain",
+     "note": "Right side of the map, above the centre, at the dead end on the zone edge. Something there sees invisible."
+    },
+    {
+     "item": "Sweat-Stained Headband",
+     "get": "ground",
+     "where": "Tirranun's Delve",
+     "note": "Lower left room off the left side of the central rectangle, behind a forge."
+    },
+    {
+     "item": "Lava Gem",
+     "get": "ground",
+     "where": "Caverns of Exile",
+     "note": "Far north at the top, just right of centre, in a cubby."
+    },
+    {
+     "item": "Outcast's Coal",
+     "get": "ground",
+     "where": "Icewell Keep",
+     "note": "From Thurgadin to the far end of the frozen river, dive through the hole and swim up the tunnel in the wall; the room with a forge."
+    },
+    {
+     "item": "Eerie Ore",
+     "get": "ground",
+     "where": "Torgiran Mines",
+     "note": "Enter from Dulak's Harbor. North of the U-shaped dead end, by a mushroom."
+    },
+    {
+     "item": "Kuuan Light",
+     "get": "ground",
+     "where": "Harbinger's Spire",
+     "note": "On top of the big red spire in the middle."
+    },
+    {
+     "item": "Blood Suspension",
+     "get": "ground",
+     "where": "Crushbone",
+     "note": "The blood fountain on the wall by the castle's front door: jump in and swim down."
+    },
+    {
+     "item": "Cursed Arrowhead",
+     "get": "ground",
+     "where": "Dalnir",
+     "note": "The far right, central crypt: jump in, down the ramp, behind the crypt."
+    },
+    {
+     "item": "Irresistible Lure",
+     "get": "ground",
+     "where": "Highpass Hold",
+     "note": "The saloon at the top left of the lower circle, in the vase on the left shelf."
+    },
+    {
+     "item": "Royal Linens",
+     "get": "ground",
+     "where": "Highpass Keep",
+     "note": "Past the first wall, the centre room of the right-hand rooms, on the bed."
+    },
+    {
+     "item": "Questionable Cheese",
+     "get": "ground",
+     "where": "Runnyeye Citadel",
+     "note": "Fourth level near the banker, on a spike in the spike room."
+    },
+    {
+     "item": "Icy Rune",
+     "get": "ground",
+     "where": "Permafrost Keep",
+     "note": "The lower right room (the scryer's), by or behind a frozen creature."
+    },
+    {
+     "item": "Worn Chisel",
+     "get": "ground",
+     "where": "Halas",
+     "note": "Right of the entrance, in the well."
+    }
+   ]
+  },
+  {
+   "title": "14-15. Supply tasks",
+   "link": "https://bonzz.com/prize.htm#quests",
+   "note": "Hail Lebounde and say work until each task is offered (one maxed trophy and one skill at 300 are said to be enough). Each task is five items made and handed in, for a seal. Seals are tradeable, so any task can be skipped by buying its seal. Alchemy, Poisoncrafting and Tinkering are class or race only and not needed.",
+   "parts": [
+    {
+     "title": "Baking Supplies",
+     "task": "Baking Supplies",
+     "reward": "Artisan's Seal of Baking",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Chocolate Marr Cherries",
+         "make": {
+          "skill": "",
+          "trivial": 126
+         }
+        },
+        {
+         "item": "Baker's Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Griffon Casserole",
+         "make": {
+          "skill": "",
+          "trivial": 218
+         }
+        },
+        {
+         "item": "Runny Chocolate Mint Golanda Ice Cream",
+         "make": {
+          "skill": "",
+          "trivial": 26
+         }
+        },
+        {
+         "item": "Exotic Fruit Bowl",
+         "make": {
+          "skill": "",
+          "trivial": 402
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Steppes Reptile Meat",
+         "get": "drop",
+         "where": "The Steppes",
+         "note": "Lizards."
+        },
+        {
+         "item": "Egg",
+         "note": "Any kind; the Steppes lizards may drop them."
+        },
+        {
+         "item": "Relic Fragments",
+         "get": "forage",
+         "where": "Katta Castrum: Deluge",
+         "note": "Or kill."
+        },
+        {
+         "item": "Tropical Seafruit",
+         "get": "fish",
+         "where": "Katta Castrum: Deluge"
+        },
+        {
+         "item": "Griffon Meat",
+         "get": "drop",
+         "where": "Blightfire Moors",
+         "note": "Griffons."
+        },
+        {
+         "item": "Golanda Nut",
+         "get": "forage",
+         "where": "Dranik's Scar",
+         "note": "Not common."
+        },
+        {
+         "item": "Marr Cherries",
+         "get": "forage",
+         "where": "Ocean of Tears",
+         "count": 3,
+         "note": "Not very common."
+        },
+        {
+         "item": "Mint",
+         "get": "forage",
+         "where": "the Natimbi zones",
+         "note": "Not too common."
+        },
+        {
+         "item": "Fruit",
+         "get": "forage",
+         "where": "The Broodlands"
+        },
+        {
+         "item": "Brownie Parts",
+         "get": "drop",
+         "where": "Dragonscale Hills",
+         "note": "Brownies."
+        },
+        {
+         "item": "Ice of Velious",
+         "get": "drop",
+         "where": "Twilight Sea",
+         "note": "Elementals; somewhat rare."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        },
+        {
+         "item": "Casserole Dish",
+         "tool": true,
+         "make": {
+          "skill": "Pottery",
+          "trivial": 199
+         }
+        },
+        {
+         "item": "Dairy Spoon",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 74
+         }
+        },
+        {
+         "item": "Ice Cream Churn",
+         "tool": true,
+         "make": {
+          "skill": "Tinkering",
+          "trivial": 275
+         },
+         "note": "Or a placed churn in the Daybreak Marketplace."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Baking",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Brewing Supplies",
+     "task": "Brewing Supplies",
+     "reward": "Artisan's Seal of Brewing",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Cazic's Blood",
+         "make": {
+          "skill": "",
+          "trivial": 448
+         }
+        },
+        {
+         "item": "Brewer's Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Drink of Timeless Energy",
+         "make": {
+          "skill": "",
+          "trivial": 400
+         }
+        },
+        {
+         "item": "Juice of Quellious",
+         "make": {
+          "skill": "",
+          "trivial": 280
+         }
+        },
+        {
+         "item": "Dwarven Heavy Painted Bean Ale",
+         "make": {
+          "skill": "",
+          "trivial": 152
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Planar Energy Shards",
+         "get": "forage",
+         "where": "Shard's Landing",
+         "count": 3,
+         "note": "Or kill."
+        },
+        {
+         "item": "Powder of Ro",
+         "get": "drop",
+         "where": "Arcstone"
+        },
+        {
+         "item": "Dervish Spirit Dust",
+         "get": "drop",
+         "where": "Arcstone",
+         "note": "Whirlwinds."
+        },
+        {
+         "item": "Crushed Diamond Dust",
+         "get": "buy",
+         "from": "Sagacious Great Jade",
+         "where": "Stratos: Zephyr's Flight"
+        },
+        {
+         "title": "Any elemental spirit dust",
+         "any": true,
+         "parts": [
+          {
+           "item": "Air Elemental Spirit Dust",
+           "get": "drop",
+           "where": "Ruined Relic"
+          },
+          {
+           "item": "Earth Elemental Spirit Dust",
+           "get": "drop",
+           "where": "Ruined Relic"
+          },
+          {
+           "item": "Fire Elemental Spirit Dust",
+           "get": "drop",
+           "where": "Ruined Relic"
+          },
+          {
+           "item": "Water Elemental Spirit Dust",
+           "get": "drop",
+           "where": "Ruined Relic"
+          }
+         ]
+        },
+        {
+         "item": "Pomegranate",
+         "get": "forage",
+         "where": "Elddar Forest",
+         "count": 2,
+         "note": "Also on the ground."
+        },
+        {
+         "item": "Fruit",
+         "get": "forage",
+         "where": "The Broodlands",
+         "count": 3
+        },
+        {
+         "item": "Dream Dust",
+         "get": "forage",
+         "where": "The Feerrott (the Dream)",
+         "count": 2,
+         "note": "Or kill."
+        },
+        {
+         "item": "Shimmering Fairy Dust",
+         "get": "drop",
+         "where": "Goru'kar Mesa",
+         "note": "Potamides."
+        },
+        {
+         "item": "Drake Intestines",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Drakes."
+        },
+        {
+         "item": "Basilisk Scale",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Lizards."
+        },
+        {
+         "item": "Shimmering Fairy Drake Dust",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Serene drakes; not common."
+        },
+        {
+         "item": "Berries",
+         "get": "forage",
+         "where": "Plane of Knowledge",
+         "count": 2
+        },
+        {
+         "item": "Emerald Orange",
+         "count": 2,
+         "get": "buy",
+         "from": "Brewmaster Berrina",
+         "where": "Plane of Knowledge"
+        },
+        {
+         "item": "Pitaya",
+         "get": "forage",
+         "where": "Devastation",
+         "count": 2
+        },
+        {
+         "item": "Rathe Berries",
+         "get": "forage",
+         "where": "Lake Rathetear",
+         "count": 2
+        },
+        {
+         "item": "Sylvan Berries",
+         "get": "forage",
+         "where": "Lesser Faydark",
+         "count": 2
+        },
+        {
+         "item": "Pod of Blood",
+         "get": "forage",
+         "where": "Theater of Blood"
+        },
+        {
+         "item": "Chronal Resonance Dust",
+         "get": "drop",
+         "where": "Field of Scale",
+         "count": 2
+        },
+        {
+         "item": "Dust of Decay",
+         "get": "drop",
+         "where": "Plane of Nightmare",
+         "note": "Banshees."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        },
+        {
+         "item": "Vial of Viscous Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Pearl",
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Dairy Spoon",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 74
+         }
+        },
+        {
+         "item": "Pot",
+         "tool": true,
+         "note": "Smithing 50 or Pottery 56."
+        },
+        {
+         "item": "Filleting Knife",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 76
+         }
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Brewing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Fishing Supplies",
+     "task": "Fishing Supplies",
+     "reward": "Artisan's Seal of Fishing",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Chum",
+         "make": {
+          "skill": "",
+          "trivial": 75
+         }
+        },
+        {
+         "item": "Prepared Green Gill",
+         "make": {
+          "skill": "",
+          "trivial": 171
+         }
+        },
+        {
+         "item": "Prepared Thunder Salmon",
+         "make": {
+          "skill": "",
+          "trivial": 171
+         }
+        },
+        {
+         "item": "Prepared Weary Wrass",
+         "make": {
+          "skill": "",
+          "trivial": 181
+         }
+        },
+        {
+         "item": "Purple Trickster Circle Fly",
+         "make": {
+          "skill": "",
+          "trivial": 54
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Roots",
+         "get": "forage",
+         "where": "Plane of Knowledge",
+         "count": 3
+        },
+        {
+         "item": "Barren Croaker",
+         "get": "fish",
+         "where": "Barren Coast"
+        },
+        {
+         "item": "Seaperch",
+         "get": "fish",
+         "where": "Barren Coast"
+        },
+        {
+         "item": "Herring",
+         "get": "fish",
+         "where": "Silyssar"
+        },
+        {
+         "item": "Sprat",
+         "get": "fish",
+         "where": "Silyssar"
+        },
+        {
+         "item": "Greengill Salmon",
+         "get": "fish",
+         "where": "Toxxulia Forest"
+        },
+        {
+         "item": "Thunder Salmon",
+         "get": "fish",
+         "where": "Nedaria's Landing"
+        },
+        {
+         "item": "Weary Wrass",
+         "get": "fish",
+         "where": "Kerafyrm's Lair"
+        },
+        {
+         "item": "Pixie Wing",
+         "get": "drop",
+         "where": "Lesser Faydark",
+         "note": "Pixies."
+        },
+        {
+         "item": "Spiderling Silk",
+         "get": "drop",
+         "where": "Crescent Reach",
+         "count": 2,
+         "note": "Spiderlings."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Fishing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Fletching Supplies",
+     "task": "Fletching Supplies",
+     "reward": "Artisan's Seal of Fletching",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Class 7 Drakebone Discord Tip Arrow (small nock)",
+         "make": {
+          "skill": "",
+          "trivial": 282
+         }
+        },
+        {
+         "item": "Druzzil's Composite Treant Laminated Compound Bow",
+         "make": {
+          "skill": "",
+          "trivial": 342
+         }
+        },
+        {
+         "item": "Fletcher Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Ice Tipped Acrylia Arrow",
+         "make": {
+          "skill": "",
+          "trivial": 268
+         }
+        },
+        {
+         "item": "Hooked Enchanted Arrow",
+         "make": {
+          "skill": "",
+          "trivial": 168
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Girplan Feather",
+         "get": "drop",
+         "where": "Korafax, Home of the Riders",
+         "note": "Girplans; not common."
+        },
+        {
+         "item": "Drake Wing Bones",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Drakes."
+        },
+        {
+         "item": "Leopard Intestines",
+         "get": "drop",
+         "where": "The Steppes",
+         "note": "Leopards."
+        },
+        {
+         "item": "Chunk of Condensed Ice",
+         "get": "drop",
+         "where": "Twilight Sea",
+         "note": "Vas ren."
+        },
+        {
+         "item": "Favor of Druzzil",
+         "get": "drop",
+         "where": "Arcstone",
+         "note": "Not too common."
+        },
+        {
+         "item": "Horse Hoof",
+         "get": "drop",
+         "where": "Elddar Forest",
+         "note": "Unicorns."
+        },
+        {
+         "item": "Low Quality Horse Skin",
+         "get": "drop",
+         "where": "Elddar Forest",
+         "note": "Unicorns."
+        },
+        {
+         "item": "Fallen Straight Treant Branch",
+         "get": "ground",
+         "where": "Elddar Forest"
+        },
+        {
+         "item": "Straight Oak Treant Branch",
+         "get": "forage",
+         "where": "Blightfire Moors",
+         "note": "Or kill treants."
+        },
+        {
+         "item": "Dry Treant Branch",
+         "get": "drop",
+         "where": "Goru'kar Mesa",
+         "note": "Treants."
+        },
+        {
+         "item": "Chunk of Discordian Rock",
+         "get": "drop",
+         "where": "City of Dranik",
+         "note": "Refined into Discord Stone, which needs the Gates of Discord refining flag."
+        },
+        {
+         "title": "Any two Devastation blades",
+         "note": "Any two of Sundered Blade, Sundered Blade Shards and Broken Battle Blade: drop, ground or forage in Devastation."
+        },
+        {
+         "item": "Small Brick of Acrylia Ore",
+         "get": "drop",
+         "where": "Hollowshade Moor",
+         "note": "Grimlings."
+        },
+        {
+         "item": "Vial of Viscous Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Pearl",
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Ruby",
+           "get": "buy",
+           "count": 4
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        },
+        {
+         "item": "File",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 21
+         }
+        },
+        {
+         "item": "Geerlok Laminating Device",
+         "tool": true,
+         "make": {
+          "skill": "Tinkering",
+          "trivial": 215
+         },
+         "note": "Gnomes make it; anyone else gets one from a gnome."
+        },
+        {
+         "item": "Laminator Roller",
+         "tool": true,
+         "count": 2,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 102
+         }
+        },
+        {
+         "item": "Laminator Blade",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 102
+         }
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Fletching",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Jewelcrafting Supplies",
+     "task": "Jewelcrafting Supplies",
+     "reward": "Artisan's Seal of Jewelcrafting",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Cazicite Ruby Veil",
+         "make": {
+          "skill": "",
+          "trivial": 250
+         }
+        },
+        {
+         "item": "Iridescent Scale Headdress",
+         "make": {
+          "skill": "",
+          "trivial": 242
+         }
+        },
+        {
+         "item": "Bone Bracelet of Corruption",
+         "make": {
+          "skill": "",
+          "trivial": 308
+         }
+        },
+        {
+         "item": "Ice Ring of Chilling Depths",
+         "make": {
+          "skill": "",
+          "trivial": 335
+         }
+        },
+        {
+         "item": "Jeweler Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 282
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Water Mephit Blood",
+         "get": "drop",
+         "where": "Reef of Coirnav",
+         "note": "Mephits."
+        },
+        {
+         "item": "Kraken Eye",
+         "get": "drop",
+         "where": "Reef of Coirnav",
+         "note": "Squids; not common."
+        },
+        {
+         "item": "Chunk of E'cian Ice",
+         "get": "drop",
+         "where": "Reef of Coirnav",
+         "note": "Hraquis; not common."
+        },
+        {
+         "item": "Bubonian Blood",
+         "get": "drop",
+         "where": "Ruins of Lxanvom",
+         "note": "Bubonians."
+        },
+        {
+         "item": "Lepertooth Bone Segment",
+         "get": "drop",
+         "where": "Ruins of Lxanvom",
+         "note": "Firebones; not common."
+        },
+        {
+         "item": "Inky Secretion",
+         "get": "drop",
+         "where": "Plane of Disease",
+         "note": "Puslings."
+        },
+        {
+         "item": "Stonemight Silver",
+         "get": "drop",
+         "where": "The Steppes",
+         "note": "Goblins."
+        },
+        {
+         "item": "Chunk of Cazicite",
+         "get": "drop",
+         "where": "Cazic-Thule",
+         "count": 2,
+         "note": "Tae ew near the pyramid; somewhat rare."
+        },
+        {
+         "item": "Iridescent Scales",
+         "get": "drop",
+         "where": "Txevu, Lair of the Elite",
+         "count": 5,
+         "note": "Ikaav; rare."
+        },
+        {
+         "item": "Raw Diamond",
+         "get": "drop",
+         "where": "most anywhere",
+         "count": 2
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Ruby",
+           "get": "buy",
+           "count": 4
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        },
+        {
+         "item": "Vial of Distilled Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Sapphire",
+           "get": "buy",
+           "count": 2
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Enchanted Platinum Bar",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Platinum Bar",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Green Diamond of Disease",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Raw Diamond"
+          },
+          {
+           "item": "Bubonian Blood"
+          }
+         ]
+        },
+        {
+         "item": "Aqua Diamond of Disease",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Raw Diamond"
+          },
+          {
+           "item": "Water Mephit Blood"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Jewelcrafting",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Pottery Supplies",
+     "task": "Pottery Supplies",
+     "reward": "Artisan's Seal of Pottery",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Clay Powder Bomb",
+         "make": {
+          "skill": "",
+          "trivial": 368
+         }
+        },
+        {
+         "item": "Murkglider Charm",
+         "make": {
+          "skill": "",
+          "trivial": 308
+         }
+        },
+        {
+         "item": "Planar Pearl Encrusted Stein",
+         "make": {
+          "skill": "",
+          "trivial": 216
+         }
+        },
+        {
+         "item": "Potter Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Spiritstone of Everfrost",
+         "make": {
+          "skill": "",
+          "trivial": 335
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Golden Ember Powder",
+         "get": "drop",
+         "where": "Plane of Innovation"
+        },
+        {
+         "item": "Valor Crystal",
+         "get": "drop",
+         "where": "Plane of Valor",
+         "note": "Frogs and insects."
+        },
+        {
+         "item": "Vergalid Clay",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Slaves."
+        },
+        {
+         "item": "Frost Turnip",
+         "get": "forage",
+         "where": "Everfrost Peaks"
+        },
+        {
+         "item": "Permafrost Crystals",
+         "get": "forage",
+         "where": "Permafrost",
+         "note": "Also on the ground, and drops."
+        },
+        {
+         "item": "Essence of Discord",
+         "get": "drop",
+         "where": "Riftseekers' Sanctum",
+         "note": "Rare."
+        },
+        {
+         "item": "Murkglider Blood",
+         "get": "drop",
+         "where": "Noble's Causeway",
+         "note": "Murkgliders; not common."
+        },
+        {
+         "item": "Iron Oxide",
+         "get": "ground",
+         "where": "Steamfont Mountains",
+         "note": "By the giant gears near the minotaur caves."
+        },
+        {
+         "item": "Relic Fragments",
+         "get": "forage",
+         "where": "Katta Castrum: Deluge",
+         "note": "Or kill."
+        },
+        {
+         "item": "Tainted Planar Essence",
+         "get": "drop",
+         "where": "the Planes of Power zones"
+        },
+        {
+         "item": "Chunk of Broken Ancient Stone Worker",
+         "get": "drop",
+         "where": "City of Dranik",
+         "note": "Refined into Clump of Refined Taelosian Clay; needs the refining flag."
+        },
+        {
+         "item": "Large Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter, level 8+",
+         "parts": [
+          {
+           "item": "Large Block of Clay",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Distilled Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Sapphire",
+           "get": "buy",
+           "count": 2
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Pottery",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Research Supplies",
+     "task": "Research Supplies",
+     "reward": "Artisan's Seal of Research",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Fine Runic Papyrus",
+         "make": {
+          "skill": "",
+          "trivial": 120
+         }
+        },
+        {
+         "item": "Fine Runic Charta Arcanum",
+         "make": {
+          "skill": "",
+          "trivial": 243
+         }
+        },
+        {
+         "item": "Fine Runic Sortilege Sheet",
+         "make": {
+          "skill": "",
+          "trivial": 243
+         }
+        },
+        {
+         "item": "Researcher Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Glowing Energeiac Rod",
+         "make": {
+          "skill": "",
+          "trivial": 316
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Drake Wing Webbing",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Drakes; not common."
+        },
+        {
+         "item": "Stained Fine Runic Charta Arcanum",
+         "get": "drop",
+         "where": "Bloody Kithicor",
+         "note": "The Army of Light or of Obliteration."
+        },
+        {
+         "item": "Sooty Fine Runic Papyrus",
+         "get": "drop",
+         "where": "Kod'Taz, Broken Trial Grounds"
+        },
+        {
+         "item": "Stained Fine Runic Sortilege Sheet",
+         "get": "drop",
+         "where": "Katta Castrum: Deluge",
+         "note": "Shissar; not common."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Research",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ],
+     "note": "Any class or race can do these combines."
+    },
+    {
+     "title": "Smithing Supplies",
+     "task": "Smithing Supplies",
+     "reward": "Artisan's Seal of Smithing",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Bazu Breastplate of Flames",
+         "make": {
+          "skill": "",
+          "trivial": 282
+         }
+        },
+        {
+         "item": "Extravagant Infused Glacial Great Axe",
+         "make": {
+          "skill": "",
+          "trivial": 519
+         }
+        },
+        {
+         "item": "Large Gothic Steel Pauldrons",
+         "make": {
+          "skill": "",
+          "trivial": 196
+         }
+        },
+        {
+         "item": "Smith Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Livestone Chain Sleeves",
+         "make": {
+          "skill": "",
+          "trivial": 335
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Steppes Ore",
+         "get": "drop",
+         "where": "The Steppes",
+         "note": "Gnolls."
+        },
+        {
+         "item": "Gargoyle Granite",
+         "get": "drop",
+         "where": "the Mistmoore Catacombs (LDoN) zones",
+         "note": "Gargoyles, or forage; not too common."
+        },
+        {
+         "item": "Ice of Velious",
+         "get": "drop",
+         "where": "Twilight Sea",
+         "note": "Elementals; somewhat rare."
+        },
+        {
+         "item": "Dream Dust",
+         "get": "forage",
+         "where": "The Feerrott (the Dream)",
+         "note": "Or kill."
+        },
+        {
+         "item": "Fantastic Silk",
+         "get": "drop",
+         "where": "Valley of Lunanyn"
+        },
+        {
+         "item": "Osmium Ore",
+         "get": "drop",
+         "where": "Valley of Lunanyn"
+        },
+        {
+         "item": "Shimmering Loam",
+         "get": "drop",
+         "where": "the House of Thule zones",
+         "note": "Not too common."
+        },
+        {
+         "item": "Frost Bunny Pelt",
+         "get": "drop",
+         "where": "Eastern Wastes",
+         "note": "Bunnies."
+        },
+        {
+         "item": "Bazu Blood",
+         "get": "drop",
+         "where": "Noble's Causeway",
+         "count": 4,
+         "note": "Bazu; not common."
+        },
+        {
+         "item": "Pristine Bazu Skin",
+         "get": "drop",
+         "where": "Noble's Causeway",
+         "note": "Bazu; rare."
+        },
+        {
+         "item": "Pyrilen Flame",
+         "get": "drop",
+         "where": "Riftseekers' Sanctum",
+         "count": 4,
+         "note": "Rare."
+        },
+        {
+         "item": "Brick of Immaculate Steel",
+         "get": "drop",
+         "where": "Vegarlson, the Earthen Badlands",
+         "count": 2
+        },
+        {
+         "item": "Earth Mephit Blood",
+         "get": "drop",
+         "where": "Vegarlson, the Earthen Badlands",
+         "count": 3,
+         "note": "Not too common. The guide gives the count once as one and once as three."
+        },
+        {
+         "item": "Chips of Granite",
+         "get": "drop",
+         "where": "Vegarlson, the Earthen Badlands",
+         "count": 9,
+         "note": "Stone golems; not common."
+        },
+        {
+         "item": "Liquefied Earth",
+         "get": "drop",
+         "where": "Vegarlson, the Earthen Badlands",
+         "count": 3,
+         "note": "Muddites."
+        },
+        {
+         "item": "Raw Diamond",
+         "get": "drop",
+         "where": "most anywhere"
+        },
+        {
+         "item": "File",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 21
+         }
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Ruby",
+           "get": "buy",
+           "count": 4
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Brown Diamond of Earth",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Raw Diamond"
+          },
+          {
+           "item": "Earth Mephit Blood"
+          }
+         ]
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Smithing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Tailoring Supplies",
+     "task": "Tailoring Supplies",
+     "reward": "Artisan's Seal of Tailoring",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Siren Hair Robe",
+         "make": {
+          "skill": "",
+          "trivial": 335
+         }
+        },
+        {
+         "item": "Firehide Tunic",
+         "make": {
+          "skill": "",
+          "trivial": 225
+         }
+        },
+        {
+         "item": "Lemming Fur Backpack",
+         "make": {
+          "skill": "",
+          "trivial": 176
+         }
+        },
+        {
+         "item": "Mounted Forest Kangon Head",
+         "make": {
+          "skill": "",
+          "trivial": 335
+         }
+        },
+        {
+         "item": "Tailor Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Lemming Fur",
+         "get": "forage",
+         "where": "the Miragul's Menagerie (LDoN) zones",
+         "count": 2
+        },
+        {
+         "item": "Spider Silk",
+         "get": "drop",
+         "where": "Goru'kar Mesa",
+         "count": 3,
+         "note": "Spiders."
+        },
+        {
+         "item": "Spiderling Silk",
+         "get": "drop",
+         "where": "Goru'kar Mesa",
+         "count": 3,
+         "note": "Spiderlings."
+        },
+        {
+         "item": "Wasp Spider Silk",
+         "get": "drop",
+         "where": "The Steppes",
+         "note": "Wasp spiders; not very common."
+        },
+        {
+         "item": "Forest Kangon Head",
+         "get": "drop",
+         "where": "Shard's Landing",
+         "note": "Verdantbeaks; somewhat rare."
+        },
+        {
+         "item": "Brick of Molten Ore",
+         "get": "drop",
+         "where": "Doomfire, the Burning Lands"
+        },
+        {
+         "item": "Fire Mephit Blood",
+         "get": "drop",
+         "where": "Doomfire, the Burning Lands",
+         "note": "Mephits."
+        },
+        {
+         "item": "Fire Mephit Skin",
+         "get": "drop",
+         "where": "Doomfire, the Burning Lands",
+         "note": "Mephits."
+        },
+        {
+         "item": "Metallic Substance",
+         "get": "drop",
+         "where": "Doomfire, the Burning Lands",
+         "count": 3,
+         "note": "Magma golems."
+        },
+        {
+         "item": "Magma Crystals",
+         "get": "drop",
+         "where": "Doomfire, the Burning Lands",
+         "count": 3,
+         "note": "Fire elementals; a bit rare."
+        },
+        {
+         "item": "Raw Diamond",
+         "get": "drop",
+         "where": "most anywhere"
+        },
+        {
+         "item": "Lock of Siren Hair",
+         "get": "drop",
+         "where": "Siren's Grotto",
+         "count": 5,
+         "note": "Sirens."
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Ruby",
+           "get": "buy",
+           "count": 4
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ],
+         "count": 2
+        },
+        {
+         "item": "Embroidering Needle",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 122
+         }
+        },
+        {
+         "item": "File",
+         "tool": true,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 21
+         }
+        },
+        {
+         "item": "Red Diamond of Fire",
+         "get": "cast",
+         "from": "an Enchanter",
+         "parts": [
+          {
+           "item": "Raw Diamond"
+          },
+          {
+           "item": "Fire Mephit Blood"
+          }
+         ]
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Tailoring",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ]
+    },
+    {
+     "title": "Alchemy Supplies",
+     "task": "Alchemy Supplies",
+     "reward": "Artisan's Seal of Alchemy",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Black Extract",
+         "make": {
+          "skill": "",
+          "trivial": 36
+         }
+        },
+        {
+         "item": "Alchemist's Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        },
+        {
+         "item": "Formed Suspension Vial of Slime XVII",
+         "make": {
+          "skill": "",
+          "trivial": 526
+         }
+        },
+        {
+         "item": "Mist of the Ant",
+         "make": {
+          "skill": "",
+          "trivial": 224
+         }
+        },
+        {
+         "item": "Tonic of Magic Affinity V",
+         "make": {
+          "skill": "",
+          "trivial": 370
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Powder of Ro",
+         "get": "drop",
+         "where": "Arcstone"
+        },
+        {
+         "item": "Robust Shadow Essence",
+         "get": "drop",
+         "where": "Grieg's End",
+         "note": "Shades; not too common."
+        },
+        {
+         "item": "Planar Energy Shards",
+         "get": "forage",
+         "where": "Shard's Landing",
+         "note": "Or kill."
+        },
+        {
+         "item": "Medicinal Moss",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Orcs."
+        },
+        {
+         "title": "Any one of five",
+         "note": "Charcoal (shades, Akheva Ruins), Blue Slumber Fungus or Green Froglok Skin (Old Sebilis), Red Cockatrice Feather (The Overthere), Green Goblin Skin (Frontier Mountains)."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Alchemy",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ],
+     "optional": true,
+     "note": "Shamans only."
+    },
+    {
+     "title": "Poisoncrafting Supplies",
+     "task": "Poisoncrafting Supplies",
+     "reward": "Artisan's Seal of Poisoncrafting",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Concentrated Grade A Caladium Extract",
+         "make": {
+          "skill": "",
+          "trivial": 147
+         },
+         "count": 5
+        },
+        {
+         "item": "Grade AA Larkspur Extract",
+         "make": {
+          "skill": "",
+          "trivial": 166
+         },
+         "count": 5
+        },
+        {
+         "item": "Hero Toxin I",
+         "make": {
+          "skill": "",
+          "trivial": 548
+         }
+        },
+        {
+         "item": "Hero Toxin II",
+         "make": {
+          "skill": "",
+          "trivial": 548
+         }
+        },
+        {
+         "item": "Toxicologist Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Putrid Bile",
+         "get": "drop",
+         "where": "Lavastorm Mountains",
+         "note": "Drakes."
+        },
+        {
+         "item": "Soot Hemlock",
+         "get": "drop",
+         "where": "Lavastorm Mountains",
+         "note": "Goblins."
+        },
+        {
+         "item": "Razorback Venom Sac",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Razorback snakes."
+        },
+        {
+         "item": "Tainted Privit",
+         "get": "drop",
+         "where": "Shard's Landing",
+         "note": "Alarans; not too common."
+        },
+        {
+         "item": "Tainted Delphinium",
+         "get": "drop",
+         "where": "Shard's Landing",
+         "note": "Alarans; not too common."
+        },
+        {
+         "item": "Flawless Privit",
+         "get": "drop",
+         "where": "Sarith, City of Tides",
+         "note": "Orators; not too common."
+        },
+        {
+         "item": "Flawless Delphinium",
+         "get": "drop",
+         "where": "Sarith, City of Tides",
+         "note": "Orators; not too common."
+        },
+        {
+         "item": "Stale Larkspur",
+         "get": "drop",
+         "where": "Undershore",
+         "count": 5,
+         "note": "Shiliskin; not common."
+        },
+        {
+         "item": "Wilted Caladium",
+         "get": "drop",
+         "where": "Undershore",
+         "count": 5,
+         "note": "Shiliskin; rare."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Poisoncrafting",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ],
+     "optional": true,
+     "note": "Rogues only."
+    },
+    {
+     "title": "Tinkering Supplies",
+     "task": "Tinkering Supplies",
+     "reward": "Artisan's Seal of Tinkering",
+     "parts": [
+      {
+       "title": "Make and turn in",
+       "note": "The guide's trivial for each is shown; the recipes are on EQTraders.",
+       "parts": [
+        {
+         "item": "Clockwork Gnome Skeletal Frame",
+         "make": {
+          "skill": "",
+          "trivial": 95
+         }
+        },
+        {
+         "item": "Cosgrite Gear Assembly",
+         "make": {
+          "skill": "",
+          "trivial": 255
+         }
+        },
+        {
+         "item": "Emerald Studded Platinum Exoskeleton",
+         "make": {
+          "skill": "",
+          "trivial": 148
+         }
+        },
+        {
+         "item": "Geerlok Laminating Device",
+         "make": {
+          "skill": "",
+          "trivial": 215
+         }
+        },
+        {
+         "item": "Mechanic Ceramic Clay",
+         "make": {
+          "skill": "",
+          "trivial": 262
+         }
+        }
+       ]
+      },
+      {
+       "title": "Gather",
+       "serves": "Make and turn in",
+       "note": "What the five need that no vendor sells.",
+       "parts": [
+        {
+         "item": "Clockwork Gnome Bolts",
+         "get": "drop",
+         "where": "Fortress Mechanotus",
+         "count": 4
+        },
+        {
+         "item": "Clockwork Gnome Spring",
+         "get": "drop",
+         "where": "Fortress Mechanotus",
+         "count": 2
+        },
+        {
+         "item": "Golden Ember Powder",
+         "get": "drop",
+         "where": "Plane of Innovation"
+        },
+        {
+         "item": "Pinion",
+         "get": "drop",
+         "where": "Plane of Innovation"
+        },
+        {
+         "item": "Steel Ball Bearing",
+         "get": "drop",
+         "where": "Plane of Innovation"
+        },
+        {
+         "item": "Cosgrove Powder",
+         "get": "drop",
+         "where": "Brell's Rest"
+        },
+        {
+         "item": "Vergalid Slave Manacles",
+         "get": "drop",
+         "where": "Sunderock Springs",
+         "note": "Slaves."
+        },
+        {
+         "item": "Belt of Leathery Fungus Flesh",
+         "get": "drop",
+         "where": "Paludal Caverns",
+         "note": "Phlargs."
+        },
+        {
+         "item": "Small Block of Magic Clay",
+         "get": "cast",
+         "from": "an Enchanter",
+         "note": "Made from a Large Block of Magic Clay, which an Enchanter casts on a Large Block of Clay."
+        }
+       ]
+      },
+      {
+       "item": "Artisan's Seal of Tinkering",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas",
+       "note": "Seals can be traded, so one can be bought instead."
+      }
+     ],
+     "optional": true,
+     "note": "Gnomes only; anyone else can trade for the seal."
+    }
+   ]
+  },
+  {
+   "title": "16. The Artisan's Prize",
+   "achievement": "The Artisan's Prize",
+   "link": "https://bonzz.com/prize.htm#finale",
+   "note": "Give Lebounde every seal, hail him, and go into his hut (top left circle, lower left hut).",
+   "parts": [
+    {
+     "title": "Hand Lebounde the seals",
+     "parts": [
+      {
+       "item": "Artisan's Seal of Baking",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Brewing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Fishing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Fletching",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Jewelcrafting",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Pottery",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Research",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Smithing",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      },
+      {
+       "item": "Artisan's Seal of Tailoring",
+       "get": "quest",
+       "from": "Lebounde Ab Dolmen",
+       "where": "Halas"
+      }
+     ]
+    },
+    {
+     "item": "The Artisan's Prize",
+     "get": "quest",
+     "from": "Lebounde Ab Dolmen",
+     "where": "Halas",
+     "note": "Hand him the Expensive Mistake. The first on each server is announced.",
+     "parts": [
+      {
+       "item": "Expensive Mistake",
+       "make": {
+        "skill": "",
+        "in": "Transmutation Case"
+       },
+       "note": "Equip a trophy with no augments in it. A failure hands everything back: keep combining until it works. The guide also adds three old trophy items.",
+       "parts": [
+        {
+         "item": "Transmutation Case",
+         "tool": true,
+         "get": "quest",
+         "where": "Halas",
+         "note": "Click the nightstand in Lebounde's hut."
+        },
+        {
+         "item": "Earring of the Solstice",
+         "tool": true,
+         "note": "From step 3."
+        },
+        {
+         "item": "Eron's Jewelry",
+         "tool": true,
+         "note": "From step 8."
+        },
+        {
+         "title": "Either signet",
+         "any": true,
+         "parts": [
+          {
+           "item": "Signet of the Arcane",
+           "tool": true
+          },
+          {
+           "item": "Signet of Might",
+           "tool": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "17. Max the augment",
+   "optional": true,
+   "link": "https://bonzz.com/350.htm",
+   "note": "The augment's stats grow with your tradeskills from 300 toward 350: compare Modified and Unmodified in the item window.",
+   "parts": [
+    {
+     "skill": "Baking",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Brewing",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Fletching",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Jewelry",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Pottery",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Research",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Smithing",
+     "level": 350,
+     "optional": true
+    },
+    {
+     "skill": "Tailoring",
+     "level": 350,
+     "optional": true
+    }
+   ]
+  }
+ ]
+}

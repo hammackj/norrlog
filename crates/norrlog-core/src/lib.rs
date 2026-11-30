@@ -33,6 +33,7 @@ pub mod parser;
 pub mod preview;
 pub mod procs;
 pub mod profile;
+pub mod questline;
 pub mod recipe;
 pub mod roster;
 pub mod skyquest;

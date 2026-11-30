@@ -57,14 +57,10 @@ pub fn panel_shown(panel: &str) -> bool {
     of_panel(panel).is_none_or(has) && (panel != "sky" || sky_wanted())
 }
 
-/// The feature a tab needs, if any.
-pub fn of_tab(tab: &str) -> Option<&'static str> {
-    match tab {
-        // The Quest Tracker holds only Plane of Sky quests so far, which
-        // Legends has and live EverQuest does not.
-        "quests" => Some("sky"),
-        _ => None,
-    }
+/// The feature a tab needs, if any. None does now: the Quest Tracker has
+/// quest lines in every game, and Plane of Sky only where it is tracked.
+pub fn of_tab(_tab: &str) -> Option<&'static str> {
+    None
 }
 
 #[cfg(test)]

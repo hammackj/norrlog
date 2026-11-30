@@ -2012,6 +2012,8 @@ impl Observer for TradeCollector {
 pub struct QuestCollector {
     tasks: crate::task::TaskTracker,
     sky: crate::skyquest::SkyTracker,
+    /// What the quest lines are ticked from.
+    lines: crate::questline::Evidence,
 }
 
 impl Default for QuestCollector {
@@ -2033,6 +2035,7 @@ impl QuestCollector {
         Self {
             tasks,
             sky: crate::skyquest::SkyTracker::new(),
+            lines: Default::default(),
         }
     }
 
@@ -2040,7 +2043,16 @@ impl QuestCollector {
     /// task and Sky definitions from files the player can edit, and the
     /// built-in table must not be added on top of what they say.
     pub fn with(tasks: crate::task::TaskTracker, sky: crate::skyquest::SkyTracker) -> Self {
-        Self { tasks, sky }
+        Self {
+            tasks,
+            sky,
+            lines: Default::default(),
+        }
+    }
+
+    /// What the log has said that the quest lines can use.
+    pub fn questline_evidence(&self) -> &crate::questline::Evidence {
+        &self.lines
     }
 
     pub fn task_tracker(&self) -> &crate::task::TaskTracker {
@@ -2103,12 +2115,38 @@ impl Observer for QuestCollector {
                     self.sky.on_giver_line(at, &who, message);
                 }
             }
-            Event::TaskAssigned { task } => self.tasks.on_assigned(at, task),
-            Event::TaskUpdated { task } => self.tasks.on_updated(at, task),
-            Event::AchievementEarned { name } => self.tasks.on_achievement(at, name),
-            Event::Loot { item, quantity, .. } => self.sky.on_loot(item, *quantity),
-            Event::TradeOffer { item, quantity, .. } => self.sky.on_offer(item, *quantity),
-            Event::TradeComplete { npc } => self.sky.on_trade_complete(at, npc),
+            Event::TaskAssigned { task } => {
+                self.tasks.on_assigned(at, task);
+                self.lines.on_task_assigned(task);
+            }
+            Event::TaskUpdated { task } => {
+                self.tasks.on_updated(at, task);
+                self.lines.on_task_updated(task);
+            }
+            Event::AchievementEarned { name } => {
+                self.tasks.on_achievement(at, name);
+                self.lines.on_achievement(name);
+            }
+            Event::Loot { item, quantity, .. } => {
+                self.sky.on_loot(item, *quantity);
+                self.lines.on_got(item, *quantity);
+            }
+            Event::TradeOffer { item, quantity, .. } => {
+                self.sky.on_offer(item, *quantity);
+                self.lines.on_offer(item, *quantity);
+            }
+            Event::TradeComplete { npc } => {
+                self.sky.on_trade_complete(at, npc);
+                self.lines.on_trade_complete();
+            }
+            Event::SkillUp { skill, value } => self.lines.on_skill(skill, *value),
+            Event::Craft {
+                item,
+                success: true,
+            } => self.lines.on_made(item),
+            Event::Forage { item: Some(item) } => self.lines.on_got(item, 1),
+            Event::ItemPurchased { item, quantity, .. } => self.lines.on_got(item, *quantity),
+            Event::ComponentConsumed { item, quantity, .. } => self.lines.on_used(item, *quantity),
             Event::Death { victim, killer } if !victim.is_you() => {
                 let mine = killer.as_ref().is_some_and(|k| k.is_you()) || cx.fought(victim);
                 if mine {
