@@ -1,0 +1,1937 @@
+{
+ "id": "aid-grimel",
+ "name": "Aid Grimel: Signet of the Arcane",
+ "about": "Seven tradeskill tasks for Aid Grimel at the top of the library in the Plane of Knowledge, each handing back a better signet, then Councilman Taldarius turns the last one and a Hope Stone into the Signet of the Arcane. Needs level 60, the skill at 220 and the Planes of Power flags; most combines are in the New Tanaan devices in the Plane of Knowledge. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/arcane.htm",
+ "parts": [
+  {
+   "title": "1. Blacksmithing",
+   "parts": [
+    {
+     "item": "Hardened Leather Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Hand him the Imbued Breastplate. Keep the signet.",
+     "parts": [
+      {
+       "item": "Imbued Breastplate",
+       "make": {
+        "skill": "Smithing",
+        "trivial": 250,
+        "in": "New Tanaan Forge"
+       },
+       "parts": [
+        {
+         "item": "Tempered Breastplate",
+         "make": {
+          "skill": "Smithing",
+          "trivial": 231,
+          "in": "New Tanaan Forge"
+         },
+         "parts": [
+          {
+           "item": "Cleansed Breastplate",
+           "make": {
+            "skill": "Smithing",
+            "trivial": 227,
+            "in": "New Tanaan Forge"
+           },
+           "parts": [
+            {
+             "item": "Filthy Breastplate",
+             "get": "quest",
+             "from": "Aid Grimel",
+             "where": "Plane of Knowledge",
+             "note": "Say I am well versed in the art of smithing."
+            },
+            {
+             "item": "Acid Wash",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 151,
+              "in": "Brew Barrel"
+             },
+             "parts": [
+              {
+               "item": "Celestial Essence",
+               "count": 3,
+               "make": {
+                "skill": "Baking",
+                "trivial": 15,
+                "in": "Mixing Bowl"
+               },
+               "parts": [
+                {
+                 "item": "Celestial Solvent",
+                 "count": 3,
+                 "get": "buy"
+                },
+                {
+                 "item": "Scent of Marr",
+                 "count": 3,
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Jar of Acid",
+               "get": "buy",
+               "from": "Kanio Paerk"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Hurricane Temper",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 135,
+            "in": "Brew Barrel"
+           },
+           "parts": [
+            {
+             "item": "A Drop of Pure Rain",
+             "get": "drop",
+             "where": "Torden, the Bastion of Thunder",
+             "note": "Vann giants; uncommon."
+            },
+            {
+             "item": "Storm Rider Blood",
+             "get": "drop",
+             "where": "Torden, the Bastion of Thunder",
+             "from": "A Stormrider"
+            },
+            {
+             "item": "Powdered Sandstorm Pearl",
+             "make": {
+              "skill": "Baking",
+              "trivial": 0,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Sandstorm Pearl",
+               "count": 3,
+               "get": "drop",
+               "where": "Torden, the Bastion of Thunder",
+               "note": "Mostly Jord giants."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "Black Diamond of Nightmares",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 57+",
+         "parts": [
+          {
+           "item": "Spell: Imbue Nightmare",
+           "make": {
+            "skill": "Jewelry",
+            "trivial": 0,
+            "in": "Planar Jeweler's Kit"
+           },
+           "parts": [
+            {
+             "item": "Spell: Imbue Diamond",
+             "get": "buy",
+             "from": "Locarme Zennix",
+             "where": "West Freeport"
+            },
+            {
+             "item": "Nightmare Mephit Blood",
+             "get": "drop",
+             "where": "Plane of Nightmare",
+             "note": "Mephits in the caves under the water."
+            },
+            {
+             "item": "Raw Diamond",
+             "get": "drop",
+             "where": "most planar zones"
+            }
+           ]
+          },
+          {
+           "item": "Nightmare Mephit Blood",
+           "count": 2,
+           "get": "drop",
+           "where": "Plane of Nightmare"
+          },
+          {
+           "item": "Raw Diamond",
+           "count": 2,
+           "get": "drop",
+           "where": "most planar zones"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Planar Jeweler's Kit",
+       "tool": true,
+       "get": "buy",
+       "from": "Noirin Khalen",
+       "where": "Plane of Knowledge"
+      },
+      {
+       "item": "Mixing Bowl",
+       "tool": true,
+       "get": "buy",
+       "from": "Culkin Ironstove",
+       "where": "Plane of Knowledge"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "2. Brewing",
+   "parts": [
+    {
+     "item": "Clay Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Hand him the Portable Drink and the Portable Drink Barrel.",
+     "parts": [
+      {
+       "item": "Portable Drink",
+       "make": {
+        "skill": "Brewing",
+        "trivial": 251,
+        "in": "Portable Drink Barrel"
+       },
+       "parts": [
+        {
+         "item": "Portable Drink Barrel",
+         "get": "quest",
+         "from": "Aid Grimel",
+         "where": "Plane of Knowledge",
+         "note": "Say I have skill in brewing; keep a bag slot free.",
+         "tool": true
+        },
+        {
+         "item": "Twice Brewed Constitutional",
+         "count": 3,
+         "make": {
+          "skill": "Brewing",
+          "trivial": 252
+         },
+         "parts": [
+          {
+           "item": "Purified Water",
+           "count": 3,
+           "make": {
+            "skill": "Brewing",
+            "trivial": 58
+           },
+           "parts": [
+            {
+             "item": "Water Flask",
+             "count": 6,
+             "get": "buy"
+            },
+            {
+             "item": "Celestial Essence",
+             "count": 3,
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Celestial Solvent",
+               "count": 3,
+               "get": "buy"
+              },
+              {
+               "item": "Scent of Marr",
+               "count": 3,
+               "get": "buy"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Kaladim Constitutional",
+           "count": 6,
+           "make": {
+            "skill": "Brewing",
+            "trivial": 335,
+            "makes": 4
+           },
+           "note": "The guide's counts.",
+           "parts": [
+            {
+             "item": "Bottle",
+             "get": "buy"
+            },
+            {
+             "item": "Soda Water",
+             "count": 6,
+             "make": {
+              "skill": "Brewing",
+              "trivial": 58
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 6,
+               "get": "buy"
+              },
+              {
+               "item": "Soda",
+               "count": 6,
+               "get": "buy",
+               "from": "Caden Zharik"
+              }
+             ]
+            },
+            {
+             "item": "Cork",
+             "count": 6,
+             "get": "buy",
+             "from": "Tabben Bromal"
+            },
+            {
+             "item": "Celestial Essence",
+             "count": 6,
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Celestial Solvent",
+               "count": 6,
+               "get": "buy"
+              },
+              {
+               "item": "Scent of Marr",
+               "count": 6,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Fermented Yarrow",
+             "count": 6,
+             "make": {
+              "skill": "Brewing",
+              "trivial": 74
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 6,
+               "get": "buy"
+              },
+              {
+               "item": "Yarrow",
+               "count": 6,
+               "get": "buy",
+               "from": "Severg O'Danos"
+              }
+             ]
+            },
+            {
+             "item": "Underfoot Mushroom",
+             "count": 2,
+             "get": "forage",
+             "where": "North Kaladim",
+             "note": "The garden near p640 n129; also on the ground."
+            },
+            {
+             "item": "A Strange Dark Fungus",
+             "count": 2,
+             "get": "forage",
+             "where": "North Kaladim",
+             "note": "Same garden."
+            },
+            {
+             "item": "Corking Device",
+             "make": {
+              "skill": "Tinkering",
+              "trivial": 174
+             },
+             "note": "Buy one, or have a tinkerer make it.",
+             "tool": true
+            }
+           ]
+          },
+          {
+           "item": "Fermenting Dust",
+           "count": 3,
+           "get": "quest",
+           "from": "Aid Grimel",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Hardened Leather Signet",
+         "tool": true,
+         "note": "From step 1. It comes back if the combine fails."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "3. Jewelry Making",
+   "parts": [
+    {
+     "item": "Wooden Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Hand him the Velium Blue Diamond Ring.",
+     "parts": [
+      {
+       "item": "Velium Blue Diamond Ring",
+       "make": {
+        "skill": "Jewelry",
+        "trivial": 250
+       },
+       "parts": [
+        {
+         "item": "Faceted Blue Diamond",
+         "make": {
+          "skill": "Jewelry",
+          "trivial": 250,
+          "in": "Planar Jeweler's Kit"
+         },
+         "parts": [
+          {
+           "item": "Mounted Blue Diamond",
+           "make": {
+            "skill": "Jewelry",
+            "trivial": 16
+           },
+           "parts": [
+            {
+             "item": "Blue Diamond",
+             "get": "drop",
+             "where": "common"
+            },
+            {
+             "item": "Velium Bar",
+             "count": 2,
+             "get": "buy",
+             "from": "Talem Tucter",
+             "where": "Thurgadin"
+            }
+           ]
+          },
+          {
+           "item": "Etching Dust",
+           "get": "quest",
+           "from": "Aid Grimel",
+           "where": "Plane of Knowledge",
+           "note": "Say I would like to put my Jewel Craft skills to the test."
+          },
+          {
+           "item": "Etching Tools",
+           "tool": true,
+           "get": "quest",
+           "from": "Meg Tucker",
+           "where": "Thurgadin",
+           "note": "Say I need a set of Etching Tools. No trade, so fetch them yourself."
+          }
+         ]
+        },
+        {
+         "item": "Pure Enchanted Velium Bar",
+         "make": {
+          "skill": "Smithing",
+          "in": "Forge"
+         },
+         "note": "The guide only knows it is over 300.",
+         "parts": [
+          {
+           "item": "Enchanted Velium Bar",
+           "count": 3,
+           "get": "cast",
+           "from": "an Enchanter, level 44+",
+           "parts": [
+            {
+             "item": "Velium Bar",
+             "count": 3,
+             "get": "buy",
+             "from": "Talem Tucter",
+             "where": "Thurgadin"
+            }
+           ]
+          },
+          {
+           "item": "Purified Water",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 58
+           },
+           "parts": [
+            {
+             "item": "Water Flask",
+             "count": 2,
+             "get": "buy"
+            },
+            {
+             "item": "Celestial Essence",
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Celestial Solvent",
+               "get": "buy"
+              },
+              {
+               "item": "Scent of Marr",
+               "get": "buy"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Coldain Velium Temper",
+           "get": "buy",
+           "from": "Nimren Stonecutter",
+           "where": "Thurgadin"
+          },
+          {
+           "item": "Coldain Smithing Hammer",
+           "tool": true,
+           "get": "quest",
+           "note": "From the fourth Coldain ring quest; you can keep it rather than hand it in."
+          }
+         ]
+        },
+        {
+         "item": "Clay Signet",
+         "tool": true,
+         "note": "From step 2. It comes back if the combine fails."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Thurgadin's merchants want good Coldain faction."
+  },
+  {
+   "title": "4. Pottery",
+   "parts": [
+    {
+     "item": "Metal Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Hand him the Filled Sacred Urn.",
+     "parts": [
+      {
+       "item": "Filled Sacred Urn",
+       "make": {
+        "skill": "",
+        "trivial": 0,
+        "in": "Sacred Urn"
+       },
+       "note": "No fail.",
+       "parts": [
+        {
+         "item": "Sacred Urn",
+         "make": {
+          "skill": "Pottery",
+          "trivial": 250,
+          "in": "Kiln"
+         },
+         "tool": true,
+         "parts": [
+          {
+           "item": "Divine Crystalline Glaze",
+           "count": 3,
+           "make": {
+            "skill": "Pottery",
+            "trivial": 0,
+            "in": "Glaze Mortar"
+           },
+           "parts": [
+            {
+             "item": "White Lead",
+             "count": 3,
+             "make": {
+              "skill": "Baking",
+              "trivial": 0,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Limestone",
+               "count": 3,
+               "get": "buy",
+               "from": "Viliani I`Xvoyt",
+               "where": "Abysmal Sea"
+              },
+              {
+               "item": "Lead Sulphide",
+               "count": 3,
+               "get": "buy",
+               "from": "Viliani I`Xvoyt",
+               "where": "Abysmal Sea"
+              }
+             ]
+            },
+            {
+             "item": "Water Flask",
+             "count": 3,
+             "get": "buy"
+            },
+            {
+             "item": "Iron Oxide",
+             "count": 3,
+             "get": "ground",
+             "where": "Steamfont Mountains",
+             "note": "By the giant gears near the minotaur caves."
+            },
+            {
+             "item": "Permafrost Crystals",
+             "count": 3,
+             "get": "forage",
+             "where": "Permafrost",
+             "note": "Also drops and spawns on the ground."
+            }
+           ]
+          },
+          {
+           "item": "Unfired Sacred Urn",
+           "make": {
+            "skill": "Pottery",
+            "trivial": 250,
+            "in": "Pottery Wheel"
+           },
+           "parts": [
+            {
+             "item": "Lacquered Opal",
+             "count": 3,
+             "make": {
+              "skill": "Jewelry",
+              "trivial": 120
+             },
+             "parts": [
+              {
+               "item": "Opal",
+               "count": 3,
+               "get": "buy"
+              },
+              {
+               "item": "Jar of Lacquer",
+               "count": 3,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Large Block of Magic Clay",
+             "count": 3,
+             "get": "cast",
+             "from": "an Enchanter, level 8+",
+             "parts": [
+              {
+               "item": "Large Block of Clay",
+               "count": 3,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Sculpting Tools",
+             "tool": true,
+             "get": "buy",
+             "from": "Gilthan Brittleblade",
+             "where": "Thurgadin"
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 49+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Ceramic Lining",
+             "make": {
+              "skill": "Pottery",
+              "trivial": 17,
+              "in": "Kiln"
+             },
+             "parts": [
+              {
+               "item": "Unfired Ceramic Lining",
+               "make": {
+                "skill": "Pottery",
+                "trivial": 36,
+                "in": "Pottery Wheel"
+               },
+               "parts": [
+                {
+                 "item": "Ceramic Lining Sketch",
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                },
+                {
+                 "item": "Small Block of Clay",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Quality Firing Sheet",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Urn Pattern",
+             "get": "quest",
+             "from": "Aid Grimel",
+             "where": "Plane of Knowledge",
+             "note": "Say I am ready to use some clay."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "Sacred Water",
+         "count": 3,
+         "get": "drop",
+         "where": "Plane of Valor",
+         "note": "Guards in the tents, mostly the ranking ones; not common."
+        },
+        {
+         "item": "Wooden Signet",
+         "tool": true,
+         "note": "From step 3. It comes back if the combine fails."
+        }
+       ]
+      },
+      {
+       "item": "Glaze Mortar",
+       "tool": true,
+       "get": "buy",
+       "from": "Elisha Dirtyshoes",
+       "where": "Plane of Knowledge"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "5. Tailoring",
+   "parts": [
+    {
+     "item": "Marked Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Say I am skilled with a needle; hand him the Fire Undergarment Tunic.",
+     "parts": [
+      {
+       "item": "Fire Undergarment Tunic",
+       "make": {
+        "skill": "Tailoring",
+        "trivial": 250,
+        "in": "New Tanaan Loom"
+       },
+       "note": "The hardest combine in the series.",
+       "parts": [
+        {
+         "item": "Firesilk Swatch",
+         "count": 3,
+         "make": {
+          "skill": "Tailoring",
+          "trivial": 15,
+          "in": "New Tanaan Loom"
+         },
+         "parts": [
+          {
+           "item": "Fire Arachnid Silk",
+           "count": 6,
+           "get": "drop",
+           "where": "Doomfire, the Burning Lands",
+           "note": "Spiders."
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter, level 49+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 4,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of Fire",
+         "make": {
+          "skill": "Jewelry",
+          "trivial": 287
+         },
+         "note": "Tradeable, so it can be bought.",
+         "parts": [
+          {
+           "item": "Enchanted Molten Bar",
+           "make": {
+            "skill": "Smithing",
+            "trivial": 135,
+            "in": "Forge"
+           },
+           "parts": [
+            {
+             "item": "Brick of Molten Ore",
+             "get": "drop",
+             "where": "Doomfire, the Burning Lands"
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 49+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Red Diamond of Fire",
+           "get": "cast",
+           "from": "a Magician or Enchanter, level 65",
+           "parts": [
+            {
+             "item": "Raw Diamond",
+             "get": "drop",
+             "where": "most planar zones"
+            },
+            {
+             "item": "Fire Mephit Blood",
+             "get": "drop",
+             "where": "Doomfire, the Burning Lands",
+             "note": "Jopal mephits."
+            }
+           ]
+          },
+          {
+           "item": "Blank Emblem",
+           "get": "buy",
+           "from": "Noirin Khalen",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Firestrand Curing Agent",
+         "make": {
+          "skill": "Brewing",
+          "trivial": 135,
+          "in": "Brew Barrel"
+         },
+         "parts": [
+          {
+           "item": "Vial of Purified Mana",
+           "get": "cast",
+           "from": "an Enchanter, level 49+",
+           "parts": [
+            {
+             "item": "Ruby",
+             "count": 4,
+             "get": "buy"
+            },
+            {
+             "item": "Poison Vial",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Obsidianwood Sap",
+           "count": 3,
+           "get": "drop",
+           "where": "Doomfire, the Burning Lands",
+           "note": "Spiders; fairly rare."
+          }
+         ]
+        },
+        {
+         "item": "Tunic Pattern",
+         "get": "buy",
+         "from": "Higwyn Marick",
+         "where": "Plane of Knowledge"
+        },
+        {
+         "item": "Metal Signet",
+         "tool": true,
+         "note": "From step 4. It comes back if the combine fails."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "6. Fletching",
+   "parts": [
+    {
+     "item": "Runed Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Say I have skills with a fletching knife; hand him the Signet Featherwood Bow.",
+     "parts": [
+      {
+       "item": "Signet Featherwood Bow",
+       "make": {
+        "skill": "Fletching",
+        "trivial": 250,
+        "in": "Fletching Kit"
+       },
+       "parts": [
+        {
+         "item": "Featherwood Bow Staff",
+         "get": "drop",
+         "where": "Eryslai, the Kingdom of Wind"
+        },
+        {
+         "item": "Wind Metal Bow Cam",
+         "count": 2,
+         "make": {
+          "skill": "Tinkering",
+          "trivial": 282
+         },
+         "note": "Needs a tinkerer, or buy them in the Bazaar.",
+         "parts": [
+          {
+           "item": "Wind Metal Bolts",
+           "count": 2,
+           "make": {
+            "skill": "Smithing",
+            "trivial": 102,
+            "in": "Forge"
+           },
+           "note": "Comes with the gears from the same combines.",
+           "parts": [
+            {
+             "item": "Cam Parts Mold",
+             "count": 2,
+             "get": "buy",
+             "from": "Ellis Cloudchaser"
+            },
+            {
+             "item": "File",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 21
+             },
+             "tool": true,
+             "parts": [
+              {
+               "item": "File Mold",
+               "get": "buy"
+              },
+              {
+               "item": "Metal Bits",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 18,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Small Piece of Ore",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Water Flask",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Chunk of Wind Metal",
+             "count": 2,
+             "get": "drop",
+             "where": "Eryslai, the Kingdom of Wind",
+             "note": "Air elementals."
+            }
+           ]
+          },
+          {
+           "item": "Wind Metal Gears",
+           "count": 2,
+           "note": "From the Wind Metal Bolts combines."
+          },
+          {
+           "item": "Jar of Clockwork Grease",
+           "count": 2,
+           "make": {
+            "skill": "Tinkering",
+            "trivial": 15
+           },
+           "parts": [
+            {
+             "item": "Clockwork Grease",
+             "count": 4,
+             "get": "forage",
+             "where": "Plane of Innovation"
+            },
+            {
+             "item": "Small Grease Jar",
+             "count": 2,
+             "make": {
+              "skill": "Pottery",
+              "trivial": 31,
+              "in": "Kiln"
+             },
+             "parts": [
+              {
+               "item": "Unfired Small Grease Jar",
+               "count": 2,
+               "make": {
+                "skill": "Pottery",
+                "trivial": 31,
+                "in": "Pottery Wheel"
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Block of Clay",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Small Grease Jar Sketch",
+                 "count": 2,
+                 "get": "buy",
+                 "from": "Gligo Muddypants"
+                }
+               ]
+              },
+              {
+               "item": "Quality Firing Sheet",
+               "count": 2,
+               "get": "buy"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "Air Arachnid Silk String",
+         "make": {
+          "skill": "Tailoring",
+          "trivial": 173,
+          "in": "New Tanaan Loom"
+         },
+         "parts": [
+          {
+           "item": "Air Arachnid Silk",
+           "count": 2,
+           "get": "drop",
+           "where": "Eryslai, the Kingdom of Wind",
+           "note": "Spiders."
+          },
+          {
+           "item": "Clump of Wax",
+           "get": "buy",
+           "from": "Ellis Cloudchaser"
+          }
+         ]
+        },
+        {
+         "item": "Planing Tool",
+         "tool": true,
+         "get": "buy",
+         "from": "Ellis Cloudchaser",
+         "where": "Plane of Knowledge"
+        },
+        {
+         "item": "Marked Signet",
+         "tool": true,
+         "note": "From step 5. It comes back if the combine fails."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "7. Baking",
+   "parts": [
+    {
+     "item": "Marked Runed Signet",
+     "get": "quest",
+     "from": "Aid Grimel",
+     "where": "Plane of Knowledge",
+     "note": "Say I am a master chef; hand him the Food Satchel. He then sends you to Councilman Taldarius.",
+     "parts": [
+      {
+       "item": "Food Satchel",
+       "make": {
+        "skill": "",
+        "trivial": 0,
+        "in": "Field Satchel"
+       },
+       "note": "No fail.",
+       "parts": [
+        {
+         "item": "Field Satchel",
+         "get": "quest",
+         "from": "Aid Grimel",
+         "where": "Plane of Knowledge",
+         "note": "Keep a bag slot free.",
+         "tool": true
+        },
+        {
+         "item": "Bristlebane Party Platter",
+         "count": 3,
+         "make": {
+          "skill": "Baking",
+          "trivial": 322,
+          "in": "Tanaan Oven",
+          "makes": 2
+         },
+         "note": "Two combines.",
+         "parts": [
+          {
+           "item": "Picnic Basket",
+           "make": {
+            "skill": "Tailoring",
+            "trivial": 76,
+            "makes": 10
+           },
+           "parts": [
+            {
+             "item": "Steel Boning",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 37
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "get": "buy"
+              },
+              {
+               "item": "File",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 21
+               },
+               "tool": true,
+               "parts": [
+                {
+                 "item": "File Mold",
+                 "get": "buy"
+                },
+                {
+                 "item": "Metal Bits",
+                 "make": {
+                  "skill": "Smithing",
+                  "trivial": 18,
+                  "makes": 2
+                 },
+                 "parts": [
+                  {
+                   "item": "Small Piece of Ore",
+                   "count": 2,
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Small Brick of Ore",
+               "get": "buy",
+               "from": "Tallis Paerk"
+              }
+             ]
+            },
+            {
+             "item": "Woven Mandrake",
+             "make": {
+              "skill": "Tailoring",
+              "trivial": 76
+             },
+             "parts": [
+              {
+               "item": "Mandrake Root",
+               "count": 2,
+               "get": "buy",
+               "from": "Severg O'Danos"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Planar Fruit Pie",
+           "count": 4,
+           "make": {
+            "skill": "Baking",
+            "trivial": 282,
+            "in": "Oven"
+           },
+           "parts": [
+            {
+             "item": "Clump of Dough",
+             "make": {
+              "skill": "Baking",
+              "trivial": 17,
+              "in": "Mixing Bowl"
+             },
+             "note": "Makes 1 to 20, by the egg.",
+             "parts": [
+              {
+               "item": "Bottle of Milk",
+               "get": "buy"
+              },
+              {
+               "item": "Cup of Flour",
+               "get": "buy"
+              },
+              {
+               "title": "Any egg"
+              }
+             ]
+            },
+            {
+             "item": "Planar Fruit",
+             "count": 4,
+             "get": "forage",
+             "where": "Plane of Justice"
+            },
+            {
+             "item": "Muffin Tin",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 35
+             },
+             "tool": true,
+             "parts": [
+              {
+               "item": "Ceramic Lining",
+               "make": {
+                "skill": "Pottery",
+                "trivial": 17,
+                "in": "Kiln"
+               },
+               "parts": [
+                {
+                 "item": "Unfired Ceramic Lining",
+                 "make": {
+                  "skill": "Pottery",
+                  "trivial": 36,
+                  "in": "Pottery Wheel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Ceramic Lining Sketch",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Small Block of Clay",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Quality Firing Sheet",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Metal Bits",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 18,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Small Piece of Ore",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Muffin Tin Mold",
+               "get": "buy",
+               "from": "Savet Ironstove"
+              },
+              {
+               "item": "Water Flask",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Celestial Essence",
+             "count": 8,
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Celestial Solvent",
+               "count": 8,
+               "get": "buy"
+              },
+              {
+               "item": "Scent of Marr",
+               "count": 8,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Frosting",
+             "count": 4,
+             "get": "buy",
+             "from": "Culkin Ironstove"
+            }
+           ]
+          },
+          {
+           "item": "Hero Sandwich",
+           "count": 2,
+           "make": {
+            "skill": "Baking",
+            "trivial": 295,
+            "in": "Tanaan Oven"
+           },
+           "parts": [
+            {
+             "item": "Loaf of Bread",
+             "count": 2,
+             "get": "buy"
+            },
+            {
+             "item": "Vegetables",
+             "count": 2,
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Carrot",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Lettuce",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Turnip",
+               "count": 2,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Smoked Hero Parts",
+             "count": 2,
+             "make": {
+              "skill": "Baking",
+              "trivial": 162,
+              "in": "Tanaan Oven",
+              "makes": 2
+             },
+             "parts": [
+              {
+               "item": "Hero Parts",
+               "get": "drop",
+               "where": "Halls of Honor or Plane of Valor",
+               "note": "Human guards."
+              },
+              {
+               "item": "Smoker",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 50
+               },
+               "tool": true,
+               "parts": [
+                {
+                 "item": "Metal Bits",
+                 "make": {
+                  "skill": "Smithing",
+                  "trivial": 18,
+                  "makes": 2
+                 },
+                 "parts": [
+                  {
+                   "item": "Small Piece of Ore",
+                   "count": 2,
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Skewers",
+                 "make": {
+                  "skill": "Smithing",
+                  "trivial": 38
+                 },
+                 "parts": [
+                  {
+                   "item": "Metal Bits",
+                   "make": {
+                    "skill": "Smithing",
+                    "trivial": 18,
+                    "makes": 2
+                   },
+                   "parts": [
+                    {
+                     "item": "Small Piece of Ore",
+                     "count": 2,
+                     "get": "buy"
+                    },
+                    {
+                     "item": "Water Flask",
+                     "get": "buy"
+                    }
+                   ]
+                  },
+                  {
+                   "item": "Skewer Mold",
+                   "get": "buy",
+                   "from": "Savet Ironstove"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Smoker Base Mold",
+                 "get": "buy",
+                 "from": "Savet Ironstove"
+                },
+                {
+                 "item": "Smoker Support Mold",
+                 "get": "buy",
+                 "from": "Savet Ironstove"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Spices",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Spiced Hero Parts",
+             "count": 2,
+             "make": {
+              "skill": "Baking",
+              "trivial": 162,
+              "in": "Tanaan Oven",
+              "makes": 2
+             },
+             "parts": [
+              {
+               "item": "Hero Parts",
+               "get": "drop",
+               "where": "Halls of Honor or Plane of Valor"
+              },
+              {
+               "item": "Jug of Sauces",
+               "get": "buy"
+              },
+              {
+               "item": "Vinegar",
+               "get": "buy"
+              },
+              {
+               "item": "Spices",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Hero Parts",
+             "count": 2,
+             "get": "drop",
+             "where": "Halls of Honor or Plane of Valor"
+            },
+            {
+             "item": "Dressing",
+             "count": 2,
+             "make": {
+              "skill": "Baking",
+              "trivial": 54,
+              "in": "Mixing Bowl",
+              "makes": 2
+             },
+             "parts": [
+              {
+               "item": "Vegetable Oil",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 102
+               },
+               "parts": [
+                {
+                 "item": "Vegetables",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Carrot",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Lettuce",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Turnip",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Vinegar",
+               "get": "buy"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Slarghilug Stuffed Poppers",
+           "count": 2,
+           "make": {
+            "skill": "Baking",
+            "trivial": 282,
+            "in": "Tanaan Oven",
+            "makes": 2
+           },
+           "parts": [
+            {
+             "item": "Habanero Pepper",
+             "get": "forage",
+             "where": "Plane of Knowledge"
+            },
+            {
+             "item": "Mature Cheese",
+             "make": {
+              "skill": "Baking",
+              "trivial": 84,
+              "in": "Mixing Bowl",
+              "makes": 10
+             },
+             "parts": [
+              {
+               "item": "Bottle of Milk",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Dairy Spoon",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 74
+               },
+               "tool": true,
+               "parts": [
+                {
+                 "item": "Metal Bits",
+                 "count": 2,
+                 "make": {
+                  "skill": "Smithing",
+                  "trivial": 18,
+                  "makes": 2
+                 },
+                 "parts": [
+                  {
+                   "item": "Small Piece of Ore",
+                   "count": 2,
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Scaler Mold",
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Rennet",
+               "get": "buy",
+               "from": "Vuli Ironstove"
+              }
+             ]
+            },
+            {
+             "item": "Bottle of Milk",
+             "get": "buy"
+            },
+            {
+             "item": "Cup of Flour",
+             "get": "buy"
+            },
+            {
+             "item": "Non-Stick Frying Pan",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 91
+             },
+             "tool": true,
+             "parts": [
+              {
+               "item": "Ceramic Lining",
+               "make": {
+                "skill": "Pottery",
+                "trivial": 17,
+                "in": "Kiln"
+               },
+               "parts": [
+                {
+                 "item": "Unfired Ceramic Lining",
+                 "make": {
+                  "skill": "Pottery",
+                  "trivial": 36,
+                  "in": "Pottery Wheel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Ceramic Lining Sketch",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Small Block of Clay",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Quality Firing Sheet",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Metal Bits",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 18,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Small Piece of Ore",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Frying Pan Mold",
+               "get": "buy",
+               "from": "Tallien Brightflash",
+               "where": "Jaggedpine Forest"
+              },
+              {
+               "item": "Water Flask",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "title": "Any Slarghilug part",
+             "any": true,
+             "parts": [
+              {
+               "item": "Slarghilug Leg",
+               "get": "drop",
+               "where": "Plane of Nightmare",
+               "from": "a Slarghilug"
+              },
+              {
+               "item": "Unbroken Eye Stalk",
+               "get": "drop",
+               "where": "Plane of Nightmare",
+               "from": "a Slarghilug"
+              },
+              {
+               "item": "Webbed Tail Fin",
+               "get": "drop",
+               "where": "Plane of Nightmare",
+               "from": "a Slarghilug"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Bucket of Crab Legs",
+           "count": 2,
+           "make": {
+            "skill": "Baking",
+            "trivial": 288,
+            "in": "Tanaan Oven",
+            "makes": 2
+           },
+           "parts": [
+            {
+             "item": "Bucket",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 62
+             },
+             "parts": [
+              {
+               "item": "Metal Bits",
+               "count": 2,
+               "make": {
+                "skill": "Smithing",
+                "trivial": 18,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Small Piece of Ore",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Bucket Mold",
+               "get": "buy",
+               "from": "Kertak Hammertail"
+              },
+              {
+               "item": "Water Flask",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Butter",
+             "make": {
+              "skill": "Baking",
+              "trivial": 54,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Bottle of Milk",
+               "get": "buy"
+              },
+              {
+               "item": "Dairy Spoon",
+               "tool": true
+              },
+              {
+               "item": "Rennet",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Spices",
+             "get": "buy"
+            },
+            {
+             "item": "Cracked Regrua Meat",
+             "make": {
+              "skill": "Baking",
+              "trivial": 102,
+              "in": "Oven",
+              "makes": 2
+             },
+             "parts": [
+              {
+               "item": "Crab Cracker",
+               "make": {
+                "skill": "Tinkering",
+                "trivial": 288
+               },
+               "note": "A tinkerer's: Firewater, a Knuckle Joint from the Plane of Innovation, and two Metal Rods.",
+               "tool": true
+              },
+              {
+               "item": "Regrua Claws",
+               "count": 2,
+               "get": "drop",
+               "where": "Reef of Coirnav or the Buried Sea",
+               "note": "Regrua."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "Runed Signet",
+         "tool": true,
+         "note": "From step 6. It comes back if the combine fails."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "The guide's counts here are loose; the lines follow two platter combines."
+  },
+  {
+   "title": "8. Councilman Taldarius",
+   "parts": [
+    {
+     "item": "Signet of the Arcane",
+     "get": "quest",
+     "from": "Councilman Taldarius",
+     "where": "Plane of Knowledge",
+     "note": "Next to Aid Grimel. Say What about the Marked Runed Signet?",
+     "parts": [
+      {
+       "item": "Hope Stone",
+       "get": "drop",
+       "where": "any Elemental Plane",
+       "note": "Fairly rare."
+      },
+      {
+       "item": "Marked Runed Signet",
+       "tool": true,
+       "note": "From step 7. It comes back if the combine fails."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

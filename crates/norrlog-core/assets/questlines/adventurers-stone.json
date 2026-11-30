@@ -1,0 +1,18 @@
+{
+ "id": "adventurers-stone",
+ "name": "The Adventurer's Stone",
+ "about": "The Wayfarer flag that lets the Wayfarer Magi send you between camps. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/advflag.htm",
+ "parts": [
+  {
+   "title": "Hail your hometown's Wayfarer recruiter",
+   "note": "Any home city, or Nemeen Pekasr in the Mountains of Rathe or Melaara Tenwinds in West Karana."
+  },
+  {
+   "item": "Adventurer's Stone",
+   "get": "quest",
+   "from": "a Wayfarer camp",
+   "note": "Commonlands, North or South Ro, Everfrost or Butcherblock: answer Adventures, Favor Journal, Morden Rasp, then Farstones."
+  }
+ ]
+}

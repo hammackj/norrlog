@@ -2104,6 +2104,7 @@ impl Observer for QuestCollector {
                 channel,
                 message,
             } => {
+                self.lines.on_line(at, &entry.raw);
                 if !(channel.eq_ignore_ascii_case("say") || channel.eq_ignore_ascii_case("says")) {
                     return;
                 }
@@ -2129,7 +2130,7 @@ impl Observer for QuestCollector {
             }
             Event::Loot { item, quantity, .. } => {
                 self.sky.on_loot(item, *quantity);
-                self.lines.on_got(item, *quantity);
+                self.lines.on_got(at, item, *quantity);
             }
             Event::TradeOffer { item, quantity, .. } => {
                 self.sky.on_offer(item, *quantity);
@@ -2137,16 +2138,20 @@ impl Observer for QuestCollector {
             }
             Event::TradeComplete { npc } => {
                 self.sky.on_trade_complete(at, npc);
-                self.lines.on_trade_complete();
+                self.lines.on_trade_complete(at);
             }
             Event::SkillUp { skill, value } => self.lines.on_skill(skill, *value),
+            Event::Unknown => self.lines.on_line(at, &entry.raw),
             Event::Craft {
                 item,
                 success: true,
-            } => self.lines.on_made(item),
-            Event::Forage { item: Some(item) } => self.lines.on_got(item, 1),
-            Event::ItemPurchased { item, quantity, .. } => self.lines.on_got(item, *quantity),
-            Event::ComponentConsumed { item, quantity, .. } => self.lines.on_used(item, *quantity),
+            } => self.lines.on_made(at, item),
+            Event::Forage { item: Some(item) } => self.lines.on_got(at, item, 1),
+            Event::ItemPurchased { item, quantity, .. } => self.lines.on_got(at, item, *quantity),
+            Event::MerchantSale { item, .. } => self.lines.on_sold(at, item),
+            Event::ComponentConsumed { item, quantity, .. } => {
+                self.lines.on_used(at, item, *quantity)
+            }
             Event::Death { victim, killer } if !victim.is_you() => {
                 let mine = killer.as_ref().is_some_and(|k| k.is_you()) || cx.fought(victim);
                 if mine {
@@ -2154,6 +2159,7 @@ impl Observer for QuestCollector {
                     // Lets a following "task has been updated" say which step.
                     self.tasks.on_kill(at, &name);
                     self.sky.on_kill(at, &name);
+                    self.lines.on_kill(&name);
                 }
             }
             _ => {}

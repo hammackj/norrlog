@@ -55,6 +55,11 @@
      "skill": "Tinkering",
      "level": 54,
      "optional": true
+    },
+    {
+     "include": "adventurers-stone",
+     "optional": true,
+     "note": "For the Wayfarer Magi, which send you between camps."
     }
    ]
   },
@@ -114,49 +119,59 @@
    "note": "Aid Grimel gives no quests until you are flagged through the Elemental Planes.",
    "parts": [
     {
-     "achievement": "Conqueror of Doomfire, the Burning Lands"
+     "include": "planar-progression"
     },
     {
-     "achievement": "Conqueror of Drunder, the Fortress of Zek"
-    },
-    {
-     "achievement": "Conqueror of The Halls of Honor"
-    },
-    {
-     "achievement": "Conqueror of the Lair of Terris Thule"
-    },
-    {
-     "achievement": "Conqueror of The Plane of Disease"
-    },
-    {
-     "achievement": "Conqueror of The Plane of Innovation"
-    },
-    {
-     "achievement": "Conqueror of the Plane of Justice"
-    },
-    {
-     "achievement": "Conqueror of The Plane of Nightmare"
-    },
-    {
-     "achievement": "Conqueror of The Plane of Storms"
-    },
-    {
-     "achievement": "Conqueror of The Plane of Valor"
-    },
-    {
-     "achievement": "Conqueror of The Ruins of Lxanvom"
-    },
-    {
-     "achievement": "Conqueror of Solusek's Ro Tower"
-    },
-    {
-     "achievement": "Conqueror of The Temple of Marr"
-    },
-    {
-     "achievement": "Conqueror of the Bastion of Thunder"
-    },
-    {
-     "achievement": "Conqueror of Torment, the Plane of Pain"
+     "title": "The Conqueror achievements",
+     "optional": true,
+     "note": "Bonzz lists these beside this step; each also finishes its flag above.",
+     "parts": [
+      {
+       "achievement": "Conqueror of Doomfire, the Burning Lands"
+      },
+      {
+       "achievement": "Conqueror of Drunder, the Fortress of Zek"
+      },
+      {
+       "achievement": "Conqueror of The Halls of Honor"
+      },
+      {
+       "achievement": "Conqueror of the Lair of Terris Thule"
+      },
+      {
+       "achievement": "Conqueror of The Plane of Disease"
+      },
+      {
+       "achievement": "Conqueror of The Plane of Innovation"
+      },
+      {
+       "achievement": "Conqueror of the Plane of Justice"
+      },
+      {
+       "achievement": "Conqueror of The Plane of Nightmare"
+      },
+      {
+       "achievement": "Conqueror of The Plane of Storms"
+      },
+      {
+       "achievement": "Conqueror of The Plane of Valor"
+      },
+      {
+       "achievement": "Conqueror of The Ruins of Lxanvom"
+      },
+      {
+       "achievement": "Conqueror of Solusek's Ro Tower"
+      },
+      {
+       "achievement": "Conqueror of The Temple of Marr"
+      },
+      {
+       "achievement": "Conqueror of the Bastion of Thunder"
+      },
+      {
+       "achievement": "Conqueror of Torment, the Plane of Pain"
+      }
+     ]
     }
    ]
   },
@@ -206,12 +221,12 @@
      "any": true,
      "parts": [
       {
-       "item": "Signet of the Arcane",
-       "get": "quest"
+       "include": "aid-grimel"
       },
       {
        "item": "Signet of Might",
-       "get": "quest"
+       "get": "quest",
+       "note": "The other road to the same place; Bonzz's guide follows the Arcane one."
       }
      ]
     }
@@ -257,9 +272,7 @@
    "note": "Eron Nurwistle. Needs level 75 and 250 in every basic skill but Fishing and Research. Keep it: it goes into the final combine.",
    "parts": [
     {
-     "item": "Eron's Jewelry",
-     "get": "quest",
-     "from": "Eron Nurwistle"
+     "include": "erons-jewelry"
     }
    ]
   },
@@ -271,6 +284,14 @@
     {
      "skill": "Fishing",
      "level": 200
+    },
+    {
+     "include": "fishermans-companion",
+     "optional": true
+    },
+    {
+     "include": "hargar-fishing-pail",
+     "optional": true
     }
    ]
   },
@@ -2531,7 +2552,7 @@
    "title": "17. Max the augment",
    "optional": true,
    "link": "https://bonzz.com/350.htm",
-   "note": "The augment's stats grow with your tradeskills from 300 toward 350: compare Modified and Unmodified in the item window.",
+   "note": "The augment's stats grow with your tradeskills from 300 toward 350: compare Modified and Unmodified in the item window. Past 300 a skill rises with the number of recipes you have learned, not with trivials: buy the Mastery AAs, then make one of each recipe you do not know yet. /outputfile recipes <skill> lists the ones you have.",
    "parts": [
     {
      "skill": "Baking",

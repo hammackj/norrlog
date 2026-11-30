@@ -1,0 +1,700 @@
+{
+ "id": "planar-progression",
+ "name": "Planes of Power progression",
+ "about": "The Planes of Power flags, from the Plane of Justice to the Plane of Time. Boss kills tick from the log; a hail, a trial or a maze that the log cannot show is ticked by hand. A step also finishes when the Seer's line for it shows up in the log. After each flag: sit by Seer Mal Nae`Shi in the Plane of Knowledge and say Unlock my memories, then Guided Meditation; then tell Gram Dunnar I will tell you stories. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/planprog.htm",
+ "parts": [
+  {
+   "title": "1. Plane of Justice: Mavuin",
+   "parts": [
+    {
+     "title": "Win a trial for Mavuin",
+     "note": "Hail Mavuin in the basement, plead his case to a Tribunal, win one of the six trials and loot the mark, then tell a Tribunal What evidence of Mavuin and hail Mavuin again."
+    }
+   ],
+   "note": "The first flag; later ones fail without it. Opens the Plane of Storms and the Plane of Valor.",
+   "link": "https://bonzz.com/7th.htm",
+   "achievement": "Conqueror of the Plane of Justice"
+  },
+  {
+   "title": "2. Plane of Disease: Grummus",
+   "parts": [
+    {
+     "kill": "Grummus"
+    }
+   ],
+   "note": "Adler's Request. Needs the Justice flag to zone on to the Ruins of Lxanvom.",
+   "link": "https://bonzz.com/codflag.htm",
+   "achievement": "Conqueror of The Plane of Disease"
+  },
+  {
+   "title": "3. Plane of Nightmare: Thelin's Torment",
+   "parts": [
+    {
+     "title": "Finish the Hedge Maze"
+    }
+   ],
+   "note": "Opens the Lair of Terris Thule.",
+   "link": "https://bonzz.com/tthule.htm",
+   "achievement": "Conqueror of The Plane of Nightmare"
+  },
+  {
+   "title": "4. Plane of Valor: Aerin'Dar",
+   "parts": [
+    {
+     "kill": "Aerin`Dar"
+    },
+    {
+     "title": "Hail A Planar Projection",
+     "note": "Before you click the platform."
+    }
+   ],
+   "note": "Opens the Halls of Honor.",
+   "heard": "You have bested Aerin'Dar and have proven yourself honorable",
+   "achievement": "Conqueror of The Plane of Valor"
+  },
+  {
+   "title": "5. Plane of Innovation: Manaetic Behemoth",
+   "parts": [
+    {
+     "kill": "Manaetic Behemoth"
+    }
+   ],
+   "note": "In the factory; someone needs the Factory Key to open the door. Opens Drunder, the Fortress of Zek.",
+   "link": "https://bonzz.com/poifactory.htm",
+   "heard": "Giwin would like you to find him in Drunder",
+   "achievement": "Conqueror of The Plane of Innovation"
+  },
+  {
+   "title": "6. Plane of Storms: Aid Askr",
+   "parts": [
+    {
+     "title": "Finish the Aid Askr quest",
+     "note": "It shows on the key ring as Talisman of Thunderous Foyer."
+    }
+   ],
+   "note": "Opens Torden, the Bastion of Thunder.",
+   "link": "https://bonzz.com/botflag.htm",
+   "achievement": "Conqueror of The Plane of Storms"
+  },
+  {
+   "title": "7. Ruins of Lxanvom: the Carprin cycle",
+   "parts": [
+    {
+     "kill": "Carprin Deatharn"
+    },
+    {
+     "kill": "Avhi Escron"
+    },
+    {
+     "kill": "Bishop Toluwon"
+    },
+    {
+     "kill": "Raex Pwodill"
+    },
+    {
+     "kill": "Vindor Mawnil"
+    },
+    {
+     "kill": "High Priest Ultor Szanvon"
+    },
+    {
+     "title": "Hail Tarkil Adan",
+     "note": "For the key to the lower depths."
+    }
+   ],
+   "note": "Hail Adler Fuirstel at the Plane of Disease stone in Tranquility and Elder Fuirstel in the sick bay first. Kill the three guards, then Carprin, then the cycle in order.",
+   "link": "https://bonzz.com/codflag.htm",
+   "achievement": "Conqueror of The Ruins of Lxanvom"
+  },
+  {
+   "title": "8. Lair of Terris Thule",
+   "parts": [
+    {
+     "kill": "Terris Thule"
+    },
+    {
+     "title": "Hail A Planar Projection, then Adroha Jezith and Elder Poxbourne in the sick bay"
+    }
+   ],
+   "note": "A raid. Opens Torment, the Plane of Pain.",
+   "heard": "Thelin is forever in your debt",
+   "achievement": "Conqueror of the Lair of Terris Thule"
+  },
+  {
+   "title": "9. Ruins of Lxanvom: Bertoxxulous",
+   "parts": [
+    {
+     "title": "The twelve Adan",
+     "optional": true,
+     "parts": [
+      {
+       "kill": "Darwol Adan"
+      },
+      {
+       "kill": "Feig Adan"
+      },
+      {
+       "kill": "Xhut Adan"
+      },
+      {
+       "kill": "Kavilis Adan"
+      },
+      {
+       "kill": "Raddi Adan"
+      },
+      {
+       "kill": "Wavadozzik Adan"
+      },
+      {
+       "kill": "Zandal Adan"
+      },
+      {
+       "kill": "Akkapain Adan"
+      },
+      {
+       "kill": "Bhaly Adan"
+      },
+      {
+       "kill": "Qezzin Adan"
+      },
+      {
+       "kill": "Meedo Adan"
+      },
+      {
+       "kill": "Pzo Adan"
+      }
+     ]
+    },
+    {
+     "kill": "Bertoxxulous the Plaguebringer"
+    },
+    {
+     "title": "Hail A Planar Projection, Adler Fuirstel and Elder Fuirstel"
+    }
+   ],
+   "note": "Timed, and everyone needs their own key. Pull the Spectre of Corruption alone and leave the Summoner of Bertoxxulous be.",
+   "heard": "Milyk and Adler are forever in your debt"
+  },
+  {
+   "title": "10. Halls of Honor trials",
+   "parts": [
+    {
+     "title": "Trydan Faye's trial",
+     "parts": [
+      {
+       "kill": "Rydda`Dar"
+      }
+     ],
+     "note": "Northeast basement: tell Trydan Faye We are ready, kill the Custodian of Marr and Rydda'Dar, hail Trydan; then ask Grand Librarian Maelin What Lore and What information."
+    },
+    {
+     "title": "Rhaliq Trell's trial",
+     "parts": [
+      {
+       "title": "Win the villagers' trial",
+       "note": "Northwest basement. Do not let every villager die."
+      }
+     ]
+    },
+    {
+     "title": "Alekson Garn's trial",
+     "parts": [
+      {
+       "kill": "Advocent Joran"
+      },
+      {
+       "kill": "Halgoz Rellinic"
+      },
+      {
+       "kill": "Freegan Haun"
+      }
+     ],
+     "note": "Southeast basement. Leave the virgins alone."
+    }
+   ],
+   "note": "All three open the Temple of Marr.",
+   "heard": "You have completed all of Honor's Trials",
+   "link": "https://bonzz.com/hohflag.htm",
+   "achievement": "Conqueror of The Halls of Honor"
+  },
+  {
+   "title": "11. Drunder: Vallon Zek",
+   "parts": [
+    {
+     "kill": "Vallon Zek"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "At about 40% he splits into fakes; the real one hits hardest.",
+   "link": "https://bonzz.com/potflag.htm"
+  },
+  {
+   "title": "12. Drunder: Tallon Zek",
+   "parts": [
+    {
+     "kill": "Tallon Zek"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "A ranged fight."
+  },
+  {
+   "title": "13. Torment, the Plane of Pain",
+   "parts": [
+    {
+     "title": "Pre-flag: hail Fahlia Shadyglade and Tylis Newleaf in Tranquility"
+    },
+    {
+     "kill": "Maareq the Prophet",
+     "optional": true
+    },
+    {
+     "kill": "Keeper of Sorrows"
+    },
+    {
+     "kill": "Saryrn"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "Someone needs Saryrn's Key for the tower door.",
+   "link": "https://bonzz.com/saryrn.htm",
+   "achievement": "Conqueror of Torment, the Plane of Pain"
+  },
+  {
+   "title": "14. Torden, the Bastion of Thunder",
+   "parts": [
+    {
+     "kill": "Envyd Firestorm"
+    },
+    {
+     "kill": "Emmerick Skyfury"
+    },
+    {
+     "kill": "Agnarr, the Storm Lord"
+    },
+    {
+     "title": "Tell Karana I will walk the path of the fallen",
+     "note": "It ports you out."
+    }
+   ],
+   "note": "The tower and Agnarr keys come from their own quests.",
+   "link": "https://bonzz.com/torden.htm",
+   "achievement": "Conqueror of the Bastion of Thunder"
+  },
+  {
+   "title": "15. Temple of Marr",
+   "parts": [
+    {
+     "kill": "Ralthazor, Champion of Marr",
+     "optional": true
+    },
+    {
+     "kill": "Lord Mithaniel Marr"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "Opens the Tower of Solusek Ro, with the Grummus, Terris Thule, Bertoxxulous, Keeper, Saryrn, Honor, Tallon and Vallon flags.",
+   "achievement": "Conqueror of The Temple of Marr"
+  },
+  {
+   "title": "16. Drunder: Rallos Zek",
+   "parts": [
+    {
+     "kill": "Decorin Berik"
+    },
+    {
+     "kill": "Decorin Grunhork"
+    },
+    {
+     "kill": "Rallos Zek the Warlord"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "Opens Eryslai, the Reef of Coirnav and Vegarlson.",
+   "achievement": "Conqueror of Drunder, the Fortress of Zek"
+  },
+  {
+   "title": "17. Tower of Solusek Ro",
+   "parts": [
+    {
+     "title": "Into Solusek Ro's chambers",
+     "any": true,
+     "parts": [
+      {
+       "title": "The five minis",
+       "note": "Pre-flag from Miak the Searedsoul in Tranquility; click the fire pot after each.",
+       "parts": [
+        {
+         "kill": "Arlyxir"
+        },
+        {
+         "kill": "Jiva"
+        },
+        {
+         "kill": "Rizlona"
+        },
+        {
+         "kill": "Xuzl"
+        },
+        {
+         "kill": "The Protector of Dresolik"
+        }
+       ]
+      },
+      {
+       "title": "Solusek's Key, for Neerin",
+       "parts": [
+        {
+         "item": "First Part of Solusek's Key",
+         "get": "drop",
+         "where": "Tower of Solusek Ro",
+         "from": "A Sun Lord"
+        },
+        {
+         "item": "Second Part of Solusek's Key",
+         "get": "drop",
+         "where": "Tower of Solusek Ro",
+         "from": "An Efreeti Baron"
+        },
+        {
+         "item": "Third Part of Solusek's Key",
+         "get": "drop",
+         "where": "Tower of Solusek Ro",
+         "note": "A dead skeleton at /waypoint -665, 1290, -380."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kill": "Solusek Ro"
+    },
+    {
+     "title": "Hail A Planar Projection"
+    }
+   ],
+   "note": "Opens Doomfire.",
+   "heard": "The true route to the Plane of Fire is now clear in your mind",
+   "achievement": "Conqueror of Solusek's Ro Tower"
+  },
+  {
+   "title": "18. Doomfire: Fennin Ro",
+   "parts": [
+    {
+     "kill": "Warlord Prollaz"
+    },
+    {
+     "kill": "Omni Magus Crato"
+    },
+    {
+     "kill": "Fennin Ro, the Tyrant of Fire"
+    },
+    {
+     "item": "Globe of Dancing Flame",
+     "get": "quest",
+     "from": "Essence of Fire",
+     "where": "Doomfire",
+     "note": "Keep it: it goes into the Quintessence of Elements."
+    }
+   ],
+   "note": "The Guardian of Doomfire has to be up.",
+   "achievement": "Conqueror of Doomfire, the Burning Lands"
+  },
+  {
+   "title": "19. Eryslai: Xegony",
+   "parts": [
+    {
+     "kill": "Xegony, the Queen of Air"
+    },
+    {
+     "item": "Amorphous Cloud of Air",
+     "get": "quest",
+     "from": "Essence of Air",
+     "where": "Eryslai",
+     "note": "Keep it."
+    }
+   ],
+   "note": "Kill the five wave bosses before her or she gates.",
+   "link": "https://bonzz.com/xegony.htm"
+  },
+  {
+   "title": "20. Reef of Coirnav: Coirnav",
+   "parts": [
+    {
+     "kill": "Pwelon of Vapor"
+    },
+    {
+     "kill": "Vamuil of Water"
+    },
+    {
+     "kill": "Nrinda of Ice"
+    },
+    {
+     "kill": "Coirnav the Avatar of Water"
+    },
+    {
+     "item": "Sphere of Coalesced Water",
+     "get": "quest",
+     "from": "Essence of Water",
+     "where": "Reef of Coirnav",
+     "note": "Everyone needs one. Keep it."
+    }
+   ],
+   "note": "Killing the Guardian of Coirnav starts a 14-minute timer."
+  },
+  {
+   "title": "21. Vegarlson",
+   "parts": [
+    {
+     "kill": "Tantisala Jaggedtooth",
+     "note": "Drops A Gem-Etched Key for the door behind him."
+    },
+    {
+     "kill": "A Perfected Warder of Earth"
+    },
+    {
+     "kill": "A Monsterous Mudslinger"
+    },
+    {
+     "kill": "Peregrin Rockskull"
+    },
+    {
+     "kill": "Derugoak Bloodwalker"
+    },
+    {
+     "kill": "A Mystical Arbitor of Earth"
+    },
+    {
+     "title": "Hail A Planar Projection once"
+    }
+   ],
+   "note": "The four rings, then the Arbitor. Opens Ragrax.",
+   "achievement": "Passkey of the Twelve"
+  },
+  {
+   "title": "22. Ragrax: the Avatar of Earth",
+   "parts": [
+    {
+     "kill": "War Chieftan Awisano"
+    },
+    {
+     "kill": "War Chieftan Birak"
+    },
+    {
+     "kill": "Warlord Gintolaken"
+    },
+    {
+     "kill": "Rathe Councilman",
+     "count": 12,
+     "note": "All twelve inside 11 minutes."
+    },
+    {
+     "kill": "Avatar of Earth"
+    },
+    {
+     "item": "Mound of Living Stone",
+     "get": "quest",
+     "from": "Essence of Earth",
+     "where": "Ragrax",
+     "note": "Keep it."
+    }
+   ]
+  },
+  {
+   "title": "23. The Plane of Time",
+   "parts": [
+    {
+     "item": "Quintessence of Elements",
+     "make": {
+      "skill": "",
+      "trivial": 0,
+      "in": "Odylic Vial"
+     },
+     "note": "No fail.",
+     "parts": [
+      {
+       "item": "Globe of Dancing Flame",
+       "tool": true
+      },
+      {
+       "item": "Amorphous Cloud of Air",
+       "tool": true
+      },
+      {
+       "item": "Sphere of Coalesced Water",
+       "tool": true
+      },
+      {
+       "item": "Mound of Living Stone",
+       "tool": true
+      },
+      {
+       "item": "Odylic Vial",
+       "make": {
+        "skill": "Pottery",
+        "trivial": 15,
+        "in": "Tanaan Kiln"
+       },
+       "tool": true,
+       "parts": [
+        {
+         "item": "Unfired Medium Container",
+         "make": {
+          "skill": "Pottery",
+          "trivial": 36,
+          "in": "Pottery Wheel"
+         },
+         "parts": [
+          {
+           "item": "Block of Clay",
+           "get": "buy"
+          },
+          {
+           "item": "Water Flask",
+           "get": "buy"
+          },
+          {
+           "item": "Medium Jar Sketch",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Multielement Glaze",
+         "make": {
+          "skill": "",
+          "trivial": 0,
+          "in": "Glaze Mortar"
+         },
+         "note": "No fail.",
+         "parts": [
+          {
+           "item": "Aqua Glaze",
+           "make": {
+            "skill": "",
+            "in": "Glaze Mortar"
+           },
+           "parts": [
+            {
+             "item": "Emerald Colored Mephit Scales",
+             "get": "drop",
+             "where": "Reef of Coirnav",
+             "note": "Triloun."
+            },
+            {
+             "item": "Oil of a Frog",
+             "get": "drop",
+             "where": "Reef of Coirnav",
+             "note": "Frogs."
+            },
+            {
+             "item": "Glaze Lacquer",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Earthen Glaze",
+           "make": {
+            "skill": "",
+            "in": "Glaze Mortar"
+           },
+           "parts": [
+            {
+             "item": "Liquefied Earth",
+             "get": "drop",
+             "where": "Vegarlson, the Earthen Badlands",
+             "note": "Mud creatures."
+            },
+            {
+             "item": "Shattered Crystal",
+             "get": "drop",
+             "where": "Vegarlson, the Earthen Badlands",
+             "from": "A Vekerchiki Warrior"
+            },
+            {
+             "item": "Glaze Lacquer",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Magma Glaze",
+           "make": {
+            "skill": "",
+            "in": "Glaze Mortar"
+           },
+           "parts": [
+            {
+             "item": "Fiery Granite",
+             "get": "drop",
+             "where": "Doomfire, the Burning Lands"
+            },
+            {
+             "item": "Solidified Magma",
+             "get": "drop",
+             "where": "Doomfire, the Burning Lands",
+             "note": "Magma creatures."
+            },
+            {
+             "item": "Glaze Lacquer",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Windy Glaze",
+           "make": {
+            "skill": "",
+            "in": "Glaze Mortar"
+           },
+           "parts": [
+            {
+             "item": "Alabaster Beak",
+             "get": "drop",
+             "where": "Eryslai, the Kingdom of Wind",
+             "note": "Nilborien."
+            },
+            {
+             "item": "Ivory Stormrider Canine",
+             "get": "drop",
+             "where": "Eryslai, the Kingdom of Wind",
+             "from": "A Stormrider Lightningclaw"
+            },
+            {
+             "item": "Glaze Lacquer",
+             "get": "buy"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "High Quality Firing Sheet",
+         "count": 2,
+         "get": "buy"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hail Grand Librarian Maelin with it, then Chronographer Muon in the Plane of Innovation factory, then Loreseeker Maelin, and click the machine"
+    }
+   ],
+   "note": "Opens the Plane of Time.",
+   "heard": "Your soul has formed a bond with the Plane of Time"
+  }
+ ]
+}

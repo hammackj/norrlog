@@ -1,0 +1,944 @@
+{
+ "id": "erons-jewelry",
+ "name": "Eron's Jewelry",
+ "about": "Seven tasks for Eron Nurwistle in Dragonscale Hills, one per tradeskill, each building on the jewelry the last handed back. Needs level 75 and 250 in each skill. Tasks can be taken in any order but finish in this one. Hand him a caster version and it will not do: combine it alone in a jewelry kit for the melee one. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/eron.htm",
+ "parts": [
+  {
+   "title": "1. Not So Simple Jewelry (Jewelry Making)",
+   "parts": [
+    {
+     "item": "Eron's Simple Jewelry",
+     "make": {
+      "skill": "Jewelry",
+      "trivial": 100
+     },
+     "note": "Hand it to Eron and keep the one he hands back.",
+     "parts": [
+      {
+       "item": "Eron's Configurable Chain and Setting Mold",
+       "get": "quest",
+       "from": "Eron Nurwistle",
+       "where": "Dragonscale Hills",
+       "note": "Hand him four Purified Dragonscale Ore, wait a minute and hail him, with your first bag slot free. He hands the ore back, with his notes to scribe.",
+       "tool": true
+      },
+      {
+       "item": "Eron's Configurable Chain",
+       "make": {
+        "skill": "Jewelry",
+        "trivial": 400
+       },
+       "parts": [
+        {
+         "item": "Purified Dragonscale Ore",
+         "count": 4,
+         "make": {
+          "skill": "Jewelry",
+          "trivial": 100
+         },
+         "parts": [
+          {
+           "item": "Dragonscale Ore Fragment",
+           "count": 12,
+           "get": "drop",
+           "where": "Dragonscale Hills",
+           "note": "Minotaurs in the southwest mines."
+          },
+          {
+           "item": "Gnomish Heat Source",
+           "count": 4,
+           "get": "buy",
+           "from": "Eric Rasumus",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Eron's Setting",
+       "make": {
+        "skill": "Jewelry",
+        "trivial": 250
+       },
+       "note": "From the Half Bar left over from the chain."
+      }
+     ]
+    }
+   ],
+   "note": "Say Interested to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Not So Simple Jewelry"
+  },
+  {
+   "title": "2. Clay Within the Beast (Pottery)",
+   "parts": [
+    {
+     "item": "Eron's Simple Second Setting Jewelry",
+     "make": {
+      "skill": "Jewelry",
+      "trivial": 250
+     },
+     "note": "Hand it to Eron; keep what he gives back.",
+     "parts": [
+      {
+       "item": "Eron's Simple Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Clear Gem Grade Faycite",
+       "get": "quest",
+       "from": "Eron Nurwistle",
+       "where": "Dragonscale Hills",
+       "note": "For a Blue Gem Grade Faycite.",
+       "parts": [
+        {
+         "item": "Blue Gem Grade Faycite",
+         "count": 2,
+         "get": "drop",
+         "where": "The Mechamatic Guardian",
+         "note": "The guide asks for two."
+        }
+       ]
+      },
+      {
+       "item": "Eron's Ceramic Setting",
+       "count": 2,
+       "make": {
+        "skill": "Pottery",
+        "trivial": 50,
+        "in": "Kiln"
+       },
+       "note": "Make two, give him both, wait a minute and hail: he hands one back.",
+       "parts": [
+        {
+         "item": "High Quality Firing Sheet",
+         "count": 2,
+         "get": "buy",
+         "from": "Elisha Dirtyshoes"
+        },
+        {
+         "item": "Unfired Eron's Ceramic Setting",
+         "count": 2,
+         "make": {
+          "skill": "Pottery",
+          "trivial": 400,
+          "in": "Pottery Wheel"
+         },
+         "parts": [
+          {
+           "item": "Soot Bound Ceramic Clay",
+           "count": 2,
+           "make": {
+            "skill": "Pottery",
+            "trivial": 100,
+            "in": "Pottery Wheel"
+           },
+           "parts": [
+            {
+             "item": "Twitching Soot",
+             "count": 14,
+             "get": "drop",
+             "where": "The Mechamatic Guardian",
+             "note": "Dervishes deep inside. Overvolt Rigster IV starts the mission: say Head Into."
+            },
+            {
+             "item": "Water Flask",
+             "count": 2,
+             "get": "buy"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say Crystals to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Clay Within the Beast"
+  },
+  {
+   "title": "3. Food for the Injured (Baking)",
+   "parts": [
+    {
+     "item": "Eron's Reconfigured Simple Jewelry",
+     "make": {
+      "skill": "Jewelry"
+     },
+     "note": "Hand it to Eron; keep what he gives back.",
+     "parts": [
+      {
+       "item": "Eron's Simple Second Setting Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Uncut Combine Star",
+       "get": "drop",
+       "where": "most zones"
+      },
+      {
+       "item": "Eron's Reconfiguration Pattern",
+       "get": "quest",
+       "from": "Eron Nurwistle",
+       "where": "Dragonscale Hills",
+       "note": "Hail him with the seven dishes and the fish.",
+       "parts": [
+        {
+         "title": "Fish",
+         "note": "Eron keeps twelve of each, so catch one over.",
+         "parts": [
+          {
+           "item": "Dragonscale Bullhead",
+           "count": 13,
+           "get": "fish",
+           "where": "Dragonscale Hills",
+           "note": "The pond outside the windmill."
+          },
+          {
+           "item": "Prawn",
+           "count": 13,
+           "get": "fish",
+           "where": "Dragonscale Hills"
+          },
+          {
+           "item": "Farwander Gar",
+           "count": 13,
+           "get": "fish",
+           "where": "Loping Plains",
+           "note": "South, by the spell merchant on the beach."
+          },
+          {
+           "item": "Wayunder Perch",
+           "count": 13,
+           "get": "fish",
+           "where": "Loping Plains"
+          },
+          {
+           "item": "Shaded Bonefish",
+           "count": 13,
+           "get": "fish",
+           "where": "Hills of Shade",
+           "note": "Left from the zone-in, at the water."
+          },
+          {
+           "item": "Shadow Trout",
+           "count": 13,
+           "get": "fish",
+           "where": "Hills of Shade"
+          },
+          {
+           "item": "Thunder Salmon",
+           "count": 2,
+           "get": "fish",
+           "where": "West Karana",
+           "note": "The river on the south side; or buy them."
+          }
+         ]
+        },
+        {
+         "title": "The seven dishes",
+         "note": "Crafted in the Abysmal Sea, with the tools and sauces made first: Skinning Knife (Smithing 41), Dairy Spoon (74), Skewers (38), Bread Tin (40), Garlic Spices (Baking 21), Butter (64), Vegetable Oil (Brewing 102), Fish Oil (68), Fish Eggs (Fishing 135), Mixed Egg (Baking 28), Pineapple Juice (Brewing 36), Small Bottle of Soy Sauce (Baking 36), Pineapple Soy Sauce (206), Loaf of Leavened Bread (100), Dried Bread Crumbs (26), Sherry (Brewing 150).",
+         "parts": [
+          {
+           "item": "Farwander Gar Meatballs",
+           "make": {
+            "skill": "Baking",
+            "trivial": 150,
+            "makes": 20
+           }
+          },
+          {
+           "item": "Ranthockgrass Prawns",
+           "make": {
+            "skill": "Baking",
+            "trivial": 200
+           }
+          },
+          {
+           "item": "Sweet Sauce Shaded Bonefish",
+           "make": {
+            "skill": "Baking",
+            "trivial": 187
+           }
+          },
+          {
+           "item": "Baked Dragonscale Bullhead",
+           "make": {
+            "skill": "Baking",
+            "trivial": 202
+           }
+          },
+          {
+           "item": "Shadow Trout Kabobs",
+           "make": {
+            "skill": "Baking",
+            "trivial": 150
+           }
+          },
+          {
+           "item": "Wine Baked Wayunder Perch",
+           "make": {
+            "skill": "Baking",
+            "trivial": 222
+           }
+          },
+          {
+           "item": "Eron's Herb Frog Legs",
+           "make": {
+            "skill": "Baking",
+            "trivial": 400,
+            "in": "Oven"
+           }
+          }
+         ]
+        },
+        {
+         "title": "Gather",
+         "parts": [
+          {
+           "item": "Twitching Giant Frog Leg",
+           "count": 2,
+           "get": "drop",
+           "where": "Loping Plains",
+           "from": "A Small Pondhopper"
+          },
+          {
+           "item": "Ranthock Wheat",
+           "count": 2,
+           "get": "forage",
+           "where": "Loping Plains"
+          },
+          {
+           "item": "Agaricus Mushroom",
+           "get": "forage",
+           "where": "Hills of Shade"
+          },
+          {
+           "item": "Jungle Pineapple",
+           "count": 2,
+           "get": "forage",
+           "where": "most Dragons of Norrath zones"
+          },
+          {
+           "item": "Dragon Egg",
+           "count": 2,
+           "get": "forage",
+           "where": "Western Wastes"
+          },
+          {
+           "item": "Bongo's Hot Chili Spice",
+           "get": "buy",
+           "from": "Serin O'Danos",
+           "where": "Plane of Knowledge"
+          },
+          {
+           "item": "Tackle Box",
+           "tool": true,
+           "get": "buy",
+           "from": "Ramos Jerwan",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say Skills to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Food for the Injured"
+  },
+  {
+   "title": "4. Scrap Oil (Smithing)",
+   "parts": [
+    {
+     "item": "Eron's Tertiary Setting Jewelry",
+     "make": {
+      "skill": "Jewelry",
+      "trivial": 250
+     },
+     "note": "Hand it to Eron; keep what he gives back.",
+     "parts": [
+      {
+       "item": "Eron's Reconfigured Simple Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Eron's Tertiary Setting",
+       "make": {
+        "skill": "Smithing",
+        "trivial": 400,
+        "in": "Forge"
+       },
+       "parts": [
+        {
+         "item": "Eron's Configurable Tertiary Setting Mold",
+         "get": "quest",
+         "from": "Eron Nurwistle",
+         "where": "Dragonscale Hills",
+         "note": "For one Refined Magnetized Scrap Metal; wait a minute and hail. Then hand him a green and a red faycite and a Refined Steamwork Oil, one at a time.",
+         "tool": true,
+         "parts": [
+          {
+           "item": "Green Gem Grade Faycite",
+           "count": 2,
+           "get": "drop",
+           "where": "Fortress Mechanotus"
+          },
+          {
+           "item": "Red Gem Grade Faycite",
+           "count": 2,
+           "get": "drop",
+           "where": "Fortress Mechanotus"
+          },
+          {
+           "item": "Refined Steamwork Oil",
+           "count": 2,
+           "get": "drop",
+           "where": "Fortress Mechanotus",
+           "note": "Steamworks: up the elevators, right, down a level."
+          }
+         ]
+        },
+        {
+         "item": "Refined Magnetized Scrap Metal",
+         "count": 2,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 100,
+          "in": "Forge"
+         },
+         "note": "One for the mold, one for the setting.",
+         "parts": [
+          {
+           "item": "Magnetized Scrap Metal",
+           "count": 10,
+           "get": "drop",
+           "where": "Fortress Mechanotus",
+           "note": "Steamworks: up the elevators, left, down a level."
+          },
+          {
+           "item": "High Quality Carbon Powder",
+           "count": 2,
+           "get": "buy",
+           "from": "Yeril Imsin",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say I am a smith to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Scrap Oil"
+  },
+  {
+   "title": "5. Counting Shadows (Fletching)",
+   "parts": [
+    {
+     "item": "Eron's Reconfigured Jewelry",
+     "make": {
+      "skill": "Jewelry",
+      "trivial": 250
+     },
+     "note": "Hand it to Eron.",
+     "parts": [
+      {
+       "item": "Eron's Tertiary Setting Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Uncut Demantoid",
+       "get": "drop",
+       "where": "many zones"
+      },
+      {
+       "item": "Eron's Steel Reconfiguration Pattern",
+       "get": "quest",
+       "from": "Eron Nurwistle",
+       "where": "Dragonscale Hills",
+       "note": "Hand him a Shadowspike Arrow, then the Shadow Counting book.",
+       "parts": [
+        {
+         "item": "Shadow Counting",
+         "make": {
+          "skill": "",
+          "trivial": 0,
+          "in": "Book Binding"
+         },
+         "note": "No fail.",
+         "parts": [
+          {
+           "item": "Damaged Book of Shadow Counting",
+           "get": "quest",
+           "from": "Eron Nurwistle",
+           "where": "Dragonscale Hills"
+          },
+          {
+           "item": "Shadow Counting Page 2",
+           "get": "drop",
+           "where": "Hills of Shade",
+           "note": "The crypts."
+          },
+          {
+           "item": "Shadow Counting Page 3",
+           "get": "drop",
+           "where": "Hills of Shade"
+          },
+          {
+           "item": "Shadow Counting Page 5",
+           "get": "drop",
+           "where": "Hills of Shade"
+          },
+          {
+           "item": "Book Binding",
+           "tool": true,
+           "get": "buy",
+           "from": "Sansus Rasumus",
+           "where": "Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Shadowspike Arrow",
+         "count": 2,
+         "make": {
+          "skill": "Fletching",
+          "trivial": 400
+         },
+         "parts": [
+          {
+           "item": "Shadowspike Arrow Tip",
+           "count": 2,
+           "make": {
+            "skill": "Smithing",
+            "trivial": 100,
+            "in": "Forge"
+           },
+           "parts": [
+            {
+             "item": "Shadowspike Arrow Tip Mold",
+             "get": "quest",
+             "note": "From the opened Shadow Box, with a Black Gem Grade Faycite and Making Shadowspike Arrows to scribe.",
+             "tool": true,
+             "parts": [
+              {
+               "item": "Shadow Box",
+               "count": 3,
+               "make": {
+                "skill": "Fletching",
+                "trivial": 0
+               },
+               "note": "At the altar on the island in Hills of Shade, on game time: Celestial Essence at midnight, Vodka any time, Juice of Quellious at 11 AM; place all three at noon (south, west, east) and open the nearest at 1 PM. Get it wrong and the boxes are lost.",
+               "parts": [
+                {
+                 "item": "Gem Covered Box",
+                 "count": 3,
+                 "get": "drop",
+                 "where": "Dragonscale Hills",
+                 "note": "Brownies in the far southwest; also borrowers in Hills of Shade and orcs in Loping Plains."
+                },
+                {
+                 "item": "Swirling Shadow Essence",
+                 "count": 2,
+                 "get": "drop",
+                 "where": "Hills of Shade",
+                 "from": "A Slithering Shade"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Vodka",
+                 "get": "buy"
+                },
+                {
+                 "item": "Juice of Quellious",
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Celestial Essence",
+             "count": 2,
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Celestial Solvent",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Scent of Marr",
+               "count": 2,
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Small Piece of High Quality Steel",
+             "make": {
+              "skill": "Smithing",
+              "trivial": 26,
+              "makes": 2
+             },
+             "parts": [
+              {
+               "item": "Smithing Chisel",
+               "tool": true,
+               "get": "buy"
+              },
+              {
+               "item": "Small Brick of High Quality Steel",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 41
+               },
+               "parts": [
+                {
+                 "item": "High Quality Carbon Powder",
+                 "get": "buy",
+                 "from": "Yeril Imsin"
+                },
+                {
+                 "item": "Gnomish Heat Source",
+                 "count": 3,
+                 "get": "buy"
+                },
+                {
+                 "item": "Small Brick of Refined High Quality Ore",
+                 "get": "buy",
+                 "from": "Yeril Imsin"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "item": "Vial of Viscous Mana",
+           "count": 2,
+           "get": "cast",
+           "from": "an Enchanter, or a researcher",
+           "parts": [
+            {
+             "item": "Pearl",
+             "get": "buy"
+            },
+            {
+             "item": "Poison Vial",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Bundled Ceramic Arrow Shafts",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Set of Ceramic Arrow Vanes",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Small Groove Nocks",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say I am ready to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Counting Shadows"
+  },
+  {
+   "title": "6. Blood for the Cure (Brewing)",
+   "parts": [
+    {
+     "item": "Eron's Geared Jewelry",
+     "make": {
+      "skill": "Jewelry"
+     },
+     "note": "Hand it to Eron.",
+     "parts": [
+      {
+       "item": "Eron's Reconfigured Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Uncut Rubelite",
+       "get": "drop",
+       "where": "many zones"
+      },
+      {
+       "item": "Eron's Tinkered Reconfigurable Jewelry Web",
+       "get": "quest",
+       "from": "Eron Nurwistle",
+       "where": "Dragonscale Hills",
+       "note": "For the nostrum.",
+       "parts": [
+        {
+         "item": "Eron's Bloodfang Nostrum",
+         "make": {
+          "skill": "Brewing",
+          "trivial": 400
+         },
+         "parts": [
+          {
+           "item": "Bloodfang Spider Egg Albumen",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 100
+           },
+           "parts": [
+            {
+             "item": "Bloodfang Spider Egg",
+             "count": 5,
+             "get": "drop",
+             "where": "Bloodmoon Keep",
+             "note": "Spiders, through the hidden tunnel in the jail."
+            }
+           ]
+          },
+          {
+           "item": "Quinine",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 160
+           },
+           "parts": [
+            {
+             "item": "Katuka Bark",
+             "get": "buy"
+            },
+            {
+             "item": "Red Wine",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Soda Water",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 58
+           },
+           "parts": [
+            {
+             "item": "Water Flask",
+             "get": "buy"
+            },
+            {
+             "item": "Soda",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Vodka",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 158
+           },
+           "parts": [
+            {
+             "item": "Bottle",
+             "get": "buy"
+            },
+            {
+             "item": "Short Beer",
+             "get": "buy"
+            },
+            {
+             "item": "Vegetables",
+             "make": {
+              "skill": "Baking",
+              "trivial": 15,
+              "in": "Mixing Bowl"
+             },
+             "parts": [
+              {
+               "item": "Carrot",
+               "get": "buy"
+              },
+              {
+               "item": "Lettuce",
+               "get": "buy"
+              },
+              {
+               "item": "Turnip",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Water Flask",
+             "get": "buy"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say Nostrum to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Blood for the Cure"
+  },
+  {
+   "title": "7. Steamy Revenge (Tailoring)",
+   "parts": [
+    {
+     "item": "Eron's Jewelry",
+     "make": {
+      "skill": "Jewelry"
+     },
+     "note": "Hand it to Eron; he gives it back finished.",
+     "parts": [
+      {
+       "item": "Eron's Geared Jewelry",
+       "tool": true
+      },
+      {
+       "item": "Eron's Threaded Web",
+       "make": {
+        "skill": "Tailoring",
+        "trivial": 400
+       },
+       "parts": [
+        {
+         "item": "Eron's Threaded Web Pattern",
+         "get": "quest",
+         "from": "Eron Nurwistle",
+         "where": "Dragonscale Hills",
+         "note": "For a purple and a yellow faycite and a spool of thread, one at a time.",
+         "tool": true,
+         "parts": [
+          {
+           "item": "Purple Gem Grade Faycite",
+           "count": 2,
+           "get": "drop",
+           "where": "Steam Factory"
+          },
+          {
+           "item": "Yellow Gem Grade Faycite",
+           "count": 2,
+           "get": "drop",
+           "where": "Steam Factory",
+           "note": "Rare."
+          }
+         ]
+        },
+        {
+         "item": "Spool of Energized Brownie Hair Thread",
+         "count": 2,
+         "make": {
+          "skill": "Tailoring",
+          "trivial": 100
+         },
+         "note": "One for the pattern, one for the web. Only in the Steam Factory, standing in the charge under a turbine in the main power room.",
+         "parts": [
+          {
+           "item": "Strand of Brownie Hair",
+           "count": 12,
+           "get": "drop",
+           "where": "Steam Factory",
+           "note": "Brownies."
+          },
+          {
+           "item": "Steam Suit Hydraulic Fluid",
+           "count": 2,
+           "get": "drop",
+           "where": "Steam Factory",
+           "note": "Steam suits."
+          },
+          {
+           "item": "Planar Sewing Kit",
+           "tool": true,
+           "get": "buy",
+           "from": "Tailor Kujen",
+           "where": "Plane of Knowledge"
+          },
+          {
+           "item": "Spool",
+           "count": 2,
+           "make": {
+            "skill": "Smithing",
+            "trivial": 106
+           },
+           "parts": [
+            {
+             "item": "Sandalwood",
+             "count": 2,
+             "get": "buy"
+            },
+            {
+             "item": "Velium Bits",
+             "count": 4,
+             "make": {
+              "skill": "Smithing",
+              "trivial": 21
+             },
+             "parts": [
+              {
+               "item": "Small Piece of Velium",
+               "count": 8,
+               "get": "drop",
+               "where": "Velketor's Labyrinth"
+              },
+              {
+               "item": "Coldain Velium Temper",
+               "count": 4,
+               "get": "buy",
+               "from": "Nimren Stonecutter",
+               "where": "Thurgadin"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Say Thread to Eron Nurwistle at the top of the windmill in Dragonscale Hills.",
+   "task": "Steamy Revenge"
+  }
+ ]
+}

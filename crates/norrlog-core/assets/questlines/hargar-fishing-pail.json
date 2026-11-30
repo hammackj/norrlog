@@ -1,0 +1,52 @@
+{
+ "id": "hargar-fishing-pail",
+ "name": "Hargar Brand Fishing Pail",
+ "about": "Frostfell only: a bag that summons bait. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/pail.htm",
+ "parts": [
+  {
+   "item": "Hargar Brand Fishing Pail",
+   "get": "quest",
+   "from": "Hargar the Velium Chef",
+   "where": "Plane of Knowledge",
+   "note": "Task Frostfell - Fishing for a Feast: hand him four of each fish.",
+   "parts": [
+    {
+     "item": "Dagnor's Bonefish",
+     "count": 4,
+     "get": "fish",
+     "where": "Dagnor's Cauldron",
+     "note": "The island in the lake."
+    },
+    {
+     "item": "Cazic Angler",
+     "count": 4,
+     "get": "fish",
+     "where": "The Feerrott",
+     "note": "The river by the bridge to Cazic-Thule."
+    },
+    {
+     "item": "Golden Eye Salmon",
+     "count": 4,
+     "get": "fish",
+     "where": "Lake Rathetear",
+     "note": "The aviak island."
+    },
+    {
+     "item": "High Pass Carp",
+     "count": 4,
+     "get": "fish",
+     "where": "Highpass Hold",
+     "note": "The inn on the east side."
+    },
+    {
+     "item": "Everfrost Trout",
+     "count": 4,
+     "get": "fish",
+     "where": "Everfrost Peaks",
+     "note": "The hole in the ice south of the Wayfarer camp."
+    }
+   ]
+  }
+ ]
+}

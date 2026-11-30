@@ -93,6 +93,16 @@ pub struct Node {
     /// The task window's name for it, shown as taken or not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<String>,
+    /// A creature to kill: done when the log shows it die in your fight,
+    /// `count` times.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kill: Option<String>,
+    /// A line the game writes only once this is done, such as the Seer's
+    /// "Your soul has formed a bond with the Plane of Time." Matched as a
+    /// piece of any line, case and all. On a heading it finishes the
+    /// heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard: Option<String>,
     /// Another quest line, by id, in place of this node's parts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include: Option<String>,
@@ -143,6 +153,12 @@ impl Node {
         if let Some(a) = &self.achievement {
             return a.clone();
         }
+        if let Some(k) = &self.kill {
+            return format!("Kill {k}");
+        }
+        if let Some(h) = &self.heard {
+            return h.clone();
+        }
         self.include.clone().unwrap_or_default()
     }
 }
@@ -161,6 +177,12 @@ pub struct Questline {
 const SHIPPED: &[&str] = &[
     include_str!("../assets/questlines/artisans-prize.json"),
     include_str!("../assets/questlines/earring-of-the-solstice.json"),
+    include_str!("../assets/questlines/planar-progression.json"),
+    include_str!("../assets/questlines/aid-grimel.json"),
+    include_str!("../assets/questlines/erons-jewelry.json"),
+    include_str!("../assets/questlines/fishermans-companion.json"),
+    include_str!("../assets/questlines/hargar-fishing-pail.json"),
+    include_str!("../assets/questlines/adventurers-stone.json"),
 ];
 
 /// The quest lines that come with the app.
@@ -182,18 +204,97 @@ pub struct Evidence {
     pub skills: HashMap<String, u32>,
     /// Lowercased.
     pub achievements: HashSet<String>,
-    /// Items into the bags (looted, foraged, bought, made), by [`item_key`].
+    /// Items into the bags (looted, foraged, bought, made, caught), by
+    /// [`item_key`]. Like everything item-shaped here, only items a quest
+    /// line names are kept.
     pub got: HashMap<String, u64>,
     pub made: HashMap<String, u64>,
     /// Used up in combines.
     pub used: HashMap<String, u64>,
     /// Handed to an NPC in a completed trade.
     pub gave: HashMap<String, u64>,
+    /// Every move in and out of the bags, with its time: what an inventory
+    /// dump is brought up to date with.
+    pub moves: HashMap<String, Vec<(i64, i64)>>,
+    /// Keep every item, not only those the shipped lines name: for a quest
+    /// line written on the spot, as the tests do.
+    #[serde(skip)]
+    pub keep_all: bool,
     /// Task name, lowercased, to updates seen since it was assigned.
     pub tasks: HashMap<String, u32>,
+    /// Kills of the creatures a quest line names, by [`kill_key`].
+    pub kills: HashMap<String, u32>,
+    /// The confirmation lines a quest line names that have been seen,
+    /// lowercased.
+    pub heard: HashSet<String>,
     /// Offered and not yet traded.
     #[serde(skip)]
     offered: Vec<(String, u64)>,
+}
+
+/// What the shipped quest lines listen for: kills and confirmation lines.
+/// Only these are kept, so a long log does not fill the evidence with every
+/// creature ever killed.
+struct Watched {
+    /// Item keys.
+    items: HashSet<String>,
+    /// Items a quest line marks as a tool, by item key.
+    tools: HashSet<String>,
+    kills: HashSet<String>,
+    /// As the guides write them, with backticks as apostrophes. Matched
+    /// with case: lowercasing every unparsed line of a gigabyte log costs
+    /// more than the lines are worth.
+    heard: Vec<String>,
+}
+
+fn watched() -> &'static Watched {
+    static W: std::sync::OnceLock<Watched> = std::sync::OnceLock::new();
+    W.get_or_init(|| {
+        fn walk(n: &Node, w: &mut Watched) {
+            if let Some(k) = &n.kill {
+                w.kills.insert(kill_key(k));
+            }
+            for i in [&n.item, &n.reward].into_iter().flatten() {
+                w.items.insert(item_key(i));
+            }
+            if let (true, Some(i)) = (n.tool, &n.item) {
+                w.tools.insert(item_key(i));
+            }
+            if let Some(h) = &n.heard {
+                let h = h.trim().replace('`', "'");
+                if !w.heard.contains(&h) {
+                    w.heard.push(h);
+                }
+            }
+            for p in &n.parts {
+                walk(p, w);
+            }
+        }
+        let mut w = Watched {
+            items: HashSet::new(),
+            tools: HashSet::new(),
+            kills: HashSet::new(),
+            heard: Vec::new(),
+        };
+        for q in shipped() {
+            for p in &q.parts {
+                walk(p, &mut w);
+            }
+        }
+        w
+    })
+}
+
+/// A creature's name as matched: lowercased, without an article, and with
+/// the client's backtick read as an apostrophe ("Aerin`Dar").
+pub fn kill_key(name: &str) -> String {
+    let n = name.trim().to_lowercase().replace('`', "'");
+    for a in ["a ", "an ", "the "] {
+        if let Some(rest) = n.strip_prefix(a) {
+            return rest.trim_start().to_string();
+        }
+    }
+    n
 }
 
 /// An item's name as counted: lowercased, without a `+N` grade.
@@ -217,8 +318,14 @@ pub fn skill_key(name: &str) -> String {
 }
 
 impl Evidence {
-    fn add(map: &mut HashMap<String, u64>, item: &str, n: u64) {
-        *map.entry(item_key(item)).or_default() += n;
+    /// Count a move of an item a quest line names; anything else is dropped.
+    fn moved(&mut self, at: i64, item: &str, n: i64) -> Option<String> {
+        let k = item_key(item);
+        if !self.keep_all && !watched().items.contains(&k) {
+            return None;
+        }
+        self.moves.entry(k.clone()).or_default().push((at, n));
+        Some(k)
     }
 
     pub fn on_skill(&mut self, skill: &str, value: u32) {
@@ -240,26 +347,89 @@ impl Evidence {
         }
     }
 
-    pub fn on_got(&mut self, item: &str, n: u64) {
-        Self::add(&mut self.got, item, n);
+    pub fn on_got(&mut self, at: i64, item: &str, n: u64) {
+        if let Some(k) = self.moved(at, item, n as i64) {
+            *self.got.entry(k).or_default() += n;
+        }
     }
 
-    pub fn on_made(&mut self, item: &str) {
-        Self::add(&mut self.made, item, 1);
-        Self::add(&mut self.got, item, 1);
+    /// A combine made it. A combine also hands back its tools with the same
+    /// line, so a tool already had is not made again: one character's log
+    /// "made" sixteen Smithy Hammers that way.
+    pub fn on_made(&mut self, at: i64, item: &str) {
+        let k = item_key(item);
+        let had = self.got.get(&k).copied().unwrap_or(0) > 0;
+        let tool =
+            watched().tools.contains(&k) || crate::recipe::RecipeBook::embedded().is_tool(item);
+        if had && tool {
+            return;
+        }
+        if let Some(k) = self.moved(at, item, 1) {
+            *self.made.entry(k.clone()).or_default() += 1;
+            *self.got.entry(k).or_default() += 1;
+        }
     }
 
-    pub fn on_used(&mut self, item: &str, n: u64) {
-        Self::add(&mut self.used, item, n);
+    pub fn on_used(&mut self, at: i64, item: &str, n: u64) {
+        if let Some(k) = self.moved(at, item, -(n as i64)) {
+            *self.used.entry(k).or_default() += n;
+        }
+    }
+
+    /// Sold to a merchant: one, as the client writes a sale.
+    pub fn on_sold(&mut self, at: i64, item: &str) {
+        self.moved(at, item, -1);
     }
 
     pub fn on_offer(&mut self, item: &str, n: u64) {
         self.offered.push((item.to_string(), n));
     }
 
-    pub fn on_trade_complete(&mut self) {
+    pub fn on_trade_complete(&mut self, at: i64) {
         for (item, n) in std::mem::take(&mut self.offered) {
-            Self::add(&mut self.gave, &item, n);
+            if let Some(k) = self.moved(at, &item, -(n as i64)) {
+                *self.gave.entry(k).or_default() += n;
+            }
+        }
+    }
+
+    /// Something died in your fight.
+    pub fn on_kill(&mut self, victim: &str) {
+        let k = kill_key(victim);
+        if watched().kills.contains(&k) {
+            *self.kills.entry(k).or_default() += 1;
+        }
+    }
+
+    /// A line no rule turned into anything more specific, or chat: the
+    /// confirmation lines are matched here, and a fish caught is an item in
+    /// the bags.
+    pub fn on_line(&mut self, at: i64, raw: &str) {
+        let msg = raw.split_once("] ").map_or(raw, |(_, m)| m).trim();
+        if let Some(fish) = msg
+            .strip_prefix("You caught ")
+            .and_then(|f| f.strip_suffix('!'))
+        {
+            let fish = fish
+                .strip_prefix("a ")
+                .or_else(|| fish.strip_prefix("an "))
+                .unwrap_or(fish);
+            self.on_got(at, fish, 1);
+            return;
+        }
+        let w = watched();
+        if w.heard.is_empty() {
+            return;
+        }
+        let msg: std::borrow::Cow<str> = if msg.contains('`') {
+            msg.replace('`', "'").into()
+        } else {
+            msg.into()
+        };
+        for h in &w.heard {
+            if msg.contains(h.as_str()) {
+                self.heard.insert(h.to_lowercase());
+            }
         }
     }
 
@@ -401,6 +571,9 @@ pub struct QuestlineReport {
 pub struct Extra {
     /// Item key to count held, from inventory dumps.
     pub held: Option<HashMap<String, u64>>,
+    /// When the newest dump was written, as a log timestamp: moves after it
+    /// are added to what it says.
+    pub held_at: Option<i64>,
     pub bags_age_seconds: Option<u64>,
     /// Line ids ticked by hand.
     pub ticked: BTreeSet<String>,
@@ -420,20 +593,29 @@ impl Eval<'_> {
         map.get(k).copied().unwrap_or(0)
     }
 
-    /// What there is of an item to hand out: what is held now, or what the
-    /// log says came in and did not go into a combine, whichever is more. A
-    /// dump can be old, and a log can start after the item was had.
+    /// What there is of an item to hand out. With an inventory dump, what
+    /// it held, brought up to date by the moves the log shows since it was
+    /// written. Without one, what the log shows coming in less what it shows
+    /// going out (into combines, to merchants, to NPCs) -- which overcounts
+    /// what was destroyed, banked on another character or traded away, and
+    /// is why a dump is asked for.
     fn available(&mut self, k: &str) -> u64 {
         if let Some(n) = self.pool.get(k) {
             return *n;
         }
-        let held = self
-            .extra
-            .held
-            .as_ref()
-            .map_or(0, |h| h.get(k).copied().unwrap_or(0));
-        let kept = Self::of(&self.ev.got, k).saturating_sub(Self::of(&self.ev.used, k));
-        let n = held.max(kept);
+        let moves = self.ev.moves.get(k).map(Vec::as_slice).unwrap_or(&[]);
+        let n = match &self.extra.held {
+            Some(h) => {
+                let since = self.extra.held_at.unwrap_or(i64::MAX);
+                let after: i64 = moves
+                    .iter()
+                    .filter(|(t, _)| *t > since)
+                    .map(|(_, d)| d)
+                    .sum();
+                (h.get(k).copied().unwrap_or(0) as i64 + after).max(0) as u64
+            }
+            None => moves.iter().map(|(_, d)| d).sum::<i64>().max(0) as u64,
+        };
         self.pool.insert(k.to_string(), n);
         n
     }
@@ -490,8 +672,10 @@ impl Eval<'_> {
                 let why = (take > 0).then(|| {
                     if made > 0 {
                         format!("made {made}")
-                    } else {
+                    } else if self.extra.held.is_some() {
                         "in hand".to_string()
+                    } else {
+                        "got, by the log".to_string()
                     }
                 });
                 (take, why)
@@ -532,6 +716,27 @@ impl Eval<'_> {
             return s;
         }
 
+        if let Some(k) = &n.kill {
+            s.kind = "kill".into();
+            let killed = self.ev.kills.get(&kill_key(k)).copied().unwrap_or(0);
+            s.have = if covered || ticked {
+                n.count
+            } else {
+                killed.min(n.count)
+            };
+            s.done = s.have >= n.count;
+            s.status = if ticked {
+                Some("ticked".into())
+            } else if killed > 0 {
+                Some(format!("killed {killed}×"))
+            } else {
+                None
+            };
+            s.leaves_done = s.done as u32;
+            s.leaves = 1;
+            return s;
+        }
+
         if let (Some(skill), Some(level)) = (&n.skill, n.level) {
             s.kind = "skill".into();
             let now = self.skill(skill);
@@ -564,8 +769,15 @@ impl Eval<'_> {
                     .as_ref()
                     .is_some_and(|h| h.get(&k).is_some_and(|n| *n > 0))
         });
-        let finished = covered || ticked || earned || rewarded;
-        s.kind = if n.title.is_some() || n.include.is_some() {
+        let heard = n.heard.as_ref().is_some_and(|h| {
+            self.ev
+                .heard
+                .contains(&h.trim().replace('`', "'").to_lowercase())
+        });
+        let finished = covered || ticked || earned || rewarded || heard;
+        s.kind = if n.heard.is_some() && n.parts.is_empty() && n.include.is_none() {
+            "heard".into()
+        } else if n.title.is_some() || n.include.is_some() {
             "step".into()
         } else {
             "achievement".into()
@@ -598,6 +810,8 @@ impl Eval<'_> {
             Some("achievement earned".into())
         } else if rewarded {
             Some(format!("have {}", n.reward.as_deref().unwrap_or_default()))
+        } else if heard {
+            Some("confirmed in the log".into())
         } else {
             None
         };
@@ -652,13 +866,17 @@ impl Eval<'_> {
     }
 }
 
+/// Whether a heading's parts finish it. Optional lines do not hold it back,
+/// unless optional lines are all it has.
 fn all_done(any: bool, parts: &[LineState]) -> bool {
-    let mut needed = parts.iter().filter(|p| !p.optional);
     if any {
-        parts.iter().any(|p| p.done)
-    } else {
-        needed.all(|p| p.done)
+        return parts.iter().any(|p| p.done);
     }
+    let mut needed = parts.iter().filter(|p| !p.optional).peekable();
+    if needed.peek().is_none() {
+        return !parts.is_empty() && parts.iter().all(|p| p.done);
+    }
+    needed.all(|p| p.done)
 }
 
 fn leaves(parts: &[LineState]) -> (u32, u32) {
@@ -704,10 +922,10 @@ pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) 
     // One row per item and source, summed.
     let mut needs: Vec<Need> = Vec::new();
     for n in e.needs {
-        match needs
-            .iter_mut()
-            .find(|m| item_key(&m.item) == item_key(&n.item) && m.get == n.get && m.zone == n.zone)
-        {
+        match needs.iter_mut().find(|m| {
+            item_key(&m.item) == item_key(&n.item)
+                && (m.tool || n.tool || (m.get == n.get && m.zone == n.zone))
+        }) {
             Some(m) if m.tool || n.tool => {
                 m.tool = true;
                 m.count = m.count.max(n.count);
@@ -808,8 +1026,11 @@ mod tests {
     #[test]
     fn one_item_in_hand_ticks_one_line_of_it() {
         let q = q(CAKE);
-        let mut ev = Evidence::default();
-        ev.on_made("Celestial Essence");
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
+        ev.on_made(0, "Celestial Essence");
         let r = evaluate(&q, &[], &ev, &Extra::default());
         let cake = find(&r.parts, "Cake");
         let ess: Vec<_> = cake
@@ -830,12 +1051,15 @@ mod tests {
     #[test]
     fn a_made_item_stands_for_its_parts_and_a_tool_is_not_used_up() {
         let q = q(CAKE);
-        let mut ev = Evidence::default();
-        ev.on_got("Celestial Solvent", 2);
-        ev.on_got("Scent of Marr", 2);
-        ev.on_got("Smithy Hammer", 1);
-        ev.on_got("Spoon", 1);
-        ev.on_got("Lizard Egg", 1);
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
+        ev.on_got(0, "Celestial Solvent", 2);
+        ev.on_got(0, "Scent of Marr", 2);
+        ev.on_got(0, "Smithy Hammer", 1);
+        ev.on_got(0, "Spoon", 1);
+        ev.on_got(0, "Lizard Egg", 1);
         let r = evaluate(&q, &[], &ev, &Extra::default());
         let cake = find(&r.parts, "Cake");
         assert!(!cake.done);
@@ -850,7 +1074,7 @@ mod tests {
             r.needs
         );
 
-        ev.on_made("Cake");
+        ev.on_made(0, "Cake");
         let r = evaluate(&q, &[], &ev, &Extra::default());
         let cake = find(&r.parts, "Cake");
         assert!(cake.done && cake.parts.iter().all(|p| p.done));
@@ -863,7 +1087,10 @@ mod tests {
     #[test]
     fn skills_come_from_skill_ups_and_tradeskill_achievements() {
         let q = q(CAKE);
-        let mut ev = Evidence::default();
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
         ev.on_skill("Baking", 212);
         let r = evaluate(&q, &[], &ev, &Extra::default());
         let b = find(&r.parts, "Baking 250");
@@ -880,7 +1107,10 @@ mod tests {
     #[test]
     fn an_achievement_finishes_its_heading_and_ticks_are_kept_by_id() {
         let q = q(CAKE);
-        let mut ev = Evidence::default();
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
         ev.on_achievement("Earring of the Solstice");
         let r = evaluate(&q, &[], &ev, &Extra::default());
         let e = find(&r.parts, "Earring");
@@ -895,9 +1125,12 @@ mod tests {
     #[test]
     fn a_turn_in_counts_and_held_items_beat_an_old_log() {
         let q = q(CAKE);
-        let mut ev = Evidence::default();
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
         ev.on_offer("Earring of the Solstice", 1);
-        ev.on_trade_complete();
+        ev.on_trade_complete(0);
         let r = evaluate(&q, &[], &ev, &Extra::default());
         assert_eq!(
             find(&r.parts, "Earring of the Solstice").status.as_deref(),
@@ -914,6 +1147,42 @@ mod tests {
             .iter()
             .filter(|p| p.label == "Celestial Essence")
             .all(|p| p.done));
+    }
+
+    #[test]
+    fn kills_confirmation_lines_and_fish_tick_the_flags() {
+        let all = shipped();
+        let pop = all.iter().find(|q| q.id == "planar-progression").unwrap();
+        let mut ev = Evidence {
+            keep_all: true,
+            ..Default::default()
+        };
+        ev.on_kill("Grummus");
+        ev.on_kill("a moss snake");
+        ev.on_kill("Aerin`Dar");
+        ev.on_line(
+             0,
+            "[Mon Nov 30 10:00:00 2026] Seer Mal Nae`Shi says, 'Your soul has formed a bond with \
+             the Plane of Time. You can now pass through the portal in the Plane of Tranquility safely.'",
+        );
+        ev.on_line(
+            0,
+            "[Mon Nov 30 10:00:00 2026] You caught a Dragonscale Bullhead!",
+        );
+        ev.on_line(0, "[Mon Nov 30 10:00:00 2026] You caught something...");
+        assert_eq!(ev.kills.len(), 2, "only the creatures a quest line names");
+        let r = evaluate(pop, all, &ev, &Extra::default());
+        assert!(find(&r.parts, "2. Plane of Disease: Grummus").done);
+        let valor = find(&r.parts, "4. Plane of Valor: Aerin'Dar");
+        assert!(!valor.done, "the projection hail is still to do");
+        assert_eq!(
+            find(&valor.parts, "Kill Aerin`Dar").status.as_deref(),
+            Some("killed 1×")
+        );
+        let time = find(&r.parts, "23. The Plane of Time");
+        assert!(time.done);
+        assert_eq!(time.status.as_deref(), Some("confirmed in the log"));
+        assert_eq!(ev.got.get("dragonscale bullhead"), Some(&1));
     }
 
     #[test]

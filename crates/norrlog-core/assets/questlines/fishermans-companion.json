@@ -1,0 +1,83 @@
+{
+ "id": "fishermans-companion",
+ "name": "Fisherman's Companion",
+ "about": "A fishing pole summoner, worth having on the way to Fishing 200. Written from Bonzz's guide.",
+ "source": "https://bonzz.com/fisherman.htm",
+ "parts": [
+  {
+   "item": "Fisherman's Companion",
+   "get": "quest",
+   "from": "Ramos Jerwan",
+   "where": "Plane of Knowledge",
+   "note": "Hand him the four bones.",
+   "parts": [
+    {
+     "item": "Nightmare Cichlid Bones",
+     "count": 2,
+     "make": {
+      "skill": "Fishing",
+      "trivial": 182,
+      "in": "Tackle Box"
+     },
+     "parts": [
+      {
+       "item": "Nightmare Cichlid",
+       "count": 2,
+       "get": "fish",
+       "where": "Plane of Nightmare"
+      },
+      {
+       "item": "Roots",
+       "count": 2,
+       "get": "forage",
+       "where": "Plane of Knowledge"
+      },
+      {
+       "item": "Filleting Knife",
+       "tool": true
+      },
+      {
+       "item": "Celandine Herb",
+       "count": 2,
+       "get": "buy",
+       "from": "Severg O'Danos"
+      }
+     ]
+    },
+    {
+     "item": "Valorian Discus Bones",
+     "count": 2,
+     "make": {
+      "skill": "Fishing",
+      "trivial": 182,
+      "in": "Tackle Box"
+     },
+     "parts": [
+      {
+       "item": "Valorian Discus",
+       "count": 2,
+       "get": "fish",
+       "where": "Plane of Valor"
+      },
+      {
+       "item": "Roots",
+       "count": 2,
+       "get": "forage",
+       "where": "Plane of Knowledge"
+      },
+      {
+       "item": "Filleting Knife",
+       "tool": true
+      },
+      {
+       "item": "Celandine Herb",
+       "count": 2,
+       "get": "buy",
+       "from": "Severg O'Danos"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -2744,6 +2744,13 @@ async fn questlines(State(s): State<AppState>, Query(q): Query<QuestlineQuery>) 
         if !read.is_empty() {
             extra.held = Some(bag_counts(&read));
             extra.bags_age_seconds = seen.first().and_then(|b| b.age_seconds);
+            extra.held_at = extra.bags_age_seconds.and_then(|age| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .ok()?
+                    .as_secs();
+                Some(now.saturating_sub(age) as i64)
+            });
         }
     }
     let report = questline::evaluate(line, all, &evidence, &extra);

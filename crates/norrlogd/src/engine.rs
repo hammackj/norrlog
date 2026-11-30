@@ -5290,8 +5290,15 @@ mod tests {
                 "[Tue Jul 28 14:00:01 2026] You have fashioned the items together to create something new: Celestial Essence.",
                 "[Tue Jul 28 14:00:05 2026] You have completed achievement: Brewing (250)",
                 "[Tue Jul 28 14:00:09 2026] You have completed achievement: Earring of the Solstice",
+                "[Tue Jul 28 14:01:00 2026] You have entered Plane of Disease.",
+                "[Tue Jul 28 14:01:10 2026] You hit Grummus for 500 points of damage.",
+                "[Tue Jul 28 14:01:12 2026] You have slain Grummus!",
+                "[Tue Jul 28 14:02:00 2026] You caught a Nightmare Cichlid!",
             ],
         );
+        let ev = e.questline_evidence();
+        assert_eq!(ev.kills.get("grummus"), Some(&1));
+        assert_eq!(ev.got.get("nightmare cichlid"), Some(&1));
         let all = shipped();
         let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
         let r = evaluate(prize, all, &e.questline_evidence(), &Extra::default());
