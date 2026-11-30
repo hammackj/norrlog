@@ -103,6 +103,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/sky", get(sky).post(define_sky_quest))
         .route("/api/questlines", get(questlines))
         .route("/api/questlines/tick", post(questline_tick))
+        .route("/api/questlines/here", get(questlines_here))
         .route("/api/wiki", get(wiki))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
@@ -2731,34 +2732,89 @@ async fn questlines(State(s): State<AppState>, Query(q): Query<QuestlineQuery>) 
     else {
         return api_error(StatusCode::NOT_FOUND, "no such quest line");
     };
-    let (evidence, ticked) = {
-        let e = s.engine.locked("engine");
-        (e.questline_evidence(), e.questline_ticks())
-    };
-    let mut extra = questline::Extra {
-        ticked,
-        ..Default::default()
-    };
-    if let Some(ids) = &s.ids {
-        let (_, read, seen) = my_dumps(&s, ids);
-        if !read.is_empty() {
-            extra.held = Some(bag_counts(&read));
-            extra.bags_age_seconds = seen.first().and_then(|b| b.age_seconds);
-            extra.held_at = extra.bags_age_seconds.and_then(|age| {
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .ok()?
-                    .as_secs();
-                Some(now.saturating_sub(age) as i64)
-            });
-        }
-    }
+    let (evidence, extra) = questline_inputs(&s);
     let report = questline::evaluate(line, all, &evidence, &extra);
     Json(norrlog_api::QuestlineReply {
         questlines: all.iter().map(|l| (l.id.clone(), l.name.clone())).collect(),
         report,
     })
     .into_response()
+}
+
+#[derive(Deserialize)]
+struct HereQuery {
+    #[serde(default)]
+    zone: Option<String>,
+}
+
+async fn questlines_here(State(s): State<AppState>, Query(q): Query<HereQuery>) -> Response {
+    use norrlog_core::questline;
+    let zone = q
+        .zone
+        .filter(|z| !z.trim().is_empty())
+        .or_else(|| s.engine.locked("engine").zone_place());
+    let (evidence, extra) = questline_inputs(&s);
+    let items = zone
+        .as_deref()
+        .map(|z| questline::needs_in(questline::shipped(), &evidence, &extra, z))
+        .unwrap_or_default();
+    Json(norrlog_api::QuestlineHere { zone, items }).into_response()
+}
+
+/// The log's evidence, the hand ticks, and what the newest dumps hold.
+fn questline_inputs(
+    s: &AppState,
+) -> (
+    norrlog_core::questline::Evidence,
+    norrlog_core::questline::Extra,
+) {
+    let (evidence, ticked, newest) = {
+        let e = s.engine.locked("engine");
+        (
+            e.questline_evidence(),
+            e.questline_ticks(),
+            e.last_timestamp(),
+        )
+    };
+    let mut extra = norrlog_core::questline::Extra {
+        ticked,
+        ..Default::default()
+    };
+    if let Some(ids) = &s.ids {
+        let (_, read, seen) = my_dumps(s, ids);
+        if !read.is_empty() {
+            extra.held = Some(bag_counts(&read));
+            extra.bags_age_seconds = seen.first().and_then(|b| b.age_seconds);
+            // When the dump was written, in the log's clock: the client
+            // writes local time with no zone on it, so a file's time is out
+            // by the zone. The log file's own time is when its newest line
+            // was written, which measures the zone to the quarter hour.
+            let unix = |t: std::time::SystemTime| {
+                t.duration_since(std::time::UNIX_EPOCH)
+                    .ok()
+                    .map(|d| d.as_secs() as i64)
+            };
+            let zone = std::fs::metadata(&s.log_path)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(unix)
+                .filter(|_| newest > 0)
+                .map_or(0, |written| log_zone_offset(newest, written));
+            extra.held_at = extra.bags_age_seconds.and_then(|age| {
+                let now = unix(std::time::SystemTime::now())?;
+                Some(now - age as i64 + zone)
+            });
+        }
+    }
+    (evidence, extra)
+}
+
+/// The log's clock less the machine's, to the nearest quarter hour (every
+/// time zone is a whole quarter hour off UTC), from the newest line's time
+/// and when the file was last written.
+fn log_zone_offset(newest_line: i64, file_written: i64) -> i64 {
+    const Q: i64 = 15 * 60;
+    (newest_line - file_written + Q / 2).div_euclid(Q) * Q
 }
 
 /// How many of each item the dumps hold, bank included, by
@@ -3098,6 +3154,20 @@ type QueryMap = HashMap<String, String>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_log_clock_is_out_by_whole_quarter_hours() {
+        // Written at 15:20:03 UTC; the line says 10:20:00, five hours behind.
+        assert_eq!(
+            log_zone_offset(1_000_000 - 5 * 3600 - 3, 1_000_000),
+            -5 * 3600
+        );
+        assert_eq!(
+            log_zone_offset(1_000_000 + 5 * 3600 + 1800 + 40, 1_000_000),
+            5 * 3600 + 1800
+        );
+        assert_eq!(log_zone_offset(1_000_000 - 2, 1_000_000), 0);
+    }
 
     #[test]
     fn bag_counts_sum_stacks_and_fold_grades() {

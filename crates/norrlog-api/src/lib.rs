@@ -1637,3 +1637,12 @@ pub struct QuestlineTick {
     pub line: String,
     pub on: bool,
 }
+
+/// `GET /api/questlines/here`: what the quest lines still want from the zone
+/// you are in (or `?zone=`), for the overlay's "Quest items here".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QuestlineHere {
+    /// The place, as the client named it; `None` before the log says.
+    pub zone: Option<String>,
+    pub items: Vec<Need>,
+}

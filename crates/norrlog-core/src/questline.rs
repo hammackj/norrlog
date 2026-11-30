@@ -515,7 +515,11 @@ pub struct LineState {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Need {
     pub item: String,
+    /// Still to get.
     pub count: u32,
+    /// Already got toward it, so a row can read "3 / 14".
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub have: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub get: Option<String>,
     #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
@@ -703,6 +707,7 @@ impl Eval<'_> {
                 self.needs.push(Need {
                     item: item.clone(),
                     count: n.count - s.have,
+                    have: s.have,
                     get: n.get.clone(),
                     zone: n.zone.clone(),
                     from: n.from.clone(),
@@ -902,6 +907,62 @@ fn slug(s: &str) -> String {
     out
 }
 
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// A place as matched: lowercased, without a leading "the", and without
+/// what follows a comma. The client writes "The Plane of Knowledge" and
+/// "Doomfire, the Burning Lands"; the guides write "Plane of Knowledge" and
+/// "Doomfire".
+pub fn place_key(name: &str) -> String {
+    let n = name.trim().to_lowercase();
+    let n = n.split(',').next().unwrap_or_default().trim();
+    n.strip_prefix("the ").unwrap_or(n).trim().to_string()
+}
+
+/// Whether a guide's "where" names this zone. A guide can name two ("Halls
+/// of Honor or Plane of Valor"); a vague one ("most planar zones") names
+/// none.
+pub fn found_in(guide: &str, zone: &str) -> bool {
+    let here = place_key(zone);
+    !here.is_empty() && guide.split(" or ").any(|g| place_key(g) == here)
+}
+
+/// The quest lines no other one includes: evaluating these covers them all,
+/// each once.
+pub fn roots(all: &[Questline]) -> Vec<&Questline> {
+    fn includes(n: &Node, out: &mut HashSet<String>) {
+        if let Some(i) = &n.include {
+            out.insert(i.clone());
+        }
+        for p in &n.parts {
+            includes(p, out);
+        }
+    }
+    let mut inc = HashSet::new();
+    for q in all {
+        for p in &q.parts {
+            includes(p, &mut inc);
+        }
+    }
+    all.iter().filter(|q| !inc.contains(&q.id)).collect()
+}
+
+/// What is still to get in one zone, across every quest line.
+pub fn needs_in(all: &[Questline], ev: &Evidence, extra: &Extra, zone: &str) -> Vec<Need> {
+    let mut out: Vec<Need> = Vec::new();
+    for q in roots(all) {
+        for n in evaluate(q, all, ev, extra).needs {
+            let here = n.zone.as_deref().is_some_and(|z| found_in(z, zone));
+            if here && !out.iter().any(|m| item_key(&m.item) == item_key(&n.item)) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
 /// Evaluate a quest line against what the log and the bags say.
 pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) -> QuestlineReport {
     let mut e = Eval {
@@ -929,8 +990,12 @@ pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) 
             Some(m) if m.tool || n.tool => {
                 m.tool = true;
                 m.count = m.count.max(n.count);
+                m.have = m.have.max(n.have);
             }
-            Some(m) => m.count += n.count,
+            Some(m) => {
+                m.count += n.count;
+                m.have += n.have;
+            }
             None => needs.push(n),
         }
     }
@@ -1147,6 +1212,63 @@ mod tests {
             .iter()
             .filter(|p| p.label == "Celestial Essence")
             .all(|p| p.done));
+    }
+
+    #[test]
+    fn a_trophy_in_the_bags_ticks_its_skill_at_any_stage() {
+        let all = shipped();
+        let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
+        let held: HashMap<String, u64> = [("journeyman baker trophy", 1), ("brewmaster's mug", 1)]
+            .into_iter()
+            .map(|(k, n)| (k.to_string(), n))
+            .collect();
+        let extra = Extra {
+            held: Some(held),
+            ..Default::default()
+        };
+        let r = evaluate(prize, all, &Evidence::default(), &extra);
+        let step = find(&r.parts, "2. Trophies");
+        assert!(find(&step.parts, "Baking trophy").done);
+        assert!(find(&step.parts, "Brewing trophy").done);
+        assert!(!find(&step.parts, "Fletching trophy").done);
+        assert!(
+            find(&r.parts, "12. A trophy at level 7").done,
+            "the maxed mug is not used up by step 2"
+        );
+        assert!(
+            r.needs.iter().all(|n| !n.item.ends_with(" Trophy")),
+            "the stages are alternatives, not a shopping list"
+        );
+    }
+
+    #[test]
+    fn a_zone_lists_what_is_still_to_get_there() {
+        assert!(found_in("Plane of Knowledge", "The Plane of Knowledge"));
+        assert!(found_in("Doomfire", "Doomfire, the Burning Lands"));
+        assert!(found_in(
+            "Halls of Honor or Plane of Valor",
+            "Plane of Valor"
+        ));
+        assert!(found_in(
+            "Reef of Coirnav or the Buried Sea",
+            "The Buried Sea"
+        ));
+        assert!(!found_in("most planar zones", "Plane of Valor"));
+        assert!(!found_in("Plane of Valor", ""));
+
+        let all = shipped();
+        assert_eq!(
+            roots(all).iter().map(|q| q.id.as_str()).collect::<Vec<_>>(),
+            ["artisans-prize"]
+        );
+        let mut ev = Evidence::default();
+        ev.on_got(0, "Twitching Soot", 3);
+        let here = needs_in(all, &ev, &Extra::default(), "The Mechamatic Guardian");
+        let soot = here.iter().find(|n| n.item == "Twitching Soot").unwrap();
+        assert_eq!((soot.have, soot.count), (3, 11));
+        assert!(here
+            .iter()
+            .all(|n| n.zone.as_deref() == Some("The Mechamatic Guardian")));
     }
 
     #[test]

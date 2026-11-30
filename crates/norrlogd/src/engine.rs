@@ -821,6 +821,11 @@ impl Engine {
         self.clock_offset
     }
 
+    /// The newest line's time, in the log's clock; 0 before any line.
+    pub fn last_timestamp(&self) -> i64 {
+        self.last_timestamp
+    }
+
     /// The current zone as a place name; see `Snapshot::zone_place`.
     pub fn zone_place(&self) -> Option<String> {
         self.tracker

@@ -7,7 +7,8 @@
  *   ?panels=meter,buffs   panels: meter, dps, outgoing, xp, heals, taken,
  *                                 incoming, auras, buffs, debuffs, others,
  *                                 fct (floating combat text), motes,
- *                                 charm, sky, apps (wanted is an alias)
+ *                                 charm, sky, collect (quest items in
+ *                                 this zone), apps (wanted is an alias)
  *   ?rows=6               max meter rows (applies to each meter panel)
  *   ?buffs=8              max buff timers
  *   ?scale=1.25           zoom, for high-resolution captures
@@ -130,6 +131,9 @@
     charmRows: document.getElementById("charm-rows"),
     appPanels: document.getElementById("app-panels"),
     skyPanel: document.getElementById("sky-panel"),
+    collectPanel: document.getElementById("collect-panel"),
+    collectMeta: document.getElementById("collect-meta"),
+    collectRows: document.getElementById("collect-rows"),
     skyMeta: document.getElementById("sky-meta"),
     skyRows: document.getElementById("sky-rows"),
     status: document.getElementById("status"),
@@ -448,6 +452,52 @@
   if (opt.panels.includes("sky")) {
     pollSky();
     setInterval(pollSky, SKY_POLL_MS);
+  }
+
+  /* Quest items here: what the quest lines still want from the zone you
+   * are in, with how many you have. Hidden when the zone has nothing to
+   * give. Ten seconds: a drop shows up about as fast as you look for it. */
+  const COLLECT_POLL_MS = 10000;
+
+  function collectSource(n) {
+    const get = !n.get || n.get === "drop" ? "drop" : n.get === "ground" ? "on the ground" : n.get;
+    return n.from ? `${get}: ${n.from}` : get;
+  }
+
+  async function pollCollect() {
+    try {
+      const r = await fetch("/api/questlines/here");
+      if (!r.ok) return;
+      const d = await r.json();
+      const items = d.items || [];
+      el.collectPanel.classList.toggle("hidden", items.length === 0);
+      if (!items.length) return;
+      el.collectMeta.textContent = `${d.zone} · ${items.length} to get`;
+      const shown = Math.max(1, opt.rows);
+      el.collectRows.innerHTML =
+        items
+          .slice(0, shown)
+          .map((n) => {
+            const have = n.have || 0;
+            const total = Math.max(1, have + (n.count || 0));
+            return `<div class="row you" style="--share:${(100 * have) / total}%">
+            <span class="name">${esc(n.item)}</span>
+            <span class="nums"><span class="dmg">${esc(collectSource(n))}</span>
+              <span class="dps">${have} / ${total}</span></span>
+          </div>`;
+          })
+          .join("") +
+        (items.length > shown
+          ? `<div class="row"><span class="name reward">and ${items.length - shown} more</span></div>`
+          : "");
+    } catch (e) {
+      /* daemon busy or restarting; try again next tick */
+    }
+  }
+
+  if (opt.panels.includes("collect")) {
+    pollCollect();
+    setInterval(pollCollect, COLLECT_POLL_MS);
   }
 
   /* Panels other apps put up: the overlay's extension slot.

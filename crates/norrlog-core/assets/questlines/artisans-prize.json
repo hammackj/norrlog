@@ -69,39 +69,545 @@
    "note": "From skill 50: Event Coordinator Baublie Diggs in West Freeport gives a task for the skill you name, at the tier your skill is at. Make what the task window lists, give one of each to Judge Marion Teld'Mare beside him for a scorecard, and the scorecard to Diggs for the trophy. Tick each once you have it; level 7 comes in step 12.",
    "parts": [
     {
-     "title": "Baking trophy"
+     "title": "Baking trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Baker Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Denmother's Rolling Pin",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Brewing trophy"
+     "title": "Brewing trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Brewer Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Brewmaster's Mug",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Fletching trophy"
+     "title": "Fletching trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Fletcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Fletcher's Arrow",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Jewelry trophy"
+     "title": "Jewelry trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Jeweler Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Intricate Jewelers Glass",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Pottery trophy"
+     "title": "Pottery trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Potter Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Clay Flinger's Loop",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Research trophy"
+     "title": "Research trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Researcher Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Ethereal Quill",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Smithing trophy"
+     "title": "Smithing trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Smith Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Blacksmith's Adamantine Hammer",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
-     "title": "Tailoring trophy"
+     "title": "Tailoring trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Tailor Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Mystical Bolt",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ]
     },
     {
      "title": "Alchemy trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Alchemist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Mundunugu Medicine Stick",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ],
      "optional": true
     },
     {
      "title": "Poison trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Toxicologist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Peerless Pestle",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ],
      "optional": true
     },
     {
      "title": "Tinkering trophy",
+     "any": true,
+     "parts": [
+      {
+       "item": "Beginner Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Apprentice Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Freshman Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Journeyman Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Expert Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Master Mechanist Trophy",
+       "get": "quest",
+       "optional": true,
+       "tool": true
+      },
+      {
+       "item": "Hovering Contraption",
+       "get": "quest",
+       "optional": true,
+       "tool": true,
+       "note": "Level 7: held, it ticks step 12 as well."
+      }
+     ],
      "optional": true
     }
    ]

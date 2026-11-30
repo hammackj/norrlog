@@ -411,6 +411,8 @@ pub struct OverlayView {
     charm: Option<Value>,
     incoming: Option<Value>,
     sky: Option<Value>,
+    /// `/api/questlines/here`: what the quest lines want from this zone.
+    collect: Option<Value>,
     apps: Vec<Value>,
     session: Option<Value>,
     dps: Dps,
@@ -587,6 +589,7 @@ impl OverlayView {
             charm: None,
             incoming: None,
             sky: None,
+            collect: None,
             apps: Vec::new(),
             session: None,
             dps: Dps::default(),
@@ -712,6 +715,11 @@ impl OverlayView {
                     .and_then(Value::as_array)
                     .cloned()
                     .unwrap_or_default();
+            });
+        }
+        if o.has("collect") && n.is_multiple_of(10) {
+            self.fetch("/api/questlines/here".into(), cx, |me, v| {
+                me.collect = Some(v)
             });
         }
         if o.has("sky") && n.is_multiple_of(20) && crate::features::sky_tracked() {
@@ -918,7 +926,7 @@ impl OverlayView {
         // The page's fixed order, whatever order `panels=` names them in.
         for p in [
             "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "class", "fct", "charm", "apps", "sky",
+            "debuffs", "others", "buffs", "class", "fct", "charm", "apps", "sky", "collect",
         ] {
             // Motes and Sky are Legends'; live EverQuest has neither.
             if !o.has(p) || !crate::features::panel_shown(p) {
@@ -956,6 +964,7 @@ impl OverlayView {
                 "incoming" => self.incoming_panel(),
                 "apps" => self.app_panels(),
                 "sky" => self.sky_panel(),
+                "collect" => self.collect_panel(),
                 _ => None,
             };
             if let Some(el) = el {
@@ -1873,6 +1882,46 @@ impl OverlayView {
         Some(panel("Sky turn-ins ready".into(), Some(meta), false, rows))
     }
 
+    /// `pollCollect`: what the quest lines still want from the zone you are
+    /// in, with how many you have. Hidden when the zone has nothing to give.
+    fn collect_panel(&self) -> Option<Div> {
+        let d = self.collect.as_ref()?;
+        let items = d.get("items").and_then(Value::as_array)?;
+        if items.is_empty() {
+            return None;
+        }
+        let meta = format!("{} · {} to get", s(d, "zone"), items.len());
+        let shown = self.opts.rows.max(1);
+        let mut rows: Vec<AnyElement> = items
+            .iter()
+            .take(shown)
+            .map(|n| {
+                let have = n.get("have").and_then(Value::as_u64).unwrap_or(0);
+                let left = n.get("count").and_then(Value::as_u64).unwrap_or(0);
+                let total = (have + left).max(1);
+                bar_row(
+                    div()
+                        .text_color(gpui::rgb(TEXT))
+                        .child(s(n, "item").to_string()),
+                    vec![(collect_source(n), DIM), (format!("{have} / {total}"), YOU)],
+                    have as f64 / total as f64,
+                    Side::You.bar(),
+                    1.,
+                )
+                .into_any_element()
+            })
+            .collect();
+        if items.len() > shown {
+            rows.push(
+                div()
+                    .text_color(gpui::rgb(DIM))
+                    .child(format!("and {} more", items.len() - shown))
+                    .into_any_element(),
+            );
+        }
+        Some(panel("Quest items here".into(), Some(meta), false, rows))
+    }
+
     /// `pollAppPanels`: what other apps put up through `/api/panels`, such
     /// as the eqldb collector's "worth a picture".
     fn app_panels(&self) -> Option<Div> {
@@ -2200,6 +2249,20 @@ fn banner(name: &str, detail: &str) -> Div {
                 .whitespace_nowrap()
                 .child(detail.to_string())
         }))
+}
+
+/// How a quest item is had, short: "forage", "fish", "drop: a Stormrider".
+fn collect_source(n: &Value) -> String {
+    let get = s(n, "get");
+    let get = match get {
+        "drop" | "" => "drop",
+        "ground" => "on the ground",
+        other => other,
+    };
+    match n.get("from").and_then(Value::as_str) {
+        Some(from) if !from.is_empty() => format!("{get}: {from}"),
+        _ => get.to_string(),
+    }
 }
 
 fn panel(title: String, meta: Option<String>, idle: bool, rows: Vec<AnyElement>) -> Div {
