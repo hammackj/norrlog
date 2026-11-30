@@ -3,6 +3,7 @@
  "name": "The Adventurer's Stone",
  "about": "The Wayfarer flag that lets the Wayfarer Magi send you between camps. Written from Bonzz's guide.",
  "source": "https://bonzz.com/advflag.htm",
+ "games": ["everquest"],
  "parts": [
   {
    "title": "Hail your hometown's Wayfarer recruiter",

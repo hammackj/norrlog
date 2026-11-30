@@ -2726,16 +2726,20 @@ struct QuestlineQuery {
 async fn questlines(State(s): State<AppState>, Query(q): Query<QuestlineQuery>) -> Response {
     use norrlog_core::questline;
     let all = questline::shipped();
-    let Some(line) =
-        q.id.as_deref()
-            .map_or(all.first(), |id| all.iter().find(|l| l.id == id))
-    else {
-        return api_error(StatusCode::NOT_FOUND, "no such quest line");
+    let game = s.engine.locked("engine").game();
+    let mine = questline::shipped_for(game);
+    let Some(line) = q.id.as_deref().map_or(mine.first().copied(), |id| {
+        mine.iter().copied().find(|l| l.id == id)
+    }) else {
+        return api_error(StatusCode::NOT_FOUND, "no such quest line in this game");
     };
     let (evidence, extra) = questline_inputs(&s);
     let report = questline::evaluate(line, all, &evidence, &extra);
     Json(norrlog_api::QuestlineReply {
-        questlines: all.iter().map(|l| (l.id.clone(), l.name.clone())).collect(),
+        questlines: mine
+            .iter()
+            .map(|l| (l.id.clone(), l.name.clone()))
+            .collect(),
         report,
     })
     .into_response()
@@ -2749,14 +2753,15 @@ struct HereQuery {
 
 async fn questlines_here(State(s): State<AppState>, Query(q): Query<HereQuery>) -> Response {
     use norrlog_core::questline;
-    let zone = q
-        .zone
-        .filter(|z| !z.trim().is_empty())
-        .or_else(|| s.engine.locked("engine").zone_place());
+    let (here, game) = {
+        let e = s.engine.locked("engine");
+        (e.zone_place(), e.game())
+    };
+    let zone = q.zone.filter(|z| !z.trim().is_empty()).or(here);
     let (evidence, extra) = questline_inputs(&s);
     let items = zone
         .as_deref()
-        .map(|z| questline::needs_in(questline::shipped(), &evidence, &extra, z))
+        .map(|z| questline::needs_in(questline::shipped(), game, &evidence, &extra, z))
         .unwrap_or_default();
     Json(norrlog_api::QuestlineHere { zone, items }).into_response()
 }

@@ -48,6 +48,7 @@ pub fn of_panel(panel: &str) -> Option<&'static str> {
     match panel {
         "motes" => Some("motes"),
         "sky" => Some("sky"),
+        "collect" => Some("questlines"),
         _ => None,
     }
 }
@@ -58,7 +59,7 @@ pub fn panel_shown(panel: &str) -> bool {
 }
 
 /// The feature a tab needs, if any. None does now: the Quest Tracker has
-/// quest lines in every game, and Plane of Sky only where it is tracked.
+/// quest lines in live EverQuest, and Plane of Sky in Legends.
 pub fn of_tab(_tab: &str) -> Option<&'static str> {
     None
 }

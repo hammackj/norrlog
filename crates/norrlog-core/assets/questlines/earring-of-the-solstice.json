@@ -3,6 +3,7 @@
   "name": "Earring of the Solstice",
   "about": "Nine gifts made across seven tradeskills, combined in a forge into Xanthe's Earring of Nature, which Rebecca Cabbageleaf in Fungus Grove trades for the Earring of the Solstice. Items are vendor-sold unless a line says otherwise. Written from Bonzz's guide; see it for pictures and the finer points.",
   "source": "https://bonzz.com/solstice.htm",
+  "games": ["everquest"],
   "parts": [
     {
       "item": "Earring of the Solstice",

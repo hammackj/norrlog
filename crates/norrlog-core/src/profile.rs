@@ -92,11 +92,15 @@ pub fn profile(game: Game) -> Profile {
 
 impl Profile {
     /// The features this game has, by the names the API and the apps use.
+    /// `questlines` comes from the quest lines themselves: each says which
+    /// games it is for.
     pub fn features(&self) -> Vec<&'static str> {
+        let questlines = !crate::questline::shipped_for(self.game).is_empty();
         [
             ("sky", self.sky),
             ("lockouts", self.lockouts),
             ("motes", self.motes),
+            ("questlines", questlines),
         ]
         .into_iter()
         .filter_map(|(name, on)| on.then_some(name))
@@ -120,7 +124,11 @@ mod tests {
     fn live_everquest_is_one_class_to_130_with_none_of_legends_features() {
         let p = profile(Game::EverQuest);
         assert_eq!((p.level_cap, p.class_slots), (130, 1));
-        assert!(p.features().is_empty());
+        assert_eq!(
+            p.features(),
+            ["questlines"],
+            "the Artisan's Prize and the rest"
+        );
         assert_ne!(p.item_site, profile(Game::EverQuestLegends).item_site);
     }
 }

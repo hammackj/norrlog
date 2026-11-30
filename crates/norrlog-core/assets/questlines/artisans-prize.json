@@ -3,6 +3,7 @@
  "name": "The Artisan's Prize",
  "about": "The tradeskill ear augment: every tradeskill to 300, the trophies, the Earring of the Solstice, the Signet of the Arcane and Eron's Jewelry combined in Lebounde Ab Dolmen's Transmutation Case, and a seal from each of his supply tasks. Written from Bonzz's guide, which has the pictures, maps and the finer points.",
  "source": "https://bonzz.com/prize.htm",
+ "games": ["everquest"],
  "parts": [
   {
    "title": "1. Skills to 54",

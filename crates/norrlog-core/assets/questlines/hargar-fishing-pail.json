@@ -3,6 +3,7 @@
  "name": "Hargar Brand Fishing Pail",
  "about": "Frostfell only: a bag that summons bait. Written from Bonzz's guide.",
  "source": "https://bonzz.com/pail.htm",
+ "games": ["everquest"],
  "parts": [
   {
    "item": "Hargar Brand Fishing Pail",

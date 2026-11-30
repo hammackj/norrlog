@@ -3,6 +3,7 @@
  "name": "Planes of Power progression",
  "about": "The Planes of Power flags, from the Plane of Justice to the Plane of Time. Boss kills tick from the log; a hail, a trial or a maze that the log cannot show is ticked by hand. A step also finishes when the Seer's line for it shows up in the log. After each flag: sit by Seer Mal Nae`Shi in the Plane of Knowledge and say Unlock my memories, then Guided Meditation; then tell Gram Dunnar I will tell you stories. Written from Bonzz's guide.",
  "source": "https://bonzz.com/planprog.htm",
+ "games": ["everquest"],
  "parts": [
   {
    "title": "1. Plane of Justice: Mavuin",

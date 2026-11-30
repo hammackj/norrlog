@@ -171,7 +171,22 @@ pub struct Questline {
     pub about: String,
     /// The guide it was written from.
     pub source: String,
+    /// The games it exists in; empty for every game. The Artisan's Prize
+    /// and the Planes of Power are live EverQuest's: Legends has neither.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub games: Vec<crate::game::Game>,
     pub parts: Vec<Node>,
+}
+
+impl Questline {
+    pub fn for_game(&self, game: crate::game::Game) -> bool {
+        self.games.is_empty() || self.games.contains(&game)
+    }
+}
+
+/// The shipped quest lines a game has.
+pub fn shipped_for(game: crate::game::Game) -> Vec<&'static Questline> {
+    shipped().iter().filter(|q| q.for_game(game)).collect()
 }
 
 const SHIPPED: &[&str] = &[
@@ -950,9 +965,15 @@ pub fn roots(all: &[Questline]) -> Vec<&Questline> {
 }
 
 /// What is still to get in one zone, across every quest line.
-pub fn needs_in(all: &[Questline], ev: &Evidence, extra: &Extra, zone: &str) -> Vec<Need> {
+pub fn needs_in(
+    all: &[Questline],
+    game: crate::game::Game,
+    ev: &Evidence,
+    extra: &Extra,
+    zone: &str,
+) -> Vec<Need> {
     let mut out: Vec<Need> = Vec::new();
-    for q in roots(all) {
+    for q in roots(all).into_iter().filter(|q| q.for_game(game)) {
         for n in evaluate(q, all, ev, extra).needs {
             let here = n.zone.as_deref().is_some_and(|z| found_in(z, zone));
             if here && !out.iter().any(|m| item_key(&m.item) == item_key(&n.item)) {
@@ -1263,12 +1284,26 @@ mod tests {
         );
         let mut ev = Evidence::default();
         ev.on_got(0, "Twitching Soot", 3);
-        let here = needs_in(all, &ev, &Extra::default(), "The Mechamatic Guardian");
+        let mine = crate::game::Game::EverQuest;
+        let here = needs_in(all, mine, &ev, &Extra::default(), "The Mechamatic Guardian");
         let soot = here.iter().find(|n| n.item == "Twitching Soot").unwrap();
         assert_eq!((soot.have, soot.count), (3, 11));
         assert!(here
             .iter()
             .all(|n| n.zone.as_deref() == Some("The Mechamatic Guardian")));
+        let legends = crate::game::Game::EverQuestLegends;
+        let there = needs_in(
+            all,
+            legends,
+            &ev,
+            &Extra::default(),
+            "The Mechamatic Guardian",
+        );
+        assert!(there.is_empty());
+        assert!(
+            shipped_for(legends).is_empty(),
+            "Legends has no Artisan's Prize"
+        );
     }
 
     #[test]

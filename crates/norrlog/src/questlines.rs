@@ -363,6 +363,16 @@ impl QuestlineView {
 
 impl Render for QuestlineView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !crate::features::has("questlines") {
+            return div()
+                .id("ql-scroll")
+                .size_full()
+                .child(card("Quest Tracker").child(band(
+                    "Quest lines",
+                    "none for this game: the Artisan's Prize and the Planes of Power are live EverQuest's",
+                )))
+                .into_any_element();
+        }
         let Some(reply) = self.reply.clone() else {
             return div()
                 .id("ql-scroll")

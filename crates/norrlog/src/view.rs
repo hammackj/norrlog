@@ -716,11 +716,16 @@ impl Shell {
 
     /// The Quest Tracker's section, with Plane of Sky only where it is
     /// tracked.
+    /// Quest lines are live EverQuest's and Sky is Legends', so a game
+    /// mostly has one; the picker is for a daemon too old to say which.
     fn quest_section(&self) -> &'static str {
-        if crate::features::sky_tracked() {
-            self.quest_section
-        } else {
-            "lines"
+        match (
+            crate::features::has("questlines"),
+            crate::features::sky_tracked(),
+        ) {
+            (true, true) => self.quest_section,
+            (false, true) => "sky",
+            _ => "lines",
         }
     }
 
@@ -740,7 +745,7 @@ impl Shell {
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element()
         };
-        if !crate::features::sky_tracked() {
+        if !(crate::features::sky_tracked() && crate::features::has("questlines")) {
             return body;
         }
         let pick = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
