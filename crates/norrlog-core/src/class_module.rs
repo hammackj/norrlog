@@ -51,6 +51,11 @@ pub struct WatchBuff {
     /// with; shown under the buffs.
     #[serde(default)]
     pub note: Option<String>,
+    /// Other buffs in the same line, which take its place: another rogue's
+    /// Thief's Sight for your Thief's Vision. The chip shows whichever is up,
+    /// by its own name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
 }
 
 /// One place on the panel that holds whichever of several buffs is running:

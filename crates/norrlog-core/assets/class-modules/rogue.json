@@ -5,11 +5,7 @@
   "buffs": [
     { "name": "Bite of the Shissar Poison", "warn": true },
     { "name": "Shadow's Flanking" },
-    { "name": "Thief's Vision", "note": "Blocked by Thief's Sight, another rogue's version: while theirs is on you, yours does not take hold." },
-    { "name": "Thief's Sight" }
-  ],
-  "slots": [
-    { "label": "Discipline", "any_of": ["Executioner Discipline", "Assassin Discipline", "Twisted Chance Discipline", "Frenzied Stabbing Discipline", "Visaphen Discipline", "Crinotoxin Discipline", "Chelicerae Discipline", "Reckless Edge Discipline", "Knifeplay Discipline"], "empty": "none running" }
+    { "name": "Thief's Vision", "also": ["Thief's Sight"], "note": "Thief's Sight is another rogue's cast of the same line: while theirs is on you, yours does not take hold." }
   ],
   "cooldowns": [
     { "name": "Mayhem", "group": "rotation", "also": ["Assault"] },

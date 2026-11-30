@@ -2170,9 +2170,13 @@ impl Engine {
             .buffs
             .iter()
             .map(|w| {
-                let b = up(&w.name);
+                // The first of the line that is up, named as it is.
+                let (name, b) = std::iter::once(&w.name)
+                    .chain(&w.also)
+                    .find_map(|n| up(n).map(|b| (n, Some(b))))
+                    .unwrap_or((&w.name, None));
                 norrlog_api::WatchedBuff {
-                    name: w.name.clone(),
+                    name: name.clone(),
                     buff: b.map(|b| b.name.clone()),
                     remaining: b.and_then(|b| b.remaining),
                     warn: w.warn,
@@ -5223,6 +5227,32 @@ mod tests {
             thief_buffs("You", "activate Thief's Vision"),
             ["Thief's Vision"]
         );
+    }
+
+    /// Thief's Sight is the same line as Thief's Vision: one chip, named
+    /// by whichever is up.
+    #[test]
+    fn the_thiefs_vision_chip_shows_another_rogues_sight() {
+        let mut e = Engine::new("Tharn".to_string(), thief_db());
+        feed(
+            &mut e,
+            &[
+                "[Sat Nov 28 20:21:30 2026] You have entered The Plane of Knowledge.",
+                "[Sat Nov 28 20:21:31 2026] [130 Rogue] Tharn (Wood Elf)",
+                "[Sat Nov 28 20:21:37 2026] Xeker activates Thief's Sight Rk. III.",
+                "[Sat Nov 28 20:21:37 2026] You begin to see the weaknesses in your opponents.",
+            ],
+        );
+        let panel = e.snapshot(5).class_panel.expect("the rogue panel");
+        let thief: Vec<_> = panel
+            .buffs
+            .iter()
+            .filter(|b| b.name.starts_with("Thief's"))
+            .collect();
+        assert_eq!(thief.len(), 1, "{thief:?}");
+        assert_eq!(thief[0].name, "Thief's Sight");
+        assert_eq!(thief[0].buff.as_deref(), Some("Thief's Sight Rk. III"));
+        assert!(panel.slots.is_empty(), "the timers show the discs running");
     }
 
     #[test]
