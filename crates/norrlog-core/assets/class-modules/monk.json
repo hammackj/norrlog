@@ -13,9 +13,6 @@
     { "name": "Silent Strikes" },
     { "name": "Eagle's Symmetry" }
   ],
-  "slots": [
-    { "label": "Discipline", "any_of": ["Speed Focus Discipline", "Terrorpalm Discipline", "Ironfist Discipline", "Heel of Zagali", "Earthforce Discipline", "Heron Stance"], "empty": "none running" }
-  ],
   "cooldowns": [
     { "name": "Drunken Monkey Style", "group": "rotation" },
     { "name": "Fatewalker's Precision Strike", "group": "rotation" },
