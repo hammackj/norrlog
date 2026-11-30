@@ -134,6 +134,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/bundle", get(api_bundle))
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state.life),
+            while_reading,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state.life),
             touch,
         ))
         // Outermost, so a refused request is not counted as activity.
@@ -288,6 +292,33 @@ async fn touch(
 ) -> Response {
     life.touch();
     next.run(req).await
+}
+
+/// Answer at once while the first read of the log is running.
+///
+/// That read holds the engine throughout, and nearly every handler locks
+/// it, blocking a runtime worker while it waits. The overlay and the app
+/// poll, so within a minute every worker was parked on the lock and even
+/// `/api/hello`, which never touches the engine, went unanswered: the app
+/// reported the daemon lost instead of showing how far the read had got.
+/// Only `/api/hello` and the pages themselves (no `/api` or `/ws`) are let
+/// through; everything else is told to come back.
+async fn while_reading(
+    State(life): State<Arc<Life>>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    if life.is_parsing() && waits_on_the_engine(req.uri().path()) {
+        return api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "norrlogd is still reading the log; /api/hello says how far",
+        );
+    }
+    next.run(req).await
+}
+
+fn waits_on_the_engine(path: &str) -> bool {
+    path != "/api/hello" && (path.starts_with("/api/") || path == "/ws")
 }
 
 /// Refuse requests that a web page elsewhere made through the user's browser.
@@ -3521,6 +3552,29 @@ mod tests {
         // The clock starts at the close, not at the open.
         let idle = life.idle_for(unix_now() + 30).unwrap();
         assert!((29..=31).contains(&idle), "idle {idle}");
+    }
+
+    #[tokio::test]
+    async fn only_hello_answers_while_the_log_is_read() {
+        let st = state_with(&[]);
+        st.life.set_parsing(true);
+        let app = router(st);
+        let get = |path: &str| {
+            tower::ServiceExt::oneshot(
+                app.clone(),
+                axum::http::Request::get(path)
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+        };
+        assert_eq!(get("/api/hello").await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            get("/api/coin").await.unwrap().status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(get("/overlay").await.unwrap().status(), StatusCode::OK);
+        assert!(!waits_on_the_engine("/overlay.js"));
+        assert!(waits_on_the_engine("/ws"));
     }
 
     /// `/api/hello` names the daemon and its API version, and every request
