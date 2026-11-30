@@ -3,7 +3,9 @@
  "name": "Aid Grimel: Signet of the Arcane",
  "about": "Seven tradeskill tasks for Aid Grimel at the top of the library in the Plane of Knowledge, each handing back a better signet, then Councilman Taldarius turns the last one and a Hope Stone into the Signet of the Arcane. Needs level 60, the skill at 220 and the Planes of Power flags; most combines are in the New Tanaan devices in the Plane of Knowledge. Written from Bonzz's guide.",
  "source": "https://bonzz.com/arcane.htm",
- "games": ["everquest"],
+ "games": [
+  "everquest"
+ ],
  "parts": [
   {
    "title": "1. Blacksmithing",

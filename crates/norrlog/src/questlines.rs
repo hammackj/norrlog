@@ -407,13 +407,24 @@ impl Render for QuestlineView {
         } else {
             "No inventory dump for this character yet: type /outputfile inventory in game so what is in your bags and bank counts.".to_string()
         };
+        let bags = if r.achievements_read {
+            format!("{bags} Achievements dump read: the flags it shows are ticked.")
+        } else {
+            format!(
+                "{bags} Type /outputfile achievements too: the Planes of Power flags are in it."
+            )
+        };
 
-        let skills = h_flex().gap_2().flex_wrap().children(if r.skills.is_empty() {
+        // Every skill the log or a recipe dump knows of.
+        let mut names: Vec<&String> = r.skills.keys().chain(r.recipes.keys()).collect();
+        names.sort();
+        names.dedup();
+        let skills = h_flex().gap_2().flex_wrap().children(if names.is_empty() {
             vec![dim("No tradeskill skill-ups in this log yet. Achievements such as Baking (250) count too.").into_any_element()]
         } else {
-            r.skills
-                .iter()
-                .map(|(s, v)| {
+            names
+                .into_iter()
+                .map(|s| {
                     h_flex()
                         .gap_1()
                         .px_2()
@@ -422,7 +433,12 @@ impl Render for QuestlineView {
                         .border_1()
                         .border_color(hex(BORDER))
                         .child(div().child(s.clone()))
-                        .child(div().text_color(hex(ACCENT)).child(v.to_string()))
+                        .when_some(r.skills.get(s), |d, v| {
+                            d.child(div().text_color(hex(ACCENT)).child(v.to_string()))
+                        })
+                        .when_some(r.recipes.get(s), |d, n| {
+                            d.child(dim(format!("· {n} recipes")).text_sm())
+                        })
                         .into_any_element()
                 })
                 .collect()
@@ -501,7 +517,10 @@ impl Render for QuestlineView {
                     )
                     .child(dim(bags).text_sm()),
             )
-            .child(band("Your tradeskills", "from skill-ups and achievements"))
+            .child(band(
+                "Your tradeskills",
+                "from skill-ups and achievements; recipes known from /outputfile recipes",
+            ))
             .child(skills)
             .child(band("Ready now", "every part in hand"))
             .child(ready)

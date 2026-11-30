@@ -3,41 +3,48 @@
  "name": "Planes of Power progression",
  "about": "The Planes of Power flags, from the Plane of Justice to the Plane of Time. Boss kills tick from the log; a hail, a trial or a maze that the log cannot show is ticked by hand. A step also finishes when the Seer's line for it shows up in the log. After each flag: sit by Seer Mal Nae`Shi in the Plane of Knowledge and say Unlock my memories, then Guided Meditation; then tell Gram Dunnar I will tell you stories. Written from Bonzz's guide.",
  "source": "https://bonzz.com/planprog.htm",
- "games": ["everquest"],
+ "games": [
+  "everquest"
+ ],
  "parts": [
   {
    "title": "1. Plane of Justice: Mavuin",
    "parts": [
     {
      "title": "Win a trial for Mavuin",
+     "achievement": "Complete a trial in the Plane of Justice, then speak to a member of The Tribunal about Mavuin",
      "note": "Hail Mavuin in the basement, plead his case to a Tribunal, win one of the six trials and loot the mark, then tell a Tribunal What evidence of Mavuin and hail Mavuin again."
     }
    ],
    "note": "The first flag; later ones fail without it. Opens the Plane of Storms and the Plane of Valor.",
    "link": "https://bonzz.com/7th.htm",
-   "achievement": "Conqueror of the Plane of Justice"
+   "achievement": "Mavuin's Innocence"
   },
   {
    "title": "2. Plane of Disease: Grummus",
    "parts": [
     {
      "kill": "Grummus"
+    },
+    {
+     "title": "Hail A Planar Projection",
+     "achievement": "Slay Grummus and hail the Planar Projection"
     }
    ],
    "note": "Adler's Request. Needs the Justice flag to zone on to the Ruins of Lxanvom.",
-   "link": "https://bonzz.com/codflag.htm",
-   "achievement": "Conqueror of The Plane of Disease"
+   "link": "https://bonzz.com/codflag.htm"
   },
   {
    "title": "3. Plane of Nightmare: Thelin's Torment",
    "parts": [
     {
-     "title": "Finish the Hedge Maze"
+     "title": "Escort Thelin through the Hedge Maze",
+     "achievement": "Escort Thelin Poxbourne through the Hedge Maze in the Plane of Nightmare",
+     "note": "Speak to Adroha Jezith in the Plane of Tranquility first."
     }
    ],
    "note": "Opens the Lair of Terris Thule.",
-   "link": "https://bonzz.com/tthule.htm",
-   "achievement": "Conqueror of The Plane of Nightmare"
+   "link": "https://bonzz.com/tthule.htm"
   },
   {
    "title": "4. Plane of Valor: Aerin'Dar",
@@ -47,12 +54,12 @@
     },
     {
      "title": "Hail A Planar Projection",
+     "achievement": "Slay Aerin`Dar and hail the Planar Projection",
      "note": "Before you click the platform."
     }
    ],
    "note": "Opens the Halls of Honor.",
-   "heard": "You have bested Aerin'Dar and have proven yourself honorable",
-   "achievement": "Conqueror of The Plane of Valor"
+   "heard": "You have bested Aerin'Dar and have proven yourself honorable"
   },
   {
    "title": "5. Plane of Innovation: Manaetic Behemoth",
@@ -64,19 +71,19 @@
    "note": "In the factory; someone needs the Factory Key to open the door. Opens Drunder, the Fortress of Zek.",
    "link": "https://bonzz.com/poifactory.htm",
    "heard": "Giwin would like you to find him in Drunder",
-   "achievement": "Conqueror of The Plane of Innovation"
+   "achievement": "Defeat the Manaetic Behemoth and speak to Giwin Mirakon after he joins you in the room"
   },
   {
    "title": "6. Plane of Storms: Aid Askr",
    "parts": [
     {
      "title": "Finish the Aid Askr quest",
+     "achievement": "Aid Askr the Lost in the Plane of Storms",
      "note": "It shows on the key ring as Talisman of Thunderous Foyer."
     }
    ],
    "note": "Opens Torden, the Bastion of Thunder.",
-   "link": "https://bonzz.com/botflag.htm",
-   "achievement": "Conqueror of The Plane of Storms"
+   "link": "https://bonzz.com/botflag.htm"
   },
   {
    "title": "7. Ruins of Lxanvom: the Carprin cycle",
@@ -101,12 +108,12 @@
     },
     {
      "title": "Hail Tarkil Adan",
+     "achievement": "Lxanvom, Lower Depths Key",
      "note": "For the key to the lower depths."
     }
    ],
    "note": "Hail Adler Fuirstel at the Plane of Disease stone in Tranquility and Elder Fuirstel in the sick bay first. Kill the three guards, then Carprin, then the cycle in order.",
-   "link": "https://bonzz.com/codflag.htm",
-   "achievement": "Conqueror of The Ruins of Lxanvom"
+   "link": "https://bonzz.com/codflag.htm"
   },
   {
    "title": "8. Lair of Terris Thule",
@@ -115,12 +122,16 @@
      "kill": "Terris Thule"
     },
     {
-     "title": "Hail A Planar Projection, then Adroha Jezith and Elder Poxbourne in the sick bay"
+     "title": "Hail A Planar Projection",
+     "achievement": "Slay Terris-Thule and hail the Planar Projection"
+    },
+    {
+     "title": "Speak to Elder Poxbourne in the sick bay",
+     "achievement": "Speak to Elder Poxbourne in the Plane of Tranquility after slaying Terris-Thule"
     }
    ],
    "note": "A raid. Opens Torment, the Plane of Pain.",
-   "heard": "Thelin is forever in your debt",
-   "achievement": "Conqueror of the Lair of Terris Thule"
+   "heard": "Thelin is forever in your debt"
   },
   {
    "title": "9. Ruins of Lxanvom: Bertoxxulous",
@@ -171,7 +182,12 @@
      "kill": "Bertoxxulous the Plaguebringer"
     },
     {
-     "title": "Hail A Planar Projection, Adler Fuirstel and Elder Fuirstel"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Bertoxxulous and hail the Planar Projection"
+    },
+    {
+     "title": "Speak to Elder Fuirstel in the sick bay",
+     "achievement": "Speak to Elder Fuirstel in the Plane of Tranquility after slaying Bertoxxulous"
     }
    ],
    "note": "Timed, and everyone needs their own key. Pull the Spectre of Corruption alone and leave the Summoner of Bertoxxulous be.",
@@ -187,13 +203,15 @@
        "kill": "Rydda`Dar"
       }
      ],
-     "note": "Northeast basement: tell Trydan Faye We are ready, kill the Custodian of Marr and Rydda'Dar, hail Trydan; then ask Grand Librarian Maelin What Lore and What information."
+     "note": "Northeast basement: tell Trydan Faye We are ready, kill the Custodian of Marr and Rydda'Dar, hail Trydan; then ask Grand Librarian Maelin What Lore and What information.",
+     "achievement": "First Trial: Slay Rydda`Dar, then speak to Trydan Faye"
     },
     {
      "title": "Rhaliq Trell's trial",
      "parts": [
       {
        "title": "Win the villagers' trial",
+       "achievement": "Second Trial: Save the villagers, then speak to Rhaliq Trell",
        "note": "Northwest basement. Do not let every villager die."
       }
      ]
@@ -211,13 +229,14 @@
        "kill": "Freegan Haun"
       }
      ],
-     "note": "Southeast basement. Leave the virgins alone."
+     "note": "Southeast basement. Leave the virgins alone.",
+     "achievement": "Third Trial: Defeat the nomads, then speak to Alekson Garn"
     }
    ],
    "note": "All three open the Temple of Marr.",
    "heard": "You have completed all of Honor's Trials",
    "link": "https://bonzz.com/hohflag.htm",
-   "achievement": "Conqueror of The Halls of Honor"
+   "achievement": "Halls of Honor Trials"
   },
   {
    "title": "11. Drunder: Vallon Zek",
@@ -226,7 +245,8 @@
      "kill": "Vallon Zek"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Vallon Zek and hail the Planar Projection"
     }
    ],
    "note": "At about 40% he splits into fakes; the real one hits hardest.",
@@ -239,7 +259,8 @@
      "kill": "Tallon Zek"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Tallon Zek and hail the Planar Projection"
     }
    ],
    "note": "A ranged fight."
@@ -248,7 +269,8 @@
    "title": "13. Torment, the Plane of Pain",
    "parts": [
     {
-     "title": "Pre-flag: hail Fahlia Shadyglade and Tylis Newleaf in Tranquility"
+     "title": "Pre-flag: hail Fahlia Shadyglade in Tranquility",
+     "achievement": "Speak to Fahlia Shadyglade in the Plane of Tranquility"
     },
     {
      "kill": "Maareq the Prophet",
@@ -258,15 +280,19 @@
      "kill": "Keeper of Sorrows"
     },
     {
+     "title": "Speak to Tylis Newleaf",
+     "achievement": "Slay the Keeper of Sorrow and speak with Tylis Newleaf"
+    },
+    {
      "kill": "Saryrn"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Slay Saryrn and hail the Planar Projection"
     }
    ],
    "note": "Someone needs Saryrn's Key for the tower door.",
-   "link": "https://bonzz.com/saryrn.htm",
-   "achievement": "Conqueror of Torment, the Plane of Pain"
+   "link": "https://bonzz.com/saryrn.htm"
   },
   {
    "title": "14. Torden, the Bastion of Thunder",
@@ -282,12 +308,12 @@
     },
     {
      "title": "Tell Karana I will walk the path of the fallen",
+     "achievement": "Defeat Agnarr the Storm Lord and speak to Karana",
      "note": "It ports you out."
     }
    ],
    "note": "The tower and Agnarr keys come from their own quests.",
-   "link": "https://bonzz.com/torden.htm",
-   "achievement": "Conqueror of the Bastion of Thunder"
+   "link": "https://bonzz.com/torden.htm"
   },
   {
    "title": "15. Temple of Marr",
@@ -300,11 +326,11 @@
      "kill": "Lord Mithaniel Marr"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Lord Mithaniel Marr and hail the Planar Projection"
     }
    ],
-   "note": "Opens the Tower of Solusek Ro, with the Grummus, Terris Thule, Bertoxxulous, Keeper, Saryrn, Honor, Tallon and Vallon flags.",
-   "achievement": "Conqueror of The Temple of Marr"
+   "note": "Opens the Tower of Solusek Ro, with the Grummus, Terris Thule, Bertoxxulous, Keeper, Saryrn, Honor, Tallon and Vallon flags."
   },
   {
    "title": "16. Drunder: Rallos Zek",
@@ -319,11 +345,11 @@
      "kill": "Rallos Zek the Warlord"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Rallos Zek and hail the Planar Projection"
     }
    ],
-   "note": "Opens Eryslai, the Reef of Coirnav and Vegarlson.",
-   "achievement": "Conqueror of Drunder, the Fortress of Zek"
+   "note": "Opens Eryslai, the Reef of Coirnav and Vegarlson."
   },
   {
    "title": "17. Tower of Solusek Ro",
@@ -334,6 +360,7 @@
      "parts": [
       {
        "title": "The five minis",
+       "achievement": "Solusek Ro's Tower",
        "note": "Pre-flag from Miak the Searedsoul in Tranquility; click the fire pot after each.",
        "parts": [
         {
@@ -382,12 +409,12 @@
      "kill": "Solusek Ro"
     },
     {
-     "title": "Hail A Planar Projection"
+     "title": "Hail A Planar Projection",
+     "achievement": "Defeat Solusek Ro and hail the Planar Projection"
     }
    ],
    "note": "Opens Doomfire.",
-   "heard": "The true route to the Plane of Fire is now clear in your mind",
-   "achievement": "Conqueror of Solusek's Ro Tower"
+   "heard": "The true route to the Plane of Fire is now clear in your mind"
   },
   {
    "title": "18. Doomfire: Fennin Ro",
@@ -410,7 +437,7 @@
     }
    ],
    "note": "The Guardian of Doomfire has to be up.",
-   "achievement": "Conqueror of Doomfire, the Burning Lands"
+   "achievement": "Obtain the Globe of Dancing Flame by killing Fennin Ro and hailing the Essence of Fire"
   },
   {
    "title": "19. Eryslai: Xegony",
@@ -427,7 +454,8 @@
     }
    ],
    "note": "Kill the five wave bosses before her or she gates.",
-   "link": "https://bonzz.com/xegony.htm"
+   "link": "https://bonzz.com/xegony.htm",
+   "achievement": "Obtain the Amorphous Cloud of Air by killing Xegony and hailing the Essence of Air"
   },
   {
    "title": "20. Reef of Coirnav: Coirnav",
@@ -452,7 +480,8 @@
      "note": "Everyone needs one. Keep it."
     }
    ],
-   "note": "Killing the Guardian of Coirnav starts a 14-minute timer."
+   "note": "Killing the Guardian of Coirnav starts a 14-minute timer.",
+   "achievement": "Obtain the Sphere of Coalesced Water by killing Coirnav and hailing the Essence of Water"
   },
   {
    "title": "21. Vegarlson",
@@ -510,7 +539,8 @@
      "where": "Ragrax",
      "note": "Keep it."
     }
-   ]
+   ],
+   "achievement": "Obtain the Mound of Living Stone by killing The Rathe Council and hailing the Essence of Earth"
   },
   {
    "title": "23. The Plane of Time",
@@ -695,7 +725,8 @@
     }
    ],
    "note": "Opens the Plane of Time.",
-   "heard": "Your soul has formed a bond with the Plane of Time"
+   "heard": "Your soul has formed a bond with the Plane of Time",
+   "achievement": "Interact with the time machine and be transported to the Plane of Time"
   }
  ]
 }

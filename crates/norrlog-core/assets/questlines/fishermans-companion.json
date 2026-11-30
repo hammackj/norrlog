@@ -3,7 +3,9 @@
  "name": "Fisherman's Companion",
  "about": "A fishing pole summoner, worth having on the way to Fishing 200. Written from Bonzz's guide.",
  "source": "https://bonzz.com/fisherman.htm",
- "games": ["everquest"],
+ "games": [
+  "everquest"
+ ],
  "parts": [
   {
    "item": "Fisherman's Companion",

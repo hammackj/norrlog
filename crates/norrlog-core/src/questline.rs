@@ -332,6 +332,21 @@ pub fn skill_key(name: &str) -> String {
     }
 }
 
+/// The achievements and objectives an `/outputfile achievements` dump marks
+/// complete. A line is `C` or `I`, a tab, and the name; an objective has a
+/// second tab, and some a leading "....". Section headings have neither.
+pub fn completed_in_dump(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|l| l.trim_end_matches('\r').strip_prefix("C\t"))
+        .map(|n| {
+            n.trim_start_matches('\t')
+                .trim_start_matches(".... ")
+                .trim()
+        })
+        .filter(|n| !n.is_empty())
+        .collect()
+}
+
 impl Evidence {
     /// Count a move of an item a quest line names; anything else is dropped.
     fn moved(&mut self, at: i64, item: &str, n: i64) -> Option<String> {
@@ -583,6 +598,14 @@ pub struct QuestlineReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bags_age_seconds: Option<u64>,
     pub bags_read: bool,
+    /// Recipes known, by tradeskill, from the recipe dumps: past 300 a skill
+    /// rises with how many recipes you know, not with trivials.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub recipes: BTreeMap<String, u32>,
+    /// Whether an `/outputfile achievements` dump was read: the Planes of
+    /// Power flags and every tradeskill level are in it.
+    #[serde(default)]
+    pub achievements_read: bool,
 }
 
 /// What evaluation needs besides the log.
@@ -596,6 +619,10 @@ pub struct Extra {
     pub bags_age_seconds: Option<u64>,
     /// Line ids ticked by hand.
     pub ticked: BTreeSet<String>,
+    /// Recipes known, by tradeskill, from `/outputfile recipes` dumps.
+    pub recipes: BTreeMap<String, u32>,
+    /// Whether an achievements dump was read into the evidence.
+    pub achievements_read: bool,
 }
 
 struct Eval<'a> {
@@ -730,7 +757,7 @@ impl Eval<'_> {
                     tool: n.tool,
                 });
             }
-            let (d, t) = leaves(&s.parts);
+            let (d, t) = leaves(n.any, &s.parts);
             s.leaves_done = d + s.done as u32;
             s.leaves = t + 1;
             return s;
@@ -836,7 +863,7 @@ impl Eval<'_> {
             None
         };
         s.have = s.done as u32;
-        let (d, t) = leaves(&s.parts);
+        let (d, t) = leaves(n.any, &s.parts);
         if s.parts.is_empty() {
             s.leaves_done = s.done as u32;
             s.leaves = 1;
@@ -899,11 +926,22 @@ fn all_done(any: bool, parts: &[LineState]) -> bool {
     needed.all(|p| p.done)
 }
 
-fn leaves(parts: &[LineState]) -> (u32, u32) {
-    parts
-        .iter()
-        .filter(|p| !p.optional)
-        .fold((0, 0), |(d, t), p| (d + p.leaves_done, t + p.leaves))
+/// Lines done and lines in all, under a heading. Optional lines do not
+/// count unless they are all there is; of alternatives only the one furthest
+/// along counts, so seven trophy stages are one line, not seven.
+fn leaves(any: bool, parts: &[LineState]) -> (u32, u32) {
+    let needed = parts.iter().any(|p| !p.optional);
+    let counted = parts.iter().filter(|p| !needed || !p.optional);
+    if any {
+        return counted
+            .map(|p| (p.leaves_done, p.leaves))
+            .max_by(|a, b| {
+                let f = |(d, t): (u32, u32)| d as f64 / t.max(1) as f64;
+                f(*a).total_cmp(&f(*b)).then(b.1.cmp(&a.1))
+            })
+            .unwrap_or((0, 0));
+    }
+    counted.fold((0, 0), |(d, t), p| (d + p.leaves_done, t + p.leaves))
 }
 
 /// A line's id piece: lowercase letters and digits, words joined by `-`.
@@ -999,7 +1037,7 @@ pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) 
     };
     let mut top = LineState::default();
     e.parts(&root, &q.id, false, all, &mut top);
-    let (leaves_done, leaves) = leaves(&top.parts);
+    let (leaves_done, leaves) = leaves(false, &top.parts);
 
     // One row per item and source, summed.
     let mut needs: Vec<Need> = Vec::new();
@@ -1057,6 +1095,12 @@ pub fn evaluate(q: &Questline, all: &[Questline], ev: &Evidence, extra: &Extra) 
         skills,
         bags_age_seconds: extra.bags_age_seconds,
         bags_read: extra.held.is_some(),
+        recipes: extra
+            .recipes
+            .iter()
+            .map(|(k, v)| (canonical_skill(k), *v))
+            .collect(),
+        achievements_read: extra.achievements_read,
     }
 }
 
@@ -1263,6 +1307,31 @@ mod tests {
     }
 
     #[test]
+    fn an_achievements_dump_finishes_flags_and_states_skills() {
+        let dump = "Planes of Power: Progression\r\n\
+            I\tMavuin's Innocence\r\n\
+            C\t\tSpeak to Mavuin in the Plane of Justice\r\n\
+            C\t\tComplete a trial in the Plane of Justice, then speak to a member of The Tribunal about Mavuin\r\n\
+            C\tBaking (300)\r\n\
+            I\tBaking (350)\r\n\
+            C\t\t.... Ryveron - Rebuilding-Ore\r\n";
+        let done = completed_in_dump(dump);
+        assert_eq!(done.len(), 4);
+        assert!(done.contains(&"Ryveron - Rebuilding-Ore"));
+        let mut ev = Evidence::default();
+        for a in done {
+            ev.on_achievement(a);
+        }
+        assert_eq!(ev.skills.get("baking"), Some(&300));
+        let all = shipped();
+        let pop = all.iter().find(|q| q.id == "planar-progression").unwrap();
+        let r = evaluate(pop, all, &ev, &Extra::default());
+        let justice = find(&r.parts, "1. Plane of Justice: Mavuin");
+        assert!(justice.done, "the trial objective is the whole of step 1");
+        assert!(!find(&r.parts, "2. Plane of Disease: Grummus").done);
+    }
+
+    #[test]
     fn a_zone_lists_what_is_still_to_get_there() {
         assert!(found_in("Plane of Knowledge", "The Plane of Knowledge"));
         assert!(found_in("Doomfire", "Doomfire, the Burning Lands"));
@@ -1329,7 +1398,9 @@ mod tests {
         ev.on_line(0, "[Mon Nov 30 10:00:00 2026] You caught something...");
         assert_eq!(ev.kills.len(), 2, "only the creatures a quest line names");
         let r = evaluate(pop, all, &ev, &Extra::default());
-        assert!(find(&r.parts, "2. Plane of Disease: Grummus").done);
+        let grummus = find(&r.parts, "2. Plane of Disease: Grummus");
+        assert!(find(&grummus.parts, "Kill Grummus").done);
+        assert!(!grummus.done, "the hail is the achievements dump's to show");
         let valor = find(&r.parts, "4. Plane of Valor: Aerin'Dar");
         assert!(!valor.done, "the projection hail is still to do");
         assert_eq!(

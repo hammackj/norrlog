@@ -2785,7 +2785,15 @@ fn questline_inputs(
         ticked,
         ..Default::default()
     };
+    let mut evidence = evidence;
     if let Some(ids) = &s.ids {
+        extra.recipes = recipe_counts(s, ids);
+        if let Some(text) = achievements_dump(s, ids) {
+            for a in norrlog_core::questline::completed_in_dump(&text) {
+                evidence.on_achievement(a);
+            }
+            extra.achievements_read = true;
+        }
         let (_, read, seen) = my_dumps(s, ids);
         if !read.is_empty() {
             extra.held = Some(bag_counts(&read));
@@ -2814,6 +2822,80 @@ fn questline_inputs(
     (evidence, extra)
 }
 
+/// Recipes known per tradeskill, from the `<Name>_<server>-<Skill>-Recipes.txt`
+/// files `/outputfile recipes` writes beside the inventory dump: an ID and a
+/// name a line.
+fn recipe_counts(
+    s: &AppState,
+    ids: &Arc<Mutex<crate::dumps::Ids>>,
+) -> std::collections::BTreeMap<String, u32> {
+    let mut out = std::collections::BTreeMap::new();
+    for (dir, prefix) in my_dump_prefixes(s, ids) {
+        let Ok(dir) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for f in dir.flatten() {
+            let file = f.file_name().to_string_lossy().into_owned();
+            if let Some(skill) = recipe_file_skill(&file, &prefix) {
+                let known = std::fs::read_to_string(f.path())
+                    .map(|t| t.lines().filter(|l| l.contains('\t')).count() as u32)
+                    .unwrap_or(0);
+                out.insert(skill.to_string(), known);
+            }
+        }
+    }
+    out
+}
+
+/// This character's `<Name>_<server>-Achievements.txt`, from beside its
+/// inventory dump.
+fn achievements_dump(s: &AppState, ids: &Arc<Mutex<crate::dumps::Ids>>) -> Option<String> {
+    my_dump_prefixes(s, ids)
+        .into_iter()
+        .find_map(|(dir, prefix)| {
+            std::fs::read_to_string(dir.join(format!("{prefix}-Achievements.txt"))).ok()
+        })
+}
+
+/// Where this character's inventory dumps are, and the `<Name>_<server>`
+/// their sibling dumps (recipes, achievements) are named with.
+fn my_dump_prefixes(
+    s: &AppState,
+    ids: &Arc<Mutex<crate::dumps::Ids>>,
+) -> Vec<(std::path::PathBuf, String)> {
+    let dumps: Vec<std::path::PathBuf> = ids
+        .locked("item ids")
+        .sources()
+        .into_iter()
+        .filter(|(_, kind)| *kind == norrlog_core::itemids::Source::Inventory)
+        .map(|(p, _)| p)
+        .collect();
+    let me: Option<(String, String)> = s.store.as_ref().and_then(|st| {
+        let st = st.lock().ok()?;
+        let (c, sv) = st.identity();
+        (!c.is_empty() && !sv.is_empty()).then(|| (c.to_string(), sv.to_string()))
+    });
+    dumps
+        .into_iter()
+        .filter_map(|dump| {
+            let name = dump.file_name()?.to_string_lossy().into_owned();
+            if !mine(&name, me.as_ref()) {
+                return None;
+            }
+            let prefix = name.strip_suffix("-Inventory.txt")?.to_string();
+            Some((dump.parent()?.to_path_buf(), prefix))
+        })
+        .collect()
+}
+
+/// The skill a recipe dump is for, if `file` is one of `prefix`'s.
+fn recipe_file_skill<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
+    file.strip_prefix(prefix)?
+        .strip_prefix('-')?
+        .strip_suffix("-Recipes.txt")
+        .filter(|s| !s.is_empty())
+}
+
 /// The log's clock less the machine's, to the nearest quarter hour (every
 /// time zone is a whole quarter hour off UTC), from the newest line's time
 /// and when the file was last written.
@@ -2838,10 +2920,15 @@ fn bag_counts(dumps: &[(String, String)]) -> std::collections::HashMap<String, u
         };
         for line in lines {
             let cells: Vec<&str> = line.split('\t').collect();
-            let (Some(name), Some(count)) = (cells.get(name_at), cells.get(count_at)) else {
+            let Some(name) = cells.get(name_at) else {
                 continue;
             };
-            let n: u64 = count.trim().parse().unwrap_or(0);
+            // The Equipment section writes Name and ID and no Count: one
+            // each. It holds the maxed tradeskill trophies, among others.
+            let n: u64 = match cells.get(count_at) {
+                Some(c) => c.trim().parse().unwrap_or(0),
+                None => 1,
+            };
             let name = name.trim();
             if n == 0 || name.is_empty() || name.eq_ignore_ascii_case("empty") {
                 continue;
@@ -3185,6 +3272,28 @@ mod tests {
         assert_eq!(c.get("celestial essence"), Some(&5));
         assert_eq!(c.get("lucky cabbage"), Some(&1));
         assert_eq!(c.len(), 2);
+
+        let dump = "Location\tName\tID\tCount\tSlots\n\
+            Equipment\tBrewmaster's Mug\t95021\r\n\
+            Personal-Depot\tRed Wine\t13030\t111\t6\n";
+        let c = bag_counts(&[("Tharn_drinal-Inventory.txt".into(), dump.into())]);
+        assert_eq!(
+            c.get("brewmaster's mug"),
+            Some(&1),
+            "no Count column is one"
+        );
+        assert_eq!(c.get("red wine"), Some(&111));
+    }
+
+    #[test]
+    fn recipe_dumps_are_named_for_their_skill() {
+        let p = "Tharn_drinal";
+        assert_eq!(
+            recipe_file_skill("Tharn_drinal-Make Poison-Recipes.txt", p),
+            Some("Make Poison")
+        );
+        assert_eq!(recipe_file_skill("Tharn_drinal-Inventory.txt", p), None);
+        assert_eq!(recipe_file_skill("Brynn_drinal-Baking-Recipes.txt", p), None);
     }
 
     #[test]

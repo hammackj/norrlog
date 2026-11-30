@@ -3,7 +3,9 @@
  "name": "Eron's Jewelry",
  "about": "Seven tasks for Eron Nurwistle in Dragonscale Hills, one per tradeskill, each building on the jewelry the last handed back. Needs level 75 and 250 in each skill. Tasks can be taken in any order but finish in this one. Hand him a caster version and it will not do: combine it alone in a jewelry kit for the melee one. Written from Bonzz's guide.",
  "source": "https://bonzz.com/eron.htm",
- "games": ["everquest"],
+ "games": [
+  "everquest"
+ ],
  "parts": [
   {
    "title": "1. Not So Simple Jewelry (Jewelry Making)",
