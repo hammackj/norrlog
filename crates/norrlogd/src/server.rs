@@ -3293,7 +3293,10 @@ mod tests {
             Some("Make Poison")
         );
         assert_eq!(recipe_file_skill("Tharn_drinal-Inventory.txt", p), None);
-        assert_eq!(recipe_file_skill("Brynn_drinal-Baking-Recipes.txt", p), None);
+        assert_eq!(
+            recipe_file_skill("Brynn_drinal-Baking-Recipes.txt", p),
+            None
+        );
     }
 
     #[test]
