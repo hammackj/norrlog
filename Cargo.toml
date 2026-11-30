@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/norrlog-core", "crates/norrlog-api", "crates/norrlog-client", "crates/norrlogd", "crates/norrlog"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 authors = ["Jacob Hammack <172781+hammackj@users.noreply.github.com>"]

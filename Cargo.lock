@@ -4158,7 +4158,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4191,7 +4191,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "norrlog-core",
  "serde",
@@ -4200,7 +4200,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "futures-util",
  "norrlog-api",
@@ -4214,7 +4214,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -4226,7 +4226,7 @@ dependencies = [
 
 [[package]]
 name = "norrlogd"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",

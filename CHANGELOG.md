@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.2.0 (2026-11-30)
+
+- **Coin.** A Coin section on the Loot tab: plat per hour this session, the
+  last hour, and a running total kept across every log, split into corpse coin
+  (a group's split included), auto-sold, merchant sales and spending, with
+  coin by day and the zones that paid best.
+- **Quest lines** (live EverQuest only). The Artisan's Prize with every
+  sub-quest, the Earring of the Solstice, Planes of Power progression, Aid
+  Grimel, Eron's Jewelry, the fishing helpers and the Adventurer's Stone,
+  ticked from your log and from `/outputfile` inventory, recipe and
+  achievement dumps, trophies on the keyring included. A **Quest items here**
+  overlay panel lists what the zone you are in can give.
+- **Class panels.** Monk, Bard, Rogue and Shaman presets on the Dashboard and a
+  Class panel on both overlays: disciplines and AAs as timer rows, with reuse
+  timers from the spell file and buff durations learned from what you see.
+- **The meter** shows players, mercenaries and pets, detected and markable
+  (right-click on the Dashboard to mark someone's class or a mercenary's job),
+  ranks them, and exports as text or a picture. Copy image works on Wayland.
+- **Alerts** import EQLogParser triggers, keep the folders they were imported
+  in, and chime when there is no voice to speak a spoken alert.
+- **Starting up.** The app shows how far the first read of the log has got,
+  and keeps showing it while the overlay and other clients are asking; a
+  second client waits for that read instead of giving up, and a long read no
+  longer trips the idle exit.
+- A monk's stance change no longer splits a fight as though it were a zone.
+- Menus draw their ticks and arrows.
+- Windows releases are ready for signing through the SignPath Foundation, and
+  the AppImage gets a checksum file like the other downloads.
+
 ## 0.1.0 (2026-11-16)
 
 The first public release. Norrlog was developed privately as eqlparser before
