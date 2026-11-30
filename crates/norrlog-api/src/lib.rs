@@ -723,6 +723,58 @@ pub struct LootList {
     pub session_coin_copper: u64,
 }
 
+/// Coin of each kind, in copper. `income` is everything but `spent`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoinSplit {
+    /// Off corpses, a group's split included.
+    pub corpse: u64,
+    /// Items sold as they were looted.
+    pub autosold: u64,
+    /// Items sold to a merchant.
+    pub merchant: u64,
+    /// Paid to merchants.
+    pub spent: u64,
+    pub income: u64,
+}
+
+/// One day's coin, for the history.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoinDay {
+    /// The date, `YYYY-MM-DD`, in the log's (the player's) clock.
+    pub date: String,
+    pub income: u64,
+    pub spent: u64,
+}
+
+/// Coin made in one zone, all time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoinZone {
+    pub zone: String,
+    pub income: u64,
+}
+
+/// `GET /api/coin`: this session's coin and rate, and the running total
+/// kept in the history.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CoinReport {
+    /// When the session began and the log's clock now; 0 before a session.
+    pub session_start: i64,
+    pub now: i64,
+    pub session: CoinSplit,
+    /// Income per hour over the session, once it is five minutes old.
+    pub per_hour: Option<u64>,
+    /// Income in the last hour of the log's clock.
+    pub last_hour: u64,
+    /// Every log this character has on file, the one being read included.
+    pub all_time: CoinSplit,
+    /// The first coin on file, in the log's clock.
+    pub since: Option<i64>,
+    /// The last fourteen days with any coin, newest first.
+    pub days: Vec<CoinDay>,
+    /// The zones that paid best, most first.
+    pub zones: Vec<CoinZone>,
+}
+
 /// Everything the log can say about one item.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LootDetail {

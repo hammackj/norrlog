@@ -47,6 +47,7 @@ const ZONE_COLS: &[Col] = &[col("Zone", None, false), col("Seen", Some(64.), tru
 enum Sub {
     All,
     Session,
+    Coin,
     Motes,
 }
 
@@ -58,6 +59,8 @@ pub struct LootView {
     session: Vec<LootTally>,
     session_start: i64,
     session_coin: u64,
+    /// `/api/coin`, for the Coin subtab.
+    coin: Option<norrlog_api::CoinReport>,
     detail: Option<LootDetail>,
     search: Entity<InputState>,
     items: Entity<ItemCards>,
@@ -88,6 +91,7 @@ impl LootView {
             session: Vec::new(),
             session_start: 0,
             session_coin: 0,
+            coin: None,
             detail: None,
             search,
             items: cx.new(|_| ItemCards::new()),
@@ -146,6 +150,22 @@ impl LootView {
         self.trim_tasks();
     }
 
+    /// Coin this session and on file. A failure is silent.
+    fn load_coin(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.last_load = Some(Instant::now());
+        self._tasks.push(cx.spawn(async move |this, cx| {
+            let Ok(c) = api.get::<norrlog_api::CoinReport>("/api/coin".into()).await else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| {
+                v.coin = Some(c);
+                cx.notify();
+            });
+        }));
+        self.trim_tasks();
+    }
+
     fn trim_tasks(&mut self) {
         // Finished tasks are dropped as new ones start; a handful at most.
         if self._tasks.len() > 8 {
@@ -183,6 +203,7 @@ impl LootView {
         match self.sub {
             Sub::All => self.load_all(cx),
             Sub::Session => self.load_session(cx),
+            Sub::Coin => self.load_coin(cx),
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
@@ -194,6 +215,7 @@ impl LootView {
         self.sub = sub;
         match sub {
             Sub::Session => self.load_session(cx),
+            Sub::Coin => self.load_coin(cx),
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
@@ -242,6 +264,7 @@ impl LootView {
             .gap_2()
             .child(tab("loot-all", "All loot", Sub::All))
             .child(tab("loot-session", "This session", Sub::Session))
+            .child(tab("loot-coin", "Coin", Sub::Coin))
             .when(crate::features::has("motes"), |d| {
                 d.child(tab("loot-motes", "Motes", Sub::Motes))
             })
@@ -360,6 +383,128 @@ impl LootView {
                 }),
             ));
         (count, panel)
+    }
+
+    /// Plat per hour this session, and the running total on file.
+    fn render_coin(&self) -> (String, Div) {
+        let Some(c) = &self.coin else {
+            return ("reading…".into(), v_flex());
+        };
+        let s = &c.session;
+        let a = &c.all_time;
+        let count = match c.since {
+            Some(t) => format!("on file since {}", when(Some(t))),
+            None => "no coin on file yet".into(),
+        };
+        let split = |x: &norrlog_api::CoinSplit| {
+            format!(
+                "{} corpses · {} auto-sold · {} merchants · {} spent",
+                plat(x.corpse),
+                plat(x.autosold),
+                plat(x.merchant),
+                plat(x.spent)
+            )
+        };
+        let rate = match c.per_hour {
+            Some(r) => plat(r),
+            None if c.session_start == 0 => "—".into(),
+            None => "after 5 min".into(),
+        };
+        let tiles = h_flex()
+            .gap_3()
+            .flex_wrap()
+            .child(stat(
+                "This session",
+                plat(s.income),
+                Some(if c.session_start > 0 {
+                    format!("since {}", when(Some(c.session_start)))
+                } else {
+                    "no session yet".into()
+                }),
+            ))
+            .child(stat(
+                "Per hour",
+                rate,
+                Some("this session's income over its length".into()),
+            ))
+            .child(stat(
+                "Last hour",
+                plat(c.last_hour),
+                Some("by the log's clock".into()),
+            ))
+            .child(stat(
+                "All time",
+                plat(a.income),
+                Some(format!("income; {} spent at merchants", plat(a.spent))),
+            ));
+        let days = card("By day").children(if c.days.is_empty() {
+            vec![hint("No coin yet.").into_any_element()]
+        } else {
+            let top = c.days.iter().map(|d| d.income).max().unwrap_or(1).max(1) as f32;
+            c.days
+                .iter()
+                .map(|d| {
+                    h_flex()
+                        .gap_3()
+                        .child(
+                            div()
+                                .w(px(96.))
+                                .text_color(hex(MUTED))
+                                .child(d.date.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .h(px(10.))
+                                .rounded(px(3.))
+                                .bg(hex(PANEL_2))
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .rounded(px(3.))
+                                        .bg(hex(GOLD))
+                                        .w(relative(d.income as f32 / top)),
+                                ),
+                        )
+                        .child(div().w(px(96.)).text_right().child(plat(d.income)))
+                        .child(div().w(px(150.)).text_right().text_color(hex(MUTED)).child(
+                            if d.spent > 0 {
+                                format!("{} spent", plat(d.spent))
+                            } else {
+                                String::new()
+                            },
+                        ))
+                        .into_any_element()
+                })
+                .collect()
+        });
+        let zones = card("Best zones, all time").children(if c.zones.is_empty() {
+            vec![hint("No coin yet.").into_any_element()]
+        } else {
+            c.zones
+                .iter()
+                .map(|z| {
+                    h_flex()
+                        .justify_between()
+                        .child(div().child(z.zone.clone()))
+                        .child(div().text_color(hex(GOLD)).child(plat(z.income)))
+                        .into_any_element()
+                })
+                .collect()
+        });
+        let body = v_flex()
+            .gap_3()
+            .child(tiles)
+            .child(hint(format!("This session: {}", split(s))))
+            .child(hint(format!("All time: {}", split(a))))
+            .child(days)
+            .child(zones)
+            .child(hint(
+                "Corpse coin includes a group's split. All time is every log of this character's in the \
+                 history, and this one as it is read. Per hour is from the session's start, a gap of 30 \
+                 minutes or more in the log.",
+            ));
+        (count, body)
     }
 
     fn render_motes(&self, cx: &mut Context<Self>) -> (String, Div) {
@@ -649,6 +794,7 @@ impl Render for LootView {
                         .into_any_element();
                 }
                 Sub::Session => self.render_session(cx),
+                Sub::Coin => self.render_coin(),
                 Sub::Motes => self.render_motes(cx),
             };
             v_flex()
@@ -889,6 +1035,24 @@ fn cells(i: &LootTally) -> Vec<AnyElement> {
     ]
 }
 
+/// Copper as platinum: whole and grouped from 100p up, where the
+/// fraction is noise, and to two places below.
+fn plat(copper: u64) -> String {
+    let p = copper / 1000;
+    if p < 100 {
+        return format!("{:.2}p", copper as f64 / 1000.);
+    }
+    let digits = p.to_string();
+    let mut out = String::new();
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out + "p"
+}
+
 fn pp(c: f64) -> String {
     format!("{:.2}p", c / 1000.)
 }
@@ -933,9 +1097,18 @@ fn table_card(cols: &[Col], rows: Vec<AnyElement>) -> Div {
 mod tests {
     use super::{
         fates, first, is_mote, left_badge, matches, mote_ladder, mote_tier, motes_first,
-        motes_summary, seen_line, worth,
+        motes_summary, plat, seen_line, worth,
     };
     use norrlog_api::{LootDetail, LootTally};
+
+    #[test]
+    fn plat_groups_large_amounts_and_keeps_cents_on_small() {
+        assert_eq!(plat(1_234), "1.23p");
+        assert_eq!(plat(99_990), "99.99p");
+        assert_eq!(plat(100_000), "100p");
+        assert_eq!(plat(14_459_266), "14,459p");
+        assert_eq!(plat(730_855_436), "730,855p");
+    }
 
     fn t(item: &str, count: u64) -> LootTally {
         LootTally {

@@ -209,6 +209,18 @@ impl Drop for PlayedOnly<'_> {
     }
 }
 
+/// One stored coin row: a day's coin of one kind in one zone, from one log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoinRow {
+    pub day: i64,
+    pub zone: String,
+    pub kind: String,
+    pub copper: u64,
+    pub times: u64,
+    pub first: i64,
+    pub last: i64,
+}
+
 /// The persistent history database.
 pub struct Store {
     conn: Connection,
@@ -1605,6 +1617,26 @@ impl Store {
                 PRIMARY KEY (game, character, server, source, zone, item)
             );
 
+            -- Coin in and out, per log, per day, zone and kind (corpse,
+            -- autosold, merchant, spent). `day` is days since 1970 of the
+            -- log's own clock, which is the player's local date. Rewritten
+            -- whole for a log at each flush, like the rest of the record, so
+            -- reading a log again cannot count its coin twice.
+            CREATE TABLE IF NOT EXISTS coin (
+                game      TEXT NOT NULL,
+                character TEXT NOT NULL,
+                server    TEXT NOT NULL,
+                source    TEXT NOT NULL,
+                day       INTEGER NOT NULL,
+                zone      TEXT NOT NULL,
+                kind      TEXT NOT NULL,
+                copper    INTEGER NOT NULL,
+                times     INTEGER NOT NULL,
+                first_seen INTEGER NOT NULL,
+                last_seen  INTEGER NOT NULL,
+                PRIMARY KEY (game, character, server, source, day, zone, kind)
+            );
+
             CREATE TABLE IF NOT EXISTS considers (
                 game      TEXT NOT NULL,
                 character TEXT NOT NULL,
@@ -2223,6 +2255,35 @@ impl Store {
             }
         }
         {
+            // Coin.
+            tx.execute(
+                "DELETE FROM coin WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
+                params![tag, c, sv, source],
+            )?;
+            let mut stmt = tx.prepare(
+                "INSERT OR REPLACE INTO coin
+                 (game, character, server, source, day, zone, kind, copper, times,
+                  first_seen, last_seen)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+            )?;
+            for ((day, zone, kind), t) in r.coin.totals() {
+                stmt.execute(params![
+                    tag,
+                    c,
+                    sv,
+                    source,
+                    day,
+                    zone,
+                    kind.as_str(),
+                    t.copper as i64,
+                    t.times as i64,
+                    t.first,
+                    t.last
+                ])?;
+                n += 1;
+            }
+        }
+        {
             // Forage. The empty-item row carries the failures — see the
             // schema. Written even when a zone yielded nothing at all, which
             // is the only way "foraged here, got nothing" is recorded.
@@ -2485,6 +2546,37 @@ impl Store {
     ///
     /// `source` on each report reads `history` rather than a log's stem, for
     /// the same reason: there is no one log this came from.
+    /// This character's coin rows from every log but `except` (the one being
+    /// followed, whose live count is fresher than its last flush).
+    pub fn coin_rows(&self, game: Game, except: &str) -> Result<Vec<CoinRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT day, zone, kind, copper, times, first_seen, last_seen FROM coin
+             WHERE game=?1 AND character=?2 AND server=?3 AND source<>?4",
+        )?;
+        let rows = stmt
+            .query_map(
+                params![
+                    crate::record::tag(game),
+                    self.character,
+                    self.server,
+                    except
+                ],
+                |r| {
+                    Ok(CoinRow {
+                        day: r.get(0)?,
+                        zone: r.get(1)?,
+                        kind: r.get(2)?,
+                        copper: r.get::<_, i64>(3)? as u64,
+                        times: r.get::<_, i64>(4)? as u64,
+                        first: r.get(5)?,
+                        last: r.get(6)?,
+                    })
+                },
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
     pub fn record_reports(&self, game: Game) -> Result<crate::record::Reports> {
         let tag = crate::record::tag(game);
         use crate::record::*;
@@ -5656,6 +5748,42 @@ mod forage_tests {
 [Tue Jul 28 16:00:10 2026] You fail to locate any food nearby.
 [Tue Jul 28 16:00:20 2026] You fail to locate any food nearby.
 ";
+
+    #[test]
+    fn coin_is_kept_per_log_and_a_second_flush_does_not_double_it() {
+        let coin = "\
+[Tue Jul 28 15:03:10 2026] You have entered Everfrost Peaks.
+[Tue Jul 28 15:03:12 2026] You receive 3 platinum from the corpse.
+[Tue Jul 28 15:04:12 2026] You receive 1 platinum, 5 gold as your split.
+[Tue Jul 28 15:05:00 2026] You purchased 20 Water Flask from Lheron Drast for 4 platinum.
+";
+        let mut st = Store::in_memory().unwrap();
+        let rec = record_over(coin);
+        st.put_record(Game::EverQuestLegends, "log-a", &rec)
+            .unwrap();
+        st.put_record(Game::EverQuestLegends, "log-a", &rec)
+            .unwrap();
+        st.put_record(Game::EverQuestLegends, "log-b", &rec)
+            .unwrap();
+        let rows = st.coin_rows(Game::EverQuestLegends, "log-b").unwrap();
+        let corpse: u64 = rows
+            .iter()
+            .filter(|r| r.kind == "corpse")
+            .map(|r| r.copper)
+            .sum();
+        let spent: u64 = rows
+            .iter()
+            .filter(|r| r.kind == "spent")
+            .map(|r| r.copper)
+            .sum();
+        assert_eq!(corpse, 4_500, "log-a once, log-b left out");
+        assert_eq!(spent, 4_000);
+        assert!(rows.iter().all(|r| r.zone == "Everfrost Peaks"));
+        assert!(
+            st.coin_rows(Game::EverQuest, "").unwrap().is_empty(),
+            "the other game's"
+        );
+    }
 
     #[test]
     fn the_forage_record_survives_a_round_trip() {

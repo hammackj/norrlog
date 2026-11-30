@@ -33,8 +33,8 @@
 //! the record does not disturb it.
 
 use norrlog_core::collect::{
-    ConsiderCollector, FactionCause, FactionCollector, ForageCollector, MarkerCollector,
-    MarkerKind, PlayerCollector, SkillCollector, SpotCollector,
+    CoinCollector, ConsiderCollector, FactionCause, FactionCollector, ForageCollector,
+    MarkerCollector, MarkerKind, PlayerCollector, SkillCollector, SpotCollector,
 };
 use norrlog_core::feed::{Context, Observer};
 use norrlog_core::game::Game;
@@ -116,6 +116,7 @@ pub struct Record {
     skills: SkillCollector,
     markers: MarkerCollector,
     spots: SpotCollector,
+    coin: CoinCollector,
 }
 
 impl Default for Record {
@@ -142,7 +143,13 @@ impl Record {
             skills: SkillCollector::new(),
             markers: MarkerCollector::new(),
             spots: SpotCollector::new(),
+            coin: CoinCollector::new(),
         }
+    }
+
+    /// Coin so far in this log. Nothing in it is pending.
+    pub fn coin(&self) -> &CoinCollector {
+        &self.coin
     }
 
     /// One parsed line, to every collector.
@@ -162,7 +169,7 @@ impl Record {
         }
     }
 
-    fn observers(&mut self) -> [&mut dyn Observer; 7] {
+    fn observers(&mut self) -> [&mut dyn Observer; 8] {
         [
             &mut self.consider,
             &mut self.forage,
@@ -171,6 +178,7 @@ impl Record {
             &mut self.skills,
             &mut self.markers,
             &mut self.spots,
+            &mut self.coin,
         ]
     }
 
@@ -188,6 +196,7 @@ impl Record {
             skills: self.skills.clone(),
             markers: self.markers.clone(),
             spots: self.spots.clone(),
+            coin: self.coin.clone(),
         };
         let cx = Context {
             player,
@@ -223,6 +232,7 @@ pub struct Settled {
     pub skills: SkillCollector,
     pub markers: MarkerCollector,
     pub spots: SpotCollector,
+    pub coin: CoinCollector,
 }
 
 impl Settled {

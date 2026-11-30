@@ -3584,6 +3584,11 @@ impl Engine {
         (summary, fights, combat)
     }
 
+    /// Every coin this log has moved, by day, zone and kind.
+    pub fn coin(&self) -> &norrlog_core::collect::CoinCollector {
+        self.record.coin()
+    }
+
     /// Coin taken from corpses during the current session.
     pub fn session_coin(&self) -> u64 {
         self.encounters

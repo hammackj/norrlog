@@ -2822,3 +2822,190 @@ mod combat_tests {
         );
     }
 }
+
+// ---- coin ------------------------------------------------------------------
+
+/// Where coin came from, or went.
+///
+/// Corpse coin includes a group's split ("You receive … as your split"):
+/// the parser files both as [`Event::CoinLoot`], and either way it is coin
+/// off something you killed. `Spent` is merchant purchases, kept apart so
+/// the income figures are what came in, not a net.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CoinKind {
+    Corpse,
+    AutoSold,
+    Merchant,
+    Spent,
+}
+
+impl CoinKind {
+    pub const ALL: [CoinKind; 4] = [
+        CoinKind::Corpse,
+        CoinKind::AutoSold,
+        CoinKind::Merchant,
+        CoinKind::Spent,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CoinKind::Corpse => "corpse",
+            CoinKind::AutoSold => "autosold",
+            CoinKind::Merchant => "merchant",
+            CoinKind::Spent => "spent",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<CoinKind> {
+        CoinKind::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    /// Whether it is money in rather than money out.
+    pub fn income(self) -> bool {
+        self != CoinKind::Spent
+    }
+}
+
+/// One day's coin of one kind in one zone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CoinTotal {
+    pub copper: u64,
+    pub times: u64,
+    pub first: i64,
+    pub last: i64,
+}
+
+/// The day a log timestamp falls on, as days since 1970-01-01.
+///
+/// Log timestamps are the client's local wall time read as though it were
+/// UTC, so dividing them by a day gives the local date the player saw.
+pub fn log_day(ts: i64) -> i64 {
+    ts.div_euclid(86_400)
+}
+
+/// Every coin moved, by day, zone and kind, and each income in order for
+/// rates.
+///
+/// Coin arriving before any zone was announced is filed under an empty zone
+/// rather than dropped: it is still coin you made.
+#[derive(Debug, Clone, Default)]
+pub struct CoinCollector {
+    totals: BTreeMap<(i64, String, CoinKind), CoinTotal>,
+    /// Every coin moved, oldest first: what a session's split and a
+    /// per-hour rate over any window are computed from.
+    moves: Vec<(i64, CoinKind, u64)>,
+}
+
+impl CoinCollector {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Every (day, zone, kind) with its total.
+    pub fn totals(&self) -> &BTreeMap<(i64, String, CoinKind), CoinTotal> {
+        &self.totals
+    }
+
+    /// Income since `since`, inclusive, in copper.
+    pub fn income_since(&self, since: i64) -> u64 {
+        self.by_kind_since(since)
+            .into_iter()
+            .filter(|(k, _)| k.income())
+            .map(|(_, c)| c)
+            .sum()
+    }
+
+    /// Each kind's total from `since` on, in copper.
+    pub fn by_kind_since(&self, since: i64) -> BTreeMap<CoinKind, u64> {
+        let at = self.moves.partition_point(|(t, _, _)| *t < since);
+        let mut out = BTreeMap::new();
+        for (_, kind, copper) in &self.moves[at..] {
+            *out.entry(*kind).or_default() += copper;
+        }
+        out
+    }
+
+    fn add(&mut self, at: i64, zone: Option<&str>, kind: CoinKind, copper: u64) {
+        if copper == 0 {
+            return;
+        }
+        let zone = zone
+            .map(|z| crate::zone::Zone::parse(z).name)
+            .unwrap_or_default();
+        let row = self
+            .totals
+            .entry((log_day(at), zone, kind))
+            .or_insert(CoinTotal {
+                first: at,
+                ..Default::default()
+            });
+        row.copper += copper;
+        row.times += 1;
+        row.last = at;
+        // Lines arrive in order, so this is a push; the search keeps it
+        // sorted if one ever does not.
+        let i = self.moves.partition_point(|(t, _, _)| *t <= at);
+        self.moves.insert(i, (at, kind, copper));
+    }
+}
+
+impl Observer for CoinCollector {
+    fn name(&self) -> &'static str {
+        "coin"
+    }
+
+    fn on_entry(&mut self, entry: &LogEntry, cx: &Context<'_>) {
+        let (kind, coin) = match &entry.event {
+            Event::CoinLoot { coin } => (CoinKind::Corpse, coin),
+            Event::MerchantSale { coin, .. } => (CoinKind::Merchant, coin),
+            Event::ItemPurchased { coin, .. } => (CoinKind::Spent, coin),
+            Event::Loot {
+                disposition: crate::event::LootDisposition::Sold(coin),
+                ..
+            } => (CoinKind::AutoSold, coin),
+            _ => return,
+        };
+        self.add(entry.timestamp, cx.zone, kind, coin.as_copper());
+    }
+}
+
+#[cfg(test)]
+mod coin_tests {
+    use super::*;
+    use crate::feed::Feed;
+    use crate::game::Game;
+
+    fn read(text: &str) -> CoinCollector {
+        let mut c = CoinCollector::new();
+        let mut feed = Feed::new("Tharn", Game::EverQuest);
+        for line in text.lines() {
+            feed.push(line, &mut [&mut c]);
+        }
+        c
+    }
+
+    #[test]
+    fn coin_is_filed_by_day_zone_and_kind() {
+        let c = read(
+            "[Mon Nov 30 10:00:00 2026] You have entered The Plane of Valor.\n\
+             [Mon Nov 30 10:01:00 2026] You receive 12 platinum, 3 silver and 4 copper from the corpse.\n\
+             [Mon Nov 30 10:02:00 2026] You receive 2 platinum as your split.\n\
+             [Mon Nov 30 10:03:00 2026] You purchased 20 Water Flask from Lheron Drast for 4 platinum.\n\
+             [Tue Dec 01 00:10:00 2026] You receive 1 platinum from the corpse.\n",
+        );
+        let pov = "The Plane of Valor".to_string();
+        let day = c.totals().keys().map(|k| k.0).min().unwrap();
+        let corpse = c.totals()[&(day, pov.clone(), CoinKind::Corpse)];
+        assert_eq!(
+            (corpse.copper, corpse.times),
+            (14_034, 2),
+            "the split is corpse coin"
+        );
+        assert_eq!(
+            c.totals()[&(day, pov.clone(), CoinKind::Spent)].copper,
+            4_000
+        );
+        assert_eq!(c.totals()[&(day + 1, pov, CoinKind::Corpse)].copper, 1_000);
+        assert_eq!(c.income_since(0), 15_034, "spending is not income");
+    }
+}

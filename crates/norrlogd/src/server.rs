@@ -77,6 +77,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/encounters/{id}", get(encounter_detail))
         .route("/api/mobs", get(mobs))
         .route("/api/loot", get(loot))
+        .route("/api/coin", get(coin))
         .route("/api/loot/item", get(loot_item))
         .route("/api/classes", get(classes))
         .route("/api/experience", get(experience))
@@ -1074,6 +1075,114 @@ async fn loot(
         session_start: start,
         session_coin_copper: engine.session_coin(),
     })
+}
+
+/// This session's coin and rate, and the total across every log on file.
+async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinReport> {
+    use norrlog_core::collect::CoinKind;
+    let source = s.log_path.to_string_lossy().to_string();
+    let (mut report, live, game) = {
+        let e = s.engine.locked("engine");
+        let (start, now) = (e.session_start(), e.now());
+        let session = if start > 0 {
+            coin_split(e.coin().by_kind_since(start))
+        } else {
+            norrlog_api::CoinSplit::default()
+        };
+        let elapsed = now - start;
+        let report = norrlog_api::CoinReport {
+            session_start: start,
+            now,
+            session,
+            per_hour: (start > 0 && elapsed >= 300)
+                .then(|| (session.income as f64 * 3600.0 / elapsed as f64).round() as u64),
+            last_hour: e.coin().income_since(now - 3600),
+            ..Default::default()
+        };
+        let live: Vec<crate::store::CoinRow> = e
+            .coin()
+            .totals()
+            .iter()
+            .map(|((day, zone, kind), t)| crate::store::CoinRow {
+                day: *day,
+                zone: zone.clone(),
+                kind: kind.as_str().to_string(),
+                copper: t.copper,
+                times: t.times,
+                first: t.first,
+                last: t.last,
+            })
+            .collect();
+        (report, live, e.game())
+    };
+    let stored = s
+        .store
+        .as_ref()
+        .and_then(|st| st.locked("history").coin_rows(game, &source).ok())
+        .unwrap_or_default();
+    let mut all: std::collections::BTreeMap<CoinKind, u64> = Default::default();
+    let mut days: std::collections::BTreeMap<i64, (u64, u64)> = Default::default();
+    let mut zones: std::collections::HashMap<String, u64> = Default::default();
+    for r in stored.iter().chain(&live) {
+        let Some(kind) = CoinKind::parse(&r.kind) else {
+            continue;
+        };
+        *all.entry(kind).or_default() += r.copper;
+        let d = days.entry(r.day).or_default();
+        if kind.income() {
+            d.0 += r.copper;
+            if !r.zone.is_empty() {
+                *zones.entry(r.zone.clone()).or_default() += r.copper;
+            }
+        } else {
+            d.1 += r.copper;
+        }
+        report.since = Some(report.since.map_or(r.first, |f| f.min(r.first)));
+    }
+    report.all_time = coin_split(all);
+    report.days = days
+        .into_iter()
+        .rev()
+        .take(14)
+        .map(|(day, (income, spent))| norrlog_api::CoinDay {
+            date: log_date(day),
+            income,
+            spent,
+        })
+        .collect();
+    let mut zones: Vec<norrlog_api::CoinZone> = zones
+        .into_iter()
+        .map(|(zone, income)| norrlog_api::CoinZone { zone, income })
+        .collect();
+    zones.sort_by(|a, b| b.income.cmp(&a.income).then(a.zone.cmp(&b.zone)));
+    zones.truncate(8);
+    report.zones = zones;
+    Json(report)
+}
+
+fn coin_split(
+    by: std::collections::BTreeMap<norrlog_core::collect::CoinKind, u64>,
+) -> norrlog_api::CoinSplit {
+    use norrlog_core::collect::CoinKind as K;
+    let get = |k| by.get(&k).copied().unwrap_or(0);
+    let split = norrlog_api::CoinSplit {
+        corpse: get(K::Corpse),
+        autosold: get(K::AutoSold),
+        merchant: get(K::Merchant),
+        spent: get(K::Spent),
+        income: 0,
+    };
+    norrlog_api::CoinSplit {
+        income: split.corpse + split.autosold + split.merchant,
+        ..split
+    }
+}
+
+/// `YYYY-MM-DD` for a day number of the log's clock.
+fn log_date(day: i64) -> String {
+    time::OffsetDateTime::from_unix_timestamp(day * 86_400)
+        .map(|t| format!("{:04}-{:02}-{:02}", t.year(), t.month() as u8, t.day()))
+        .unwrap_or_default()
 }
 
 #[derive(Debug, Deserialize)]
