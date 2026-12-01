@@ -18,6 +18,7 @@
     { "name": "Jugular Hew", "group": "rotation", "also": ["Jugular Slash", "Jugular Cut"] },
     { "name": "Twisted Shank", "group": "rotation" },
     { "name": "Ligament Slice", "group": "rotation" },
+    { "name": "Poisonous Alliance", "group": "rotation", "also": ["Poisonous Covenant", "Poisonous Coalition", "Poisonous Conjunction", "Poisonous Covariance", "Poisonous Pact"] },
     { "name": "Executioner Discipline", "group": "burn", "also": ["Assassin Discipline"] },
     { "name": "Twisted Chance Discipline", "group": "burn" },
     { "name": "Frenzied Stabbing Discipline", "group": "burn" },

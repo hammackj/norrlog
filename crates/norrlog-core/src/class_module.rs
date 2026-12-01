@@ -484,6 +484,12 @@ mod tests {
         assert_eq!(line_key("Jugular Slash XI Rk. III"), "jugular hew");
         assert_eq!(line_key("Jugular Cut"), "jugular hew");
         assert_eq!(line_key("Invidious Puncture"), "vindictive puncture");
+        // Timer 21, the alliance: one row however far up the line.
+        assert_eq!(
+            line_key("Poisonous Covariance Rk. III"),
+            "poisonous alliance"
+        );
+        assert_eq!(line_key("Poisonous Pact"), "poisonous alliance");
         // Timer 15: one row for the three.
         assert_eq!(line_key("Crinotoxin Discipline"), "visaphen discipline");
         assert_eq!(
