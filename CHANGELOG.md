@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Achievements** in the Quest Tracker, from `/outputfile achievements`:
+  every heading with counts, quick filters (Events, Hunter, Hero's Journey,
+  Slayer and more) and a search. A named killed since the dump ticks its
+  Hunter line from the log.
+- **Quest lines:** the Cloak of Fortune's Fool, the Mask of the Vortex and the
+  Earring of Rallos Zek.
+- **Fixed:** with its tray icon showing, the daemon stopped answering while it
+  read the log the first time, so the app said it was not answering instead
+  of showing the read's progress.
+
 ## 0.2.0 (2026-11-30)
 
 - **Coin.** A Coin section on the Loot tab: plat per hour this session, the

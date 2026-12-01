@@ -729,10 +729,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     #[cfg(target_os = "linux")]
     if !cfg.no_tray {
         let engine = Arc::clone(&engine);
-        crate::tray::spawn(
-            Arc::clone(&life),
-            Box::new(move || engine.locked("engine").zone_place()),
-        );
+        crate::tray::spawn(Arc::clone(&life), tray_zone(engine));
     }
 
     let state = AppState {
@@ -1239,6 +1236,29 @@ fn spawn_id_sweep(ids: Arc<Mutex<dumps::Ids>>, events: broadcast::Sender<norrlog
     });
 }
 
+/// The zone the tray shows, without waiting on the engine.
+///
+/// The first read of the log holds the engine for a minute or more. The
+/// tray refreshes every few seconds on a runtime worker, and waiting there
+/// for the engine parked the worker that was driving the runtime's I/O:
+/// from then on no connection was accepted, `/api/hello` included, so the
+/// app said the daemon was not answering instead of showing the read's
+/// progress. Only a daemon with a tray icon did this. While the engine is
+/// busy this answers with the zone it last saw; the next refresh catches up.
+#[cfg(any(target_os = "linux", test))]
+fn tray_zone(engine: Arc<Mutex<Engine>>) -> Box<dyn Fn() -> Option<String> + Send + Sync> {
+    let last = Mutex::new(None::<String>);
+    Box::new(move || {
+        let mut last = last.locked("tray zone");
+        match engine.try_lock() {
+            Ok(e) => *last = e.zone_place(),
+            Err(std::sync::TryLockError::Poisoned(p)) => *last = p.into_inner().zone_place(),
+            Err(std::sync::TryLockError::WouldBlock) => {}
+        }
+        last.clone()
+    })
+}
+
 /// Run the log follower on its own thread.
 ///
 /// Parsing is CPU-bound and synchronous, so it lives on a dedicated OS thread
@@ -1487,6 +1507,23 @@ fn publish(
 
 #[cfg(test)]
 mod tests {
+    /// The tray asks for the zone before the server starts. With the first
+    /// read holding the engine, that ask must not wait for it.
+    #[test]
+    fn the_tray_zone_does_not_wait_on_a_busy_engine() {
+        let engine = Arc::new(Mutex::new(Engine::new(
+            "Tharn".to_string(),
+            norrlog_core::spell::SpellDb::empty(),
+        )));
+        let zone = super::tray_zone(Arc::clone(&engine));
+        let held = engine.lock().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(zone()).unwrap());
+        let got = rx.recv_timeout(std::time::Duration::from_secs(2));
+        drop(held);
+        assert_eq!(got, Ok(None), "answered at once, with nothing seen yet");
+    }
+
     use super::*;
 
     #[test]
