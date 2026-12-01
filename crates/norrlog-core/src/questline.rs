@@ -130,6 +130,9 @@ pub struct Node {
     /// Any one of the parts will do.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub any: bool,
+    /// This many of the parts will do: "three of the six achievements".
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub need: u32,
     /// The title of an earlier heading beside this one whose being done
     /// finishes this one too: what a supply task's turn-ins are made from
     /// stops being asked for once they are made.
@@ -204,6 +207,8 @@ const SHIPPED: &[&str] = &[
     include_str!("../assets/questlines/hargar-fishing-pail.json"),
     include_str!("../assets/questlines/adventurers-stone.json"),
     include_str!("../assets/questlines/cloak-of-fortune.json"),
+    include_str!("../assets/questlines/mask-of-the-vortex.json"),
+    include_str!("../assets/questlines/rallos-zek-earring.json"),
 ];
 
 /// The quest lines that come with the app.
@@ -857,8 +862,13 @@ impl Eval<'_> {
         } else {
             self.parts(n, &id, finished, quests, &mut s);
         }
-        s.done =
-            finished || (!n.parts.is_empty() || n.include.is_some()) && all_done(n.any, &s.parts);
+        let met = s.parts.iter().filter(|p| p.done).count() as u32;
+        s.done = finished
+            || if n.need > 0 {
+                met >= n.need
+            } else {
+                (!n.parts.is_empty() || n.include.is_some()) && all_done(n.any, &s.parts)
+            };
         s.status = if ticked {
             Some("ticked".into())
         } else if earned {
@@ -867,11 +877,17 @@ impl Eval<'_> {
             Some(format!("have {r}"))
         } else if heard {
             Some("confirmed in the log".into())
+        } else if n.need > 0 {
+            Some(format!("{} of {} needed", met.min(n.need), n.need))
         } else {
             None
         };
         s.have = s.done as u32;
-        let (d, t) = leaves(n.any, &s.parts);
+        let (d, t) = if n.need > 0 {
+            (met.min(n.need), n.need)
+        } else {
+            leaves(n.any, &s.parts)
+        };
         if s.parts.is_empty() {
             s.leaves_done = s.done as u32;
             s.leaves = 1;
@@ -1318,6 +1334,70 @@ mod tests {
     }
 
     #[test]
+    fn the_mask_worn_and_the_achievements_done_say_where_the_vortex_is() {
+        let all = shipped();
+        let mask = all.iter().find(|q| q.id == "mask-of-the-vortex").unwrap();
+        let extra = Extra {
+            held: Some([("yearning ruined mask of the vortex".to_string(), 1)].into()),
+            ..Default::default()
+        };
+        let mut ev = Evidence::default();
+        ev.on_achievement("Stormslayer");
+        let r = evaluate(mask, all, &ev, &extra);
+        assert!(find(&r.parts, "1. Shards of Magic").done);
+        assert!(find(&r.parts, "2. Colossal Applications").done);
+        let three = find(&r.parts, "3. Songs of Stability");
+        assert!(!three.done);
+        assert!(find(&three.parts, "Wear the Ravenous Ruined mask to 100%").done);
+        let gate = find(&three.parts, "2 of the six Shattering of Ro achievements");
+        assert!(!gate.done, "one of two");
+        assert_eq!(gate.status.as_deref(), Some("1 of 2 needed"));
+        assert_eq!((gate.leaves_done, gate.leaves), (1, 2));
+
+        ev.on_achievement("Paragon of Shattering of Ro");
+        ev.on_achievement("Conqueror of Shattering of Ro");
+        let r = evaluate(mask, all, &ev, &extra);
+        let three = find(&r.parts, "3. Songs of Stability");
+        let gate = find(&three.parts, "2 of the six Shattering of Ro achievements");
+        assert!(gate.done);
+        assert_eq!(
+            (gate.leaves_done, gate.leaves),
+            (2, 2),
+            "a third is not counted"
+        );
+    }
+
+    #[test]
+    fn any_class_earring_of_a_tier_finishes_the_quests_before_it() {
+        let all = shipped();
+        let zek = all.iter().find(|q| q.id == "rallos-zek-earring").unwrap();
+        let extra = Extra {
+            held: Some(
+                [(
+                    "blooded wrathful mystic earring of rallos zek".to_string(),
+                    1,
+                )]
+                .into(),
+            ),
+            ..Default::default()
+        };
+        let r = evaluate(zek, all, &Evidence::default(), &extra);
+        for s in [
+            "1. All Hail the Cleansing",
+            "2. Orcs on Ice",
+            "3. The Foundation",
+            "4. The Morale of Despair",
+            "5. Strategic Results",
+            "6. Tactical Observations",
+        ] {
+            assert!(find(&r.parts, s).done, "{s}");
+        }
+        let seven = find(&r.parts, "7. Totality of War");
+        assert!(!seven.done);
+        assert!(find(&seven.parts, "Wear the Wrathful earring to 100%").done);
+    }
+
+    #[test]
     fn a_trophy_in_the_bags_ticks_its_skill_at_any_stage() {
         let all = shipped();
         let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
@@ -1387,7 +1467,12 @@ mod tests {
         let all = shipped();
         assert_eq!(
             roots(all).iter().map(|q| q.id.as_str()).collect::<Vec<_>>(),
-            ["artisans-prize", "cloak-of-fortune"]
+            [
+                "artisans-prize",
+                "cloak-of-fortune",
+                "mask-of-the-vortex",
+                "rallos-zek-earring"
+            ]
         );
         let mut ev = Evidence::default();
         ev.on_got(0, "Twitching Soot", 3);

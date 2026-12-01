@@ -1,0 +1,1216 @@
+{
+ "id": "mask-of-the-vortex",
+ "name": "Mask of the Vortex",
+ "about": "The Shattering of Ro face mask, from Ravenous Destroyed to Unbroken in seven stages for Senior Apprentice Mage Sarcrynn in Arcstone. Each stage after the first starts once the mask is worn to 100% and enough of the six Shattering of Ro achievements are done, and ends at the Kiln with the mask, augments out. The mask you wear says which stages are behind you. Written from Bonzz's guide, which has the maps.",
+ "source": "https://www.bonzz.com/maskofthevortex.htm",
+ "games": [
+  "everquest"
+ ],
+ "parts": [
+  {
+   "title": "1. Shards of Magic",
+   "parts": [
+    {
+     "item": "Mysterious Magical Clump",
+     "get": "quest",
+     "from": "Senior Apprentice Mage Sarcrynn",
+     "where": "Arcstone, Shattered Isles",
+     "note": "Hail him on the path up from the zone-in (-150, 2125, 1585) and follow along."
+    },
+    {
+     "title": "Kill 13 depraved scrykin",
+     "note": "A vile scrykin or a corrupted scrykin, on the same island."
+    },
+    {
+     "title": "Coagulated Arcane Slurry",
+     "parts": [
+      {
+       "item": "Coagulated Arcane Slurry",
+       "make": {
+        "skill": "Brewing",
+        "trivial": 308,
+        "in": "Brew Barrel"
+       },
+       "note": "Sarcrynn teaches the recipe. Brew Barrel in the Plane of Knowledge (-315, 965, -90).",
+       "parts": [
+        {
+         "item": "Vial of Glowing Scrykin Blood",
+         "count": 4,
+         "get": "drop",
+         "where": "Arcstone, Shattered Isles",
+         "note": "An uncommon drop from the scrykin."
+        },
+        {
+         "item": "Riven Arcana Crystal",
+         "count": 3,
+         "get": "drop",
+         "where": "Candlemaker's Workshop",
+         "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+        },
+        {
+         "item": "Mysterious Magical Clump"
+        }
+       ]
+      },
+      {
+       "item": "Inert Tenuous Storm Essence",
+       "count": 3,
+       "get": "quest",
+       "from": "Senior Apprentice Mage Sarcrynn",
+       "where": "Arcstone, Shattered Isles",
+       "note": "Hand him the slurry; he gives it back with these."
+      }
+     ],
+     "reward": "Charged Tenuous Storm Essence",
+     "later": [
+      "Ravenous Destroyed Mask of the Vortex",
+      "Yearning Destroyed Mask of the Vortex",
+      "Ravenous Ruined Mask of the Vortex",
+      "Yearning Ruined Mask of the Vortex",
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Charged Tenuous Storm Essence",
+     "count": 3,
+     "get": "quest",
+     "where": "Arcstone, Shattered Isles",
+     "note": "Stand in any storm in Arcstone until an Inert Tenuous Storm Essence charges; once for each."
+    },
+    {
+     "item": "Ravenous Destroyed Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 468,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Charged Tenuous Storm Essence",
+       "count": 3
+      },
+      {
+       "item": "Coagulated Arcane Slurry"
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Destroyed Mask of the Vortex",
+   "later": [
+    "Yearning Destroyed Mask of the Vortex",
+    "Ravenous Ruined Mask of the Vortex",
+    "Yearning Ruined Mask of the Vortex",
+    "Ravenous Shattered Mask of the Vortex",
+    "Yearning Shattered Mask of the Vortex",
+    "Ravenous Cracked Mask of the Vortex",
+    "Yearning Cracked Mask of the Vortex",
+    "Ravenous Reassembled Mask of the Vortex",
+    "Yearning Reassembled Mask of the Vortex",
+    "Ravenous Restored Mask of the Vortex",
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "2. Colossal Applications",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Destroyed mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Destroyed Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Destroyed Mask of the Vortex",
+     "later": [
+      "Ravenous Ruined Mask of the Vortex",
+      "Yearning Ruined Mask of the Vortex",
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "1 of the six Shattering of Ro achievements",
+     "need": 1,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Link to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "kill": "fiery emberfang",
+     "count": 17,
+     "note": "The lower island of Arcstone, from Candlemaker's Workshop."
+    },
+    {
+     "title": "Delicate Inscribed Lattice",
+     "parts": [
+      {
+       "item": "Delicate Inscribed Lattice",
+       "make": {
+        "skill": "Tailoring",
+        "trivial": 362,
+        "in": "Loom"
+       },
+       "parts": [
+        {
+         "item": "Sewing Needle",
+         "get": "buy",
+         "tool": true,
+         "note": "Or a Crystalwing merchant in Hodstock Hills, or a confused patron in the Laurion Inn.",
+         "from": "Sagacious Great Jade"
+        },
+        {
+         "item": "Spool of Simple Thread",
+         "get": "buy"
+        },
+        {
+         "item": "Riven Arcana Heavy Fabric",
+         "make": {
+          "skill": "Tailoring",
+          "trivial": 423,
+          "in": "Loom"
+         },
+         "parts": [
+          {
+           "item": "Riven Arcana Imbued Silk",
+           "count": 8,
+           "get": "drop",
+           "where": "Arcstone, Shattered Isles",
+           "note": "Fiery emberfang; or spiders and drachnids in the Labyrinth of Spite."
+          },
+          {
+           "item": "Spool of Simple Thread",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Riven Arcana Fish Scale Sheet",
+         "make": {
+          "skill": "Fishing",
+          "trivial": 138
+         },
+         "parts": [
+          {
+           "item": "Riven Arcana Fish Scale Swatch",
+           "count": 10,
+           "make": {
+            "skill": "Fishing",
+            "trivial": 288
+           },
+           "parts": [
+            {
+             "item": "Riven Arcana Fish Scale Patch",
+             "count": 100,
+             "make": {
+              "skill": "Fishing",
+              "trivial": 318
+             },
+             "parts": [
+              {
+               "item": "Riven Arcana Fish Scales",
+               "count": 1000,
+               "make": {
+                "skill": "Fishing",
+                "trivial": 348,
+                "makes": 100
+               },
+               "note": "A fish and a Scaler; a fail gives 50. Uncanny Tempest Salmon does as well.",
+               "parts": [
+                {
+                 "item": "Scaler",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sagacious Great Jade"
+                },
+                {
+                 "item": "Uncanny Cloudline Tilapia",
+                 "count": 10,
+                 "get": "fish",
+                 "where": "Shattering of Ro zones",
+                 "note": "Or Uncanny Tempest Salmon; the pond under the waterfall in the far north of Scarred Grove."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Inert Runic Storm Essence",
+       "get": "quest",
+       "from": "Senior Apprentice Mage Sarcrynn",
+       "where": "Arcstone, Shattered Isles",
+       "note": "Hand him the lattice; he gives it back with this and an Inert Stony Storm Essence."
+      }
+     ],
+     "reward": "Inert Runic Storm Essence",
+     "later": [
+      "Charged Runic Storm Essence",
+      "Ravenous Ruined Mask of the Vortex",
+      "Yearning Ruined Mask of the Vortex",
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "Colossus",
+     "parts": [
+      {
+       "title": "Say Smaller to Black Jay",
+       "note": "Second island from Candlemaker's Workshop (1410, 545, -280); a group mission. Say Ready to go in."
+      },
+      {
+       "item": "Charged Stony Storm Essence",
+       "get": "quest",
+       "where": "Colossus",
+       "note": "Before starting: run into the Stony storm and click the Inert Stony Storm Essence."
+      },
+      {
+       "item": "Charged Runic Storm Essence",
+       "get": "quest",
+       "where": "Colossus",
+       "note": "Then the Runic storm, with the Inert Runic Storm Essence."
+      },
+      {
+       "kill": "Colossus of Skylance",
+       "note": "Say Now to Torm the Golden to start. He can feign you: stand back up."
+      },
+      {
+       "item": "Charged Heart of the Colossus",
+       "get": "drop",
+       "where": "Colossus",
+       "note": "In the glowing chest."
+      }
+     ],
+     "reward": "Charged Heart of the Colossus",
+     "later": [
+      "Ravenous Ruined Mask of the Vortex",
+      "Yearning Ruined Mask of the Vortex",
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Ravenous Ruined Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 471,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Delicate Inscribed Lattice"
+      },
+      {
+       "item": "Charged Stony Storm Essence"
+      },
+      {
+       "item": "Charged Runic Storm Essence"
+      },
+      {
+       "item": "Charged Heart of the Colossus"
+      },
+      {
+       "item": "Yearning Destroyed Mask of the Vortex"
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 2,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Ruined Mask of the Vortex",
+   "later": [
+    "Yearning Ruined Mask of the Vortex",
+    "Ravenous Shattered Mask of the Vortex",
+    "Yearning Shattered Mask of the Vortex",
+    "Ravenous Cracked Mask of the Vortex",
+    "Yearning Cracked Mask of the Vortex",
+    "Ravenous Reassembled Mask of the Vortex",
+    "Yearning Reassembled Mask of the Vortex",
+    "Ravenous Restored Mask of the Vortex",
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "3. Songs of Stability",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Ruined mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Ruined Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Ruined Mask of the Vortex",
+     "later": [
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "2 of the six Shattering of Ro achievements",
+     "need": 2,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Balance to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "kill": "greater tanglefoot",
+     "count": 11,
+     "note": "This island, the one above and the next one down."
+    },
+    {
+     "title": "Hymn-Seared Stabilizer",
+     "parts": [
+      {
+       "item": "Hymn-Seared Stabilizer",
+       "make": {
+        "skill": "Fletching",
+        "trivial": 415,
+        "in": "Fletching Table"
+       },
+       "note": "Also gives a Message in a Bottle; click it for the Bottle of Dehydrated Storms.",
+       "parts": [
+        {
+         "item": "High Tensile Lacquer",
+         "count": 2,
+         "get": "buy"
+        },
+        {
+         "item": "Riven Arcana Lumber",
+         "count": 2,
+         "make": {
+          "skill": "Fletching",
+          "trivial": 423,
+          "in": "Fletching Table"
+         },
+         "parts": [
+          {
+           "item": "Riven Arcana Imbued Timber",
+           "count": 2,
+           "get": "drop",
+           "where": "Arcstone, Shattered Isles",
+           "note": "Greater tanglefoot."
+          },
+          {
+           "item": "Planing Tool",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Basic Sandpaper",
+           "count": 2,
+           "get": "buy",
+           "from": "Sagacious Great Jade"
+          }
+         ]
+        },
+        {
+         "item": "Hymn of Stability: Intro",
+         "get": "ground",
+         "where": "Ruined Relic",
+         "note": "Northwest, the old market: a table (1380, 570, -270) or a bookshelf (1335, 855, -275)."
+        },
+        {
+         "item": "Hymn of Stability: Verse",
+         "get": "drop",
+         "where": "Ruined Relic",
+         "note": "Rare, from any named."
+        },
+        {
+         "item": "Hymn of Stability: Chorus",
+         "get": "ground",
+         "where": "Ruined Relic",
+         "note": "The Ice or Wind platforms up top (1148, -400, 200)."
+        },
+        {
+         "item": "Hymn of Stability: Coda",
+         "get": "ground",
+         "where": "Ruined Relic",
+         "note": "The Lava platforms up top (715, -330, 315)."
+        }
+       ]
+      }
+     ],
+     "reward": "Hymn-Seared Stabilizer",
+     "later": [
+      "Ravenous Shattered Mask of the Vortex",
+      "Yearning Shattered Mask of the Vortex",
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Charged Tempestuous Storm Essence",
+     "count": 3,
+     "get": "quest",
+     "where": "Ruined Relic",
+     "note": "Click the Bottle of Dehydrated Storms at the lower base fountain (876, -1020, -275), the second waterfall platform down (1120, 150, 65) and the bottom of the waterfall (1100, 195, -270)."
+    },
+    {
+     "item": "Ravenous Shattered Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 475,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Charged Tempestuous Storm Essence",
+       "count": 3
+      },
+      {
+       "item": "Hymn-Seared Stabilizer"
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 3,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      },
+      {
+       "item": "Yearning Ruined Mask of the Vortex"
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Shattered Mask of the Vortex",
+   "later": [
+    "Yearning Shattered Mask of the Vortex",
+    "Ravenous Cracked Mask of the Vortex",
+    "Yearning Cracked Mask of the Vortex",
+    "Ravenous Reassembled Mask of the Vortex",
+    "Yearning Reassembled Mask of the Vortex",
+    "Ravenous Restored Mask of the Vortex",
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "4. Scales of Madness",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Shattered mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Shattered Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Shattered Mask of the Vortex",
+     "later": [
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "3 of the six Shattering of Ro achievements",
+     "need": 3,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Stability to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "title": "Kill 21 elementals",
+     "note": "Any kind, in Ruined Relic."
+    },
+    {
+     "title": "Ornate Tensile Clasp",
+     "parts": [
+      {
+       "item": "Ornate Tensile Clasp",
+       "make": {
+        "skill": "Blacksmithing",
+        "trivial": 428,
+        "in": "Forge"
+       },
+       "note": "Also gives a Mysterious Sealed Letter.",
+       "parts": [
+        {
+         "item": "Trace of Soaring Sentience",
+         "get": "drop",
+         "where": "Ruined Relic",
+         "note": "Air elementals, such as an enthralling gale."
+        },
+        {
+         "item": "Trace of Stony Sentience",
+         "get": "drop",
+         "where": "Ruined Relic",
+         "note": "Earth elementals, such as an earthen construct."
+        },
+        {
+         "item": "Trace of Scalding Sentience",
+         "get": "drop",
+         "where": "Ruined Relic",
+         "note": "Fire elementals, such as a fiery sorcerer."
+        },
+        {
+         "item": "Trace of Sodden Sentience",
+         "get": "drop",
+         "where": "Ruined Relic",
+         "note": "Water elementals, such as a cresting wave."
+        },
+        {
+         "item": "Riven Arcana Ore",
+         "count": 3,
+         "get": "drop",
+         "where": "Shattering of Ro zones"
+        }
+       ]
+      }
+     ],
+     "reward": "Ornate Tensile Clasp",
+     "later": [
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "Shar'Drahn",
+     "parts": [
+      {
+       "title": "Say Smaller to Gwok",
+       "note": "Ruined Relic, on the lower level by a wall (1510, -605, -265); a group mission. Say Ready, then Insist to Gwark to start."
+      },
+      {
+       "kill": "Shar'Drahn",
+       "note": "Keep him out of the roving storms. Levitation does not work; do not fall off."
+      },
+      {
+       "item": "Charged Blustering Storm Essence",
+       "get": "drop",
+       "where": "Shar'Drahn",
+       "note": "In the chest."
+      }
+     ],
+     "reward": "Charged Blustering Storm Essence",
+     "later": [
+      "Ravenous Cracked Mask of the Vortex",
+      "Yearning Cracked Mask of the Vortex",
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Ravenous Cracked Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 482,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Charged Blustering Storm Essence"
+      },
+      {
+       "item": "Ornate Tensile Clasp"
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 4,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      },
+      {
+       "item": "Yearning Shattered Mask of the Vortex"
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Cracked Mask of the Vortex",
+   "later": [
+    "Yearning Cracked Mask of the Vortex",
+    "Ravenous Reassembled Mask of the Vortex",
+    "Yearning Reassembled Mask of the Vortex",
+    "Ravenous Restored Mask of the Vortex",
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "5. Glimpse of the Vortex",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Cracked mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Cracked Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Cracked Mask of the Vortex",
+     "later": [
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "4 of the six Shattering of Ro achievements",
+     "need": 4,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Durability to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "title": "The Wild Magic: Destroy AA",
+     "note": "A hidden AA from Shattered Tears: The Third Fragment (Tsikut, Ruined Relic), which needs Partisan of Ruined Relic. 40-minute reuse; /alt act 15077."
+    },
+    {
+     "title": "Kill 17 crazed scrykin",
+     "note": "Any scrykin in The Vortex, up the northern path (445, -15, 0)."
+    },
+    {
+     "title": "Kill 8 mechanical octopus creatures",
+     "note": "Down the southwest path (-220, 600, 0)."
+    },
+    {
+     "title": "Reconstituted Mercurial Filler",
+     "parts": [
+      {
+       "item": "Reconstituted Mercurial Filler",
+       "make": {
+        "skill": "Baking",
+        "trivial": 455,
+        "in": "Mixing Bowl"
+       },
+       "parts": [
+        {
+         "item": "Blasted Scrykin Orb Fragment",
+         "count": 6,
+         "get": "drop",
+         "where": "The Vortex",
+         "note": "Scrykin."
+        },
+        {
+         "item": "Pristine Mechanical Octopus Oil",
+         "get": "drop",
+         "where": "The Vortex",
+         "note": "Mechanical octopus creatures."
+        }
+       ]
+      }
+     ],
+     "reward": "Reconstituted Mercurial Filler",
+     "later": [
+      "Ravenous Reassembled Mask of the Vortex",
+      "Yearning Reassembled Mask of the Vortex",
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Charged Thundering Storm Essence",
+     "count": 3,
+     "get": "quest",
+     "where": "The Vortex",
+     "note": "Stand in a magical storm until the song window shows Temporal Disturbance III, then use Wild Magic: Destroy: the cloth area (1355, 1800, 220), the nest (1330, -1585, -360) and the Needle (2695, 330, 725, up the jellyfish elevator)."
+    },
+    {
+     "item": "Ravenous Reassembled Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 502,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Reconstituted Mercurial Filler"
+      },
+      {
+       "item": "Charged Thundering Storm Essence",
+       "count": 3
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 5,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      },
+      {
+       "item": "Yearning Cracked Mask of the Vortex"
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Reassembled Mask of the Vortex",
+   "later": [
+    "Yearning Reassembled Mask of the Vortex",
+    "Ravenous Restored Mask of the Vortex",
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "6. Discarded Opportunities",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Reassembled mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Reassembled Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Reassembled Mask of the Vortex",
+     "later": [
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "5 of the six Shattering of Ro achievements",
+     "need": 5,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Vortex to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "title": "Moonlit Filigree Framework",
+     "parts": [
+      {
+       "item": "Moonlit Filigree Framework",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 468
+       },
+       "note": "At the Jewelry Table (-300, 930, -90). Also gives A Mediocre Mundane Map.",
+       "parts": [
+        {
+         "item": "Wriggling Colloidal Filament",
+         "count": 4,
+         "get": "ground",
+         "where": "The Vortex",
+         "note": "In the buildings and tunnels of the mechanical octopus area, to the southeast (-240, 605, 0)."
+        },
+        {
+         "item": "Jewelers Glass",
+         "make": {
+          "skill": "Jewelcraft",
+          "trivial": 20
+         },
+         "note": "Kept for the cuts as well.",
+         "tool": true,
+         "parts": [
+          {
+           "item": "Jewelers Glass Cup",
+           "make": {
+            "skill": "Jewelcraft",
+            "trivial": 30
+           },
+           "parts": [
+            {
+             "item": "Gnomish Heat Source",
+             "get": "buy"
+            },
+            {
+             "item": "Silver Bar",
+             "get": "buy"
+            }
+           ]
+          },
+          {
+           "item": "Jeweler Glass Lens",
+           "make": {
+            "skill": "Jewelcraft"
+           },
+           "parts": [
+            {
+             "item": "Glass Disk",
+             "make": {
+              "skill": "Jewelcraft",
+              "trivial": 30
+             },
+             "parts": [
+              {
+               "item": "Fine Sand",
+               "get": "buy"
+              },
+              {
+               "item": "Gnomish Heat Source",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Grinding Powder",
+             "count": 3,
+             "get": "buy"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "item": "Solo Setting Tool",
+         "get": "buy",
+         "tool": true
+        }
+       ]
+      }
+     ],
+     "reward": "Moonlit Filigree Framework",
+     "later": [
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "Tallongast, the Egg",
+     "parts": [
+      {
+       "title": "Win the raid",
+       "note": "Say Large to Archsage Feish in the centre of The Vortex (10, -60, 0), then Ready. Loot taken before the quest updates does not count."
+      },
+      {
+       "item": "Charged Cacophonic Storm Essence",
+       "get": "drop",
+       "where": "Tallongast, the Egg",
+       "note": "Raid chest."
+      }
+     ],
+     "reward": "Charged Cacophonic Storm Essence",
+     "later": [
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ],
+     "link": "https://www.bonzz.com/sorach.htm#EGG"
+    },
+    {
+     "title": "Six cut Riven Arcana Crystals",
+     "parts": [
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 6,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      },
+      {
+       "item": "Cleaning Solution",
+       "count": 6,
+       "get": "buy"
+      },
+      {
+       "item": "Square Cut Tool",
+       "get": "buy",
+       "tool": true
+      }
+     ],
+     "note": "One of each cut, Jewelcraft 466 at the Jewelry Table with the Jewelers Glass: Square, Round, Oval, Trillion, Pear and Marquise. Combine the cut tool with itself to turn it into the next.",
+     "later": [
+      "Ravenous Restored Mask of the Vortex",
+      "Yearning Restored Mask of the Vortex",
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "item": "Ravenous Restored Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 535,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Yearning Reassembled Mask of the Vortex"
+      },
+      {
+       "item": "Charged Cacophonic Storm Essence"
+      },
+      {
+       "item": "Moonlit Filigree Framework"
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish"
+    }
+   ],
+   "reward": "Ravenous Restored Mask of the Vortex",
+   "later": [
+    "Yearning Restored Mask of the Vortex",
+    "Unbroken Mask of the Vortex"
+   ],
+   "link": "https://www.bonzz.com/maskofthevortex.htm"
+  },
+  {
+   "title": "7. Unbroken Potential",
+   "parts": [
+    {
+     "title": "Wear the Ravenous Restored mask to 100%",
+     "parts": [],
+     "note": "Until it becomes the Yearning Restored Mask of the Vortex. Only experience in Shattering of Ro zones and later counts.",
+     "reward": "Yearning Restored Mask of the Vortex",
+     "later": [
+      "Unbroken Mask of the Vortex"
+     ]
+    },
+    {
+     "title": "All six Shattering of Ro achievements",
+     "need": 6,
+     "parts": [
+      {
+       "achievement": "Champion of Shattering of Ro"
+      },
+      {
+       "achievement": "Stormslayer"
+      },
+      {
+       "achievement": "Paragon of Shattering of Ro"
+      },
+      {
+       "achievement": "Challenger of Shattering of Ro"
+      },
+      {
+       "achievement": "Conqueror of Shattering of Ro"
+      },
+      {
+       "achievement": "Vanquisher of Shattering of Ro"
+      }
+     ]
+    },
+    {
+     "title": "Say Complete to Senior Apprentice Mage Sarcrynn",
+     "note": "In Arcstone."
+    },
+    {
+     "title": "Enter the Unbroken Potential expedition",
+     "note": "Say Complete to Sarcrynn (85, -60, -1160), hail him again, then Ready. Alone, without a mercenary."
+    },
+    {
+     "item": "Charged Paradoxical Storm Essence",
+     "get": "quest",
+     "from": "the Image of Druzzil Ro",
+     "where": "Labyrinth of Spite: Echo of Magic",
+     "note": "Follow along, then say Depart; do not gate."
+    },
+    {
+     "item": "Unbroken Mask of the Vortex",
+     "make": {
+      "skill": "Pottery",
+      "trivial": 548,
+      "in": "Kiln"
+     },
+     "note": "Take the mask off and its augments out first. The Kiln in the Plane of Knowledge is at (-340, 795, -90).",
+     "parts": [
+      {
+       "item": "Yearning Restored Mask of the Vortex"
+      },
+      {
+       "item": "Riven Arcana Crystal",
+       "count": 7,
+       "get": "drop",
+       "where": "Candlemaker's Workshop",
+       "note": "Candlefolk, snails and slugs; any Shattering of Ro creature can drop it."
+      },
+      {
+       "item": "Charged Paradoxical Storm Essence"
+      }
+     ]
+    },
+    {
+     "title": "Hail Senior Apprentice Mage Sarcrynn to finish",
+     "note": "This completes Artisan of Shattering of Ro."
+    }
+   ],
+   "reward": "Unbroken Mask of the Vortex",
+   "later": [],
+   "link": "https://www.bonzz.com/maskofthevortex.htm",
+   "achievement": "Artisan of Shattering of Ro"
+  }
+ ]
+}

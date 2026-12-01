@@ -73,6 +73,7 @@ pub struct Shell {
     bestiary: Entity<crate::bestiary::BestiaryView>,
     sky: Entity<crate::sky::SkyView>,
     questlines: Entity<crate::questlines::QuestlineView>,
+    achievements: Entity<crate::achievements::AchievementsView>,
     /// The Quest Tracker's section: "lines" or "sky".
     quest_section: &'static str,
     tells: Entity<crate::tells::TellsView>,
@@ -143,6 +144,7 @@ impl Shell {
         let bestiary = cx.new(|cx| crate::bestiary::BestiaryView::new(window, cx));
         let sky = cx.new(crate::sky::SkyView::new);
         let questlines = cx.new(crate::questlines::QuestlineView::new);
+        let achievements = cx.new(|cx| crate::achievements::AchievementsView::new(window, cx));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
         // The dashboard's Sky bars follow the Quest Tracker's own loads.
         subs.push(
@@ -197,6 +199,7 @@ impl Shell {
             bestiary,
             sky,
             questlines,
+            achievements,
             quest_section: "lines",
             tells,
             search,
@@ -317,6 +320,9 @@ impl Shell {
                         v.load(cx);
                     }
                 });
+                self.achievements.update(cx, |v, cx| {
+                    v.set_api(Some(api.clone()), cx);
+                });
                 self.loot.update(cx, |v, cx| {
                     v.set_api(Some(api), cx);
                     if open == "loot" {
@@ -377,6 +383,9 @@ impl Shell {
                 let lines_open = self.tab == "quests" && self.quest_section() == "lines";
                 self.questlines
                     .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
+                let ach_open = self.tab == "quests" && self.quest_section() == "achievements";
+                self.achievements
+                    .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
                 let current = s
                     .get("current")
                     .filter(|c| !c.is_null())
@@ -443,6 +452,7 @@ impl Shell {
                 self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
                 self.sky.update(cx, |v, cx| v.set_api(None, cx));
                 self.questlines.update(cx, |v, cx| v.set_api(None, cx));
+                self.achievements.update(cx, |v, cx| v.set_api(None, cx));
                 self.tells.update(cx, |v, cx| v.set_api(None, cx));
                 self.search.update(cx, |v, cx| v.set_api(None, cx));
                 self.alerts.update(cx, |v, cx| v.set_api(None, cx));
@@ -507,10 +517,10 @@ impl Shell {
             self.tells.update(cx, |v, cx| v.load(cx));
         }
         if tab == "quests" {
-            if self.quest_section() == "sky" {
-                self.sky.update(cx, |v, cx| v.load(false, cx));
-            } else {
-                self.questlines.update(cx, |v, cx| v.load(cx));
+            match self.quest_section() {
+                "sky" => self.sky.update(cx, |v, cx| v.load(false, cx)),
+                "achievements" => self.achievements.update(cx, |v, cx| v.load(cx)),
+                _ => self.questlines.update(cx, |v, cx| v.load(cx)),
             }
         }
         self.state.tab = tab.to_string();
@@ -719,6 +729,9 @@ impl Shell {
     /// Quest lines are live EverQuest's and Sky is Legends', so a game
     /// mostly has one; the picker is for a daemon too old to say which.
     fn quest_section(&self) -> &'static str {
+        if self.quest_section == "achievements" {
+            return "achievements";
+        }
         match (
             crate::features::has("questlines"),
             crate::features::sky_tracked(),
@@ -734,20 +747,23 @@ impl Shell {
         use gpui_component::button::{Button, ButtonVariants};
         use gpui_component::{Sizable, h_flex};
         let section = self.quest_section();
-        let body = if section == "sky" {
-            self.sky
+        let body = match section {
+            "sky" => self
+                .sky
                 .clone()
                 .cached(StyleRefinement::default().size_full())
-                .into_any_element()
-        } else {
-            self.questlines
+                .into_any_element(),
+            "achievements" => self
+                .achievements
                 .clone()
                 .cached(StyleRefinement::default().size_full())
-                .into_any_element()
+                .into_any_element(),
+            _ => self
+                .questlines
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
         };
-        if !(crate::features::sky_tracked() && crate::features::has("questlines")) {
-            return body;
-        }
         let pick = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
             Button::new(id)
                 .label(label)
@@ -756,10 +772,10 @@ impl Shell {
                 .when(section != id, |b| b.ghost())
                 .on_click(cx.listener(move |v, _, _, cx| {
                     v.quest_section = id;
-                    if id == "sky" {
-                        v.sky.update(cx, |s, cx| s.load(false, cx));
-                    } else {
-                        v.questlines.update(cx, |s, cx| s.load(cx));
+                    match id {
+                        "sky" => v.sky.update(cx, |s, cx| s.load(false, cx)),
+                        "achievements" => v.achievements.update(cx, |s, cx| s.load(cx)),
+                        _ => v.questlines.update(cx, |s, cx| s.load(cx)),
                     }
                     cx.notify();
                 }))
@@ -770,8 +786,13 @@ impl Shell {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(pick("lines", "Quest lines", cx))
-                    .child(pick("sky", "Plane of Sky", cx)),
+                    .when(crate::features::has("questlines"), |d| {
+                        d.child(pick("lines", "Quest lines", cx))
+                    })
+                    .when(crate::features::sky_tracked(), |d| {
+                        d.child(pick("sky", "Plane of Sky", cx))
+                    })
+                    .child(pick("achievements", "Achievements", cx)),
             )
             .child(div().flex_1().min_h_0().child(body))
             .into_any_element()

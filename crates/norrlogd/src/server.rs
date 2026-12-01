@@ -105,6 +105,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/questlines", get(questlines))
         .route("/api/questlines/tick", post(questline_tick))
         .route("/api/questlines/here", get(questlines_here))
+        .route("/api/achievements", get(achievements))
         .route("/api/wiki", get(wiki))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
@@ -2990,11 +2991,65 @@ fn recipe_counts(
 /// This character's `<Name>_<server>-Achievements.txt`, from beside its
 /// inventory dump.
 fn achievements_dump(s: &AppState, ids: &Arc<Mutex<crate::dumps::Ids>>) -> Option<String> {
+    achievements_dump_file(s, ids).and_then(|p| std::fs::read_to_string(p).ok())
+}
+
+fn achievements_dump_file(
+    s: &AppState,
+    ids: &Arc<Mutex<crate::dumps::Ids>>,
+) -> Option<std::path::PathBuf> {
     my_dump_prefixes(s, ids)
         .into_iter()
-        .find_map(|(dir, prefix)| {
-            std::fs::read_to_string(dir.join(format!("{prefix}-Achievements.txt"))).ok()
-        })
+        .map(|(dir, prefix)| dir.join(format!("{prefix}-Achievements.txt")))
+        .find(|p| p.is_file())
+}
+
+/// Every achievement in this character's dump, and the named kills since.
+async fn achievements(State(s): State<AppState>) -> Json<norrlog_api::AchievementsReply> {
+    let Some(file) = s
+        .ids
+        .as_ref()
+        .and_then(|ids| achievements_dump_file(&s, ids))
+    else {
+        return Json(Default::default());
+    };
+    let Ok(text) = std::fs::read_to_string(&file) else {
+        return Json(Default::default());
+    };
+    let unix = |t: std::time::SystemTime| {
+        t.duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|d| d.as_secs() as i64)
+    };
+    let written = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(unix);
+    let now = unix(std::time::SystemTime::now()).unwrap_or(0);
+    let mut categories = norrlog_core::achievements::parse(&text);
+    // The dump's time in the log's clock, as for the inventory dump: see
+    // `questline_inputs`.
+    let killed: std::collections::HashSet<String> = {
+        let e = s.engine.locked("engine");
+        let newest = e.last_timestamp();
+        let zone = std::fs::metadata(&s.log_path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(unix)
+            .filter(|_| newest > 0)
+            .map_or(0, |w| log_zone_offset(newest, w));
+        match written {
+            Some(w) => e.killed_since(w + zone),
+            None => Default::default(),
+        }
+    };
+    let killed_since = norrlog_core::achievements::mark_kills(&mut categories, &killed);
+    Json(norrlog_api::AchievementsReply {
+        read: true,
+        age_seconds: written.map(|w| (now - w).max(0) as u64),
+        killed_since,
+        categories,
+    })
 }
 
 /// Where this character's inventory dumps are, and the `<Name>_<server>`

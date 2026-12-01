@@ -1,0 +1,4134 @@
+{
+ "id": "rallos-zek-earring",
+ "name": "Earring of Rallos Zek",
+ "about": "Crusader Vraket's earring series in the Eastern Wastes, Torment of Velious: seven quests and a raid finish, from the Potential Earring to the Endowed one for your class. Every step starts by saying All hail Rallos Zek to him. Each quest after the first starts once the earring is worn to 100% and its achievements are done; the earring you hold says which quests are behind you. Many combines want skill 275 or so. Written from Bonzz's guide.",
+ "source": "https://www.bonzz.com/zek.htm",
+ "games": [
+  "everquest"
+ ],
+ "parts": [
+  {
+   "title": "1. All Hail the Cleansing",
+   "parts": [
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "Kill 25 vile undead",
+     "note": "Ghouls and banshees in the Eastern Wastes."
+    },
+    {
+     "title": "Kill 5 desecrated children of Rallos Zek",
+     "note": "Undead giants."
+    },
+    {
+     "item": "Raw Velium Ore",
+     "count": 2,
+     "get": "drop",
+     "where": "Torment of Velious zones",
+     "note": "A random drop."
+    },
+    {
+     "item": "Velium Infused Logs",
+     "get": "drop",
+     "where": "Torment of Velious zones",
+     "note": "A random drop."
+    },
+    {
+     "item": "Velious Angel Fish",
+     "count": 10,
+     "get": "fish",
+     "where": "The Eastern Wastes",
+     "note": "Or Velious Spiked Pleco in Crystal Caverns, or a mix; they have to be caught."
+    },
+    {
+     "item": "Potential Earring of Rallos Zek",
+     "make": {
+      "skill": "Jewelcraft",
+      "trivial": 488
+     },
+     "note": "Can fail.",
+     "parts": [
+      {
+       "item": "Velium Infused Fish Scale Swatch",
+       "count": 6,
+       "make": {
+        "skill": "Fishing",
+        "trivial": 288
+       },
+       "parts": [
+        {
+         "item": "Velium Infused Fish Scale Patch",
+         "count": 60,
+         "make": {
+          "skill": "Fishing",
+          "trivial": 318
+         },
+         "parts": [
+          {
+           "item": "Velium Infused Fish Scales",
+           "count": 600,
+           "make": {
+            "skill": "Fishing",
+            "trivial": 348,
+            "makes": 100
+           },
+           "note": "Success also gives Velium Clouded Fish Blood and Velium Spotted Fish Filets; a fail gives 50.",
+           "parts": [
+            {
+             "item": "Scaler",
+             "get": "buy",
+             "tool": true,
+             "from": "Sagacious Great Jade"
+            },
+            {
+             "item": "Velious Angel Fish",
+             "count": 6,
+             "get": "fish",
+             "where": "The Eastern Wastes"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Enchanted Refined Velium",
+       "count": 2,
+       "get": "cast",
+       "from": "an Enchanter, level 101+, with the AA Enchant Refined Velium",
+       "parts": [
+        {
+         "item": "Refined Velium",
+         "count": 2,
+         "make": {
+          "skill": "Jewelcraft",
+          "trivial": 423
+         },
+         "parts": [
+          {
+           "item": "Gnomish Heat Source",
+           "count": 4,
+           "get": "buy",
+           "from": "Jeweler Nonny, Plane of Knowledge"
+          },
+          {
+           "item": "Water Flask",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Raw Velium Ore",
+           "count": 2,
+           "get": "drop",
+           "where": "Torment of Velious zones",
+           "note": "A random drop."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Velium Infused Logs",
+       "get": "drop",
+       "where": "Torment of Velious zones",
+       "note": "A random drop."
+      },
+      {
+       "item": "Round Cut Tool",
+       "get": "buy",
+       "tool": true,
+       "from": "Jeweler Nonny, Plane of Knowledge"
+      }
+     ]
+    },
+    {
+     "title": "Hand Crusader Vraket the earring",
+     "note": "He gives back the other version and the next step."
+    }
+   ],
+   "note": "No prerequisites. Level 110 recommended.",
+   "task": "All Hail the Cleansing",
+   "reward": "Potential Earring of Rallos Zek",
+   "later": [
+    "Blooded Potential Earring of Rallos Zek",
+    "Forceful Earring of Rallos Zek",
+    "Blooded Forceful Earring of Rallos Zek",
+    "Resilient Combatant's Earring of Rallos Zek",
+    "Resilient Supplicant's Earring of Rallos Zek",
+    "Blooded Resilient Combatant's Earring of Rallos Zek",
+    "Blooded Resilient Supplicant's Earring of Rallos Zek",
+    "Tenacious Combatant's Earring of Rallos Zek",
+    "Tenacious Supplicant's Earring of Rallos Zek",
+    "Blooded Tenacious Combatant's Earring of Rallos Zek",
+    "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+    "Militant Harasser's Earring of Rallos Zek",
+    "Militant Mystic Earring of Rallos Zek",
+    "Militant Fused Earring of Rallos Zek",
+    "Militant Formulaic Earring of Rallos Zek",
+    "Blooded Militant Harasser's Earring of Rallos Zek",
+    "Blooded Militant Mystic Earring of Rallos Zek",
+    "Blooded Militant Fused Earring of Rallos Zek",
+    "Blooded Militant Formulaic Earring of Rallos Zek",
+    "Wrathful Harasser's Earring of Rallos Zek",
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "2. Orcs on Ice",
+   "parts": [
+    {
+     "title": "Wear the Potential earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Potential Earring of Rallos Zek",
+     "later": [
+      "Forceful Earring of Rallos Zek",
+      "Blooded Forceful Earring of Rallos Zek",
+      "Resilient Combatant's Earring of Rallos Zek",
+      "Resilient Supplicant's Earring of Rallos Zek",
+      "Blooded Resilient Combatant's Earring of Rallos Zek",
+      "Blooded Resilient Supplicant's Earring of Rallos Zek",
+      "Tenacious Combatant's Earring of Rallos Zek",
+      "Tenacious Supplicant's Earring of Rallos Zek",
+      "Blooded Tenacious Combatant's Earring of Rallos Zek",
+      "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+      "Militant Harasser's Earring of Rallos Zek",
+      "Militant Mystic Earring of Rallos Zek",
+      "Militant Fused Earring of Rallos Zek",
+      "Militant Formulaic Earring of Rallos Zek",
+      "Blooded Militant Harasser's Earring of Rallos Zek",
+      "Blooded Militant Mystic Earring of Rallos Zek",
+      "Blooded Militant Fused Earring of Rallos Zek",
+      "Blooded Militant Formulaic Earring of Rallos Zek",
+      "Wrathful Harasser's Earring of Rallos Zek",
+      "Wrathful Mystic Earring of Rallos Zek",
+      "Wrathful Fused Earring of Rallos Zek",
+      "Wrathful Formulaic Earring of Rallos Zek",
+      "Blooded Wrathful Harasser's Earring of Rallos Zek",
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Explorer of Torment of Velious"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "item": "Ry'Gorr Parley Totem",
+     "make": {
+      "skill": "Tailoring",
+      "trivial": 468
+     },
+     "note": "Wear it in the Ry'Gorr Mines; it costs faction with the Crystal Caverns dwarves, so take it off when you leave.",
+     "tool": true,
+     "parts": [
+      {
+       "item": "Hickory Handled Shears",
+       "make": {
+        "skill": "Smithing",
+        "trivial": 136
+       },
+       "tool": true,
+       "parts": [
+        {
+         "item": "Hickory Stave",
+         "get": "buy"
+        },
+        {
+         "item": "Shears Mold",
+         "get": "buy"
+        },
+        {
+         "item": "Water Flask",
+         "get": "buy"
+        },
+        {
+         "item": "Metal Bits",
+         "make": {
+          "skill": "Smithing",
+          "trivial": 18,
+          "makes": 2
+         },
+         "parts": [
+          {
+           "item": "Small Piece of Ore",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Water Flask",
+           "get": "buy"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Intact Restless Dead Orc Skull",
+       "get": "drop",
+       "where": "Torment of Velious zones",
+       "note": "Orcs."
+      },
+      {
+       "item": "Intact Restless Dead Orc Spine",
+       "get": "drop",
+       "where": "Torment of Velious zones",
+       "note": "Orcs."
+      },
+      {
+       "item": "Simple Velium Rod",
+       "make": {
+        "skill": "Smithing",
+        "trivial": 150
+       },
+       "parts": [
+        {
+         "item": "Raw Velium Ore",
+         "get": "drop",
+         "where": "Torment of Velious zones",
+         "note": "A random drop."
+        },
+        {
+         "item": "Pliers",
+         "get": "buy",
+         "tool": true,
+         "from": "Blacksmith Gerta, Plane of Knowledge"
+        }
+       ]
+      },
+      {
+       "item": "Velium Infused Pelt",
+       "get": "drop",
+       "where": "Torment of Velious zones",
+       "note": "Wolves, mammoths, griffins, wurms, kodiaks or bats."
+      }
+     ]
+    },
+    {
+     "title": "Say Status to four live orcs",
+     "note": "In the Ry'Gorr Mines, wearing the totem, with invisibility versus undead; not the miners."
+    },
+    {
+     "title": "Kill 15 Restless Dead",
+     "note": "Undead orcs in the Ry'Gorr Mines."
+    },
+    {
+     "title": "Feed ten starving orcs",
+     "note": "One Iron Ration each, to live orcs in the northeast of the mines."
+    },
+    {
+     "item": "Iron Rations",
+     "count": 10,
+     "get": "buy"
+    },
+    {
+     "item": "Purified Velium",
+     "make": {
+      "skill": "Baking",
+      "trivial": 300,
+      "in": "Mixing Bowl"
+     },
+     "note": "Seven in all over the series.",
+     "parts": [
+      {
+       "item": "Ry'Gorr Velium Ore",
+       "count": 6,
+       "get": "drop",
+       "where": "The Ry`Gorr Mines",
+       "note": "Orcs."
+      },
+      {
+       "item": "Jar of Acid",
+       "count": 4,
+       "get": "buy",
+       "from": "Kanio Paerk, Plane of Knowledge"
+      }
+     ]
+    },
+    {
+     "title": "Hand Crusader Vraket the Purified Velium",
+     "note": "He gives it back."
+    },
+    {
+     "item": "Forceful Earring of Rallos Zek",
+     "make": {
+      "skill": "Jewelcraft",
+      "trivial": 471
+     },
+     "note": "Take the augments out first.",
+     "parts": [
+      {
+       "item": "Blooded Potential Earring of Rallos Zek"
+      },
+      {
+       "item": "Purified Velium"
+      },
+      {
+       "item": "Vial of Purified Mana",
+       "get": "cast",
+       "from": "an Enchanter, level 45+",
+       "parts": [
+        {
+         "item": "Ruby",
+         "count": 4,
+         "get": "buy"
+        },
+        {
+         "item": "Poison Vial",
+         "get": "buy"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "task": "Orcs on Ice",
+   "reward": "Forceful Earring of Rallos Zek",
+   "later": [
+    "Blooded Forceful Earring of Rallos Zek",
+    "Resilient Combatant's Earring of Rallos Zek",
+    "Resilient Supplicant's Earring of Rallos Zek",
+    "Blooded Resilient Combatant's Earring of Rallos Zek",
+    "Blooded Resilient Supplicant's Earring of Rallos Zek",
+    "Tenacious Combatant's Earring of Rallos Zek",
+    "Tenacious Supplicant's Earring of Rallos Zek",
+    "Blooded Tenacious Combatant's Earring of Rallos Zek",
+    "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+    "Militant Harasser's Earring of Rallos Zek",
+    "Militant Mystic Earring of Rallos Zek",
+    "Militant Fused Earring of Rallos Zek",
+    "Militant Formulaic Earring of Rallos Zek",
+    "Blooded Militant Harasser's Earring of Rallos Zek",
+    "Blooded Militant Mystic Earring of Rallos Zek",
+    "Blooded Militant Fused Earring of Rallos Zek",
+    "Blooded Militant Formulaic Earring of Rallos Zek",
+    "Wrathful Harasser's Earring of Rallos Zek",
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "3. The Foundation",
+   "parts": [
+    {
+     "title": "Wear the Forceful earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Forceful Earring of Rallos Zek",
+     "later": [
+      "Resilient Combatant's Earring of Rallos Zek",
+      "Resilient Supplicant's Earring of Rallos Zek",
+      "Blooded Resilient Combatant's Earring of Rallos Zek",
+      "Blooded Resilient Supplicant's Earring of Rallos Zek",
+      "Tenacious Combatant's Earring of Rallos Zek",
+      "Tenacious Supplicant's Earring of Rallos Zek",
+      "Blooded Tenacious Combatant's Earring of Rallos Zek",
+      "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+      "Militant Harasser's Earring of Rallos Zek",
+      "Militant Mystic Earring of Rallos Zek",
+      "Militant Fused Earring of Rallos Zek",
+      "Militant Formulaic Earring of Rallos Zek",
+      "Blooded Militant Harasser's Earring of Rallos Zek",
+      "Blooded Militant Mystic Earring of Rallos Zek",
+      "Blooded Militant Fused Earring of Rallos Zek",
+      "Blooded Militant Formulaic Earring of Rallos Zek",
+      "Wrathful Harasser's Earring of Rallos Zek",
+      "Wrathful Mystic Earring of Rallos Zek",
+      "Wrathful Fused Earring of Rallos Zek",
+      "Wrathful Formulaic Earring of Rallos Zek",
+      "Blooded Wrathful Harasser's Earring of Rallos Zek",
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Mercenary of The Eastern Wastes"
+      },
+      {
+       "achievement": "Mercenary of The Ry`Gorr Mines"
+      },
+      {
+       "achievement": "Mercenary of Crystal Caverns"
+      },
+      {
+       "achievement": "Mercenary of The Great Divide"
+      },
+      {
+       "achievement": "Mercenary of The Tower of Frozen Shadow"
+      },
+      {
+       "achievement": "Mercenary of Velketor's Labyrinth"
+      },
+      {
+       "achievement": "Mercenary of Kael Drakkel"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "Explore the Eastern Wastes",
+     "parts": [
+      {
+       "title": "The giant fort's northwest corner",
+       "note": "The broken wall (1375, 1535, -30)."
+      },
+      {
+       "title": "The giant fort's southeast corner",
+       "note": "Inside (845, 1255, -355)."
+      },
+      {
+       "title": "The orc fort's entrance",
+       "note": "North side (355, -10, -65)."
+      },
+      {
+       "title": "The orc fort's fallen wall",
+       "note": "Southwest corner inside (110, 115, -20)."
+      },
+      {
+       "title": "The outer entrance to Kael",
+       "note": "The large gate before the zone-in (-1060, 2070, -260)."
+      }
+     ]
+    },
+    {
+     "title": "Explore the Great Divide",
+     "parts": [
+      {
+       "title": "The giant fort's five weak points",
+       "note": "NE wall top (-1650, -1855, 75), north door (-1660, -1620, 50), middle west door (-2075, -1385, -10), southwest door (-2395, -1405, -20), SE wall top (-2390, -1710, 1)."
+      },
+      {
+       "title": "The entrance to Thurgadin",
+       "note": "The bottom of the frozen waterfall."
+      },
+      {
+       "title": "The fort near Thurgadin",
+       "note": "The hut on the east bank, south of the waterfall."
+      },
+      {
+       "kill": "Enraged Wyvern",
+       "note": "Spawns at the dragon circle (-2335, 2190, -320)."
+      }
+     ],
+     "note": "In this order."
+    },
+    {
+     "title": "Hunt in the Great Divide",
+     "parts": [
+      {
+       "title": "Kill 10 Tizmak"
+      },
+      {
+       "title": "Kill 10 Kodiak"
+      },
+      {
+       "title": "Kill 7 Wurms"
+      },
+      {
+       "title": "Kill 30 Restless Dead"
+      },
+      {
+       "item": "Velium Infused Logs",
+       "count": 8,
+       "get": "drop",
+       "where": "Torment of Velious zones",
+       "note": "A random drop."
+      }
+     ],
+     "note": "The wurm caves on either side of the mountain have all four."
+    },
+    {
+     "item": "Velium Wood Chisel",
+     "make": {
+      "skill": "Fletching",
+      "trivial": 300
+     },
+     "note": "Gives seven planks back; keep two.",
+     "tool": true,
+     "parts": [
+      {
+       "item": "Velium Infused Plank",
+       "count": 8,
+       "make": {
+        "skill": "Fletching",
+        "trivial": 423
+       },
+       "parts": [
+        {
+         "item": "Velium Infused Logs",
+         "count": 8,
+         "get": "drop",
+         "where": "Torment of Velious zones",
+         "note": "A random drop."
+        },
+        {
+         "item": "Planing Tool",
+         "get": "buy",
+         "tool": true
+        },
+        {
+         "item": "Basic Sandpaper",
+         "count": 8,
+         "get": "buy",
+         "from": "Sagacious Great Jade"
+        }
+       ]
+      },
+      {
+       "item": "Gnomish Heat Source",
+       "get": "buy"
+      },
+      {
+       "item": "Chisel Set",
+       "get": "buy",
+       "tool": true,
+       "from": "Sandrice Gemheart, Crystal Caverns"
+      }
+     ]
+    },
+    {
+     "item": "Glowing Crystallized Velium",
+     "count": 7,
+     "get": "ground",
+     "where": "The Great Divide",
+     "note": "The last room of the undead Coldain caves on the southeast wall: run onto a crystal wearing the chisel, with no Coldain beside it."
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Resilient Combatant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft"
+       },
+       "note": "BER, BRD, BST, MNK, PAL, RNG, ROG, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Forceful Earring of Rallos Zek"
+        },
+        {
+         "item": "Powdered Glowing Velium",
+         "count": 2,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 300,
+          "makes": 2
+         },
+         "parts": [
+          {
+           "item": "Crushed Glowing Crystallized Velium",
+           "count": 4,
+           "make": {
+            "skill": "Smithing",
+            "trivial": 200,
+            "makes": 4
+           },
+           "parts": [
+            {
+             "item": "Glowing Crystallized Velium",
+             "count": 7
+            },
+            {
+             "item": "Superb Leather Padding",
+             "get": "buy",
+             "tool": true,
+             "from": "Blacksmith Gerta, Plane of Knowledge"
+            },
+            {
+             "item": "Velium Smithy Hammer",
+             "get": "buy",
+             "tool": true,
+             "from": "Sandrice Gemheart, Crystal Caverns"
+            }
+           ]
+          },
+          {
+           "item": "Superb Leather Padding",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Smithy Hammer",
+           "get": "buy",
+           "tool": true,
+           "from": "Sandrice Gemheart, Crystal Caverns"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 4,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Combatant",
+         "get": "buy",
+         "note": "BER, BRD, BST, MNK, PAL, RNG, ROG, SHD, WAR",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Resilient Supplicant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft"
+       },
+       "note": "CLR, ENC, NEC, MAG, SHM, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Forceful Earring of Rallos Zek"
+        },
+        {
+         "item": "Powdered Glowing Velium",
+         "count": 2,
+         "make": {
+          "skill": "Smithing",
+          "trivial": 300,
+          "makes": 2
+         },
+         "parts": [
+          {
+           "item": "Crushed Glowing Crystallized Velium",
+           "count": 4,
+           "make": {
+            "skill": "Smithing",
+            "trivial": 200,
+            "makes": 4
+           },
+           "parts": [
+            {
+             "item": "Glowing Crystallized Velium",
+             "count": 7
+            },
+            {
+             "item": "Superb Leather Padding",
+             "get": "buy",
+             "tool": true,
+             "from": "Blacksmith Gerta, Plane of Knowledge"
+            },
+            {
+             "item": "Velium Smithy Hammer",
+             "get": "buy",
+             "tool": true,
+             "from": "Sandrice Gemheart, Crystal Caverns"
+            }
+           ]
+          },
+          {
+           "item": "Superb Leather Padding",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Smithy Hammer",
+           "get": "buy",
+           "tool": true,
+           "from": "Sandrice Gemheart, Crystal Caverns"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 4,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Supplicant",
+         "get": "buy",
+         "note": "CLR, ENC, NEC, MAG, SHM, WIZ",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "Level 115 from here on.",
+   "task": "The Foundation",
+   "reward": "Resilient Combatant's Earring of Rallos Zek",
+   "later": [
+    "Resilient Supplicant's Earring of Rallos Zek",
+    "Blooded Resilient Combatant's Earring of Rallos Zek",
+    "Blooded Resilient Supplicant's Earring of Rallos Zek",
+    "Tenacious Combatant's Earring of Rallos Zek",
+    "Tenacious Supplicant's Earring of Rallos Zek",
+    "Blooded Tenacious Combatant's Earring of Rallos Zek",
+    "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+    "Militant Harasser's Earring of Rallos Zek",
+    "Militant Mystic Earring of Rallos Zek",
+    "Militant Fused Earring of Rallos Zek",
+    "Militant Formulaic Earring of Rallos Zek",
+    "Blooded Militant Harasser's Earring of Rallos Zek",
+    "Blooded Militant Mystic Earring of Rallos Zek",
+    "Blooded Militant Fused Earring of Rallos Zek",
+    "Blooded Militant Formulaic Earring of Rallos Zek",
+    "Wrathful Harasser's Earring of Rallos Zek",
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "4. The Morale of Despair",
+   "parts": [
+    {
+     "title": "Wear the Resilient earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Resilient Combatant's Earring of Rallos Zek",
+     "later": [
+      "Blooded Resilient Supplicant's Earring of Rallos Zek",
+      "Tenacious Combatant's Earring of Rallos Zek",
+      "Tenacious Supplicant's Earring of Rallos Zek",
+      "Blooded Tenacious Combatant's Earring of Rallos Zek",
+      "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+      "Militant Harasser's Earring of Rallos Zek",
+      "Militant Mystic Earring of Rallos Zek",
+      "Militant Fused Earring of Rallos Zek",
+      "Militant Formulaic Earring of Rallos Zek",
+      "Blooded Militant Harasser's Earring of Rallos Zek",
+      "Blooded Militant Mystic Earring of Rallos Zek",
+      "Blooded Militant Fused Earring of Rallos Zek",
+      "Blooded Militant Formulaic Earring of Rallos Zek",
+      "Wrathful Harasser's Earring of Rallos Zek",
+      "Wrathful Mystic Earring of Rallos Zek",
+      "Wrathful Fused Earring of Rallos Zek",
+      "Wrathful Formulaic Earring of Rallos Zek",
+      "Blooded Wrathful Harasser's Earring of Rallos Zek",
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Champion of Torment of Velious"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "The six keys of the Tower of Frozen Shadow",
+     "parts": [
+      {
+       "kill": "large frostbitten gnoll",
+       "note": "Floor 1: spawns from the skeletons. Kill 2 a returned shadow beast too."
+      },
+      {
+       "item": "Key of Acquiescence",
+       "get": "quest",
+       "from": "a large frostbitten gnoll",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Use it on the mirror."
+      },
+      {
+       "kill": "angrier librarian",
+       "note": "Floor 2: spawns from the ghostly students. Kill 4 ghostly students or scholars too."
+      },
+      {
+       "item": "Key of Optimism",
+       "get": "quest",
+       "from": "an angrier librarian",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Use it on the mirror."
+      },
+      {
+       "item": "Key of Melancholy",
+       "get": "quest",
+       "from": "a yearning armored shadow",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Floor 3: the broom, book, brazier, bowl, breastbone, bedsheet and brass boots hand-in chain round the yearning servants. Dying or zoning starts it over. Kill 4 zombie butlers or maids too."
+      },
+      {
+       "kill": "heroic ectoplasm",
+       "note": "Floor 4: restless mummies until a rusty armor spawns in the basement, then this. Kill 3 mummies too."
+      },
+      {
+       "item": "Key of Disdain",
+       "get": "quest",
+       "from": "a heroic ectoplasm",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Amontehepna the Second can drop it too."
+      },
+      {
+       "kill": "maid of honor",
+       "note": "Floor 5: golem ushers, then a furious choreographer, an enraged composer and this. Kill 3 undead too."
+      },
+      {
+       "item": "Key of Regret",
+       "get": "quest",
+       "from": "a maid of honor",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Use it on the mirror."
+      },
+      {
+       "kill": "shadowbeast necromancer",
+       "note": "Floor 6: drolvarg guards until a restless shade spawns by the throne, then this. Kill 4 restless spectres too."
+      },
+      {
+       "item": "Key of Repudiation",
+       "get": "quest",
+       "from": "a shadowbeast necromancer",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Use it on the ruby sconce to reach floor 7."
+      }
+     ],
+     "note": "Any order. Keys you already put on your key ring count."
+    },
+    {
+     "title": "Stand in the Room of Mirrors",
+     "note": "Floor 7, up a spiral staircase in a side room."
+    },
+    {
+     "title": "The two bloods",
+     "parts": [
+      {
+       "item": "Sealed Blood Vial",
+       "count": 2,
+       "make": {
+        "skill": "Pottery",
+        "trivial": 158,
+        "in": "Kiln"
+       },
+       "parts": [
+        {
+         "item": "Unfired Sealed Blood Vial",
+         "count": 2,
+         "make": {
+          "skill": "Pottery",
+          "trivial": 468,
+          "in": "Pottery Wheel"
+         },
+         "parts": [
+          {
+           "item": "Crow's Special Brew",
+           "count": 2,
+           "get": "buy",
+           "from": "Sculptor Radee, Plane of Knowledge"
+          },
+          {
+           "item": "Sealed Vial Sketch",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Small Block of Clay",
+           "count": 2,
+           "get": "buy"
+          },
+          {
+           "item": "Velium Tainted Glob of Slush Water",
+           "count": 4,
+           "get": "forage",
+           "where": "Torment of Velious zones"
+          }
+         ]
+        },
+        {
+         "item": "High Quality Firing Sheet",
+         "count": 2,
+         "get": "buy"
+        }
+       ]
+      },
+      {
+       "item": "Blood of the Commons",
+       "get": "quest",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Jump into the floor 3 blood pool (the northeast one) with a vial."
+      },
+      {
+       "item": "Blood of the Maiden",
+       "get": "quest",
+       "where": "The Tower of Frozen Shadow",
+       "note": "Jump into the floor 5 centre-room pool with the other."
+      },
+      {
+       "item": "Restless Padding",
+       "count": 2,
+       "get": "drop",
+       "where": "The Tower of Frozen Shadow",
+       "note": "The armor creatures; floor 3 is good."
+      }
+     ]
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Tenacious Combatant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 487
+       },
+       "note": "BER, BRD, BST, MNK, PAL, RNG, ROG, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Resilient Combatant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Blooded Backing",
+         "make": {
+          "skill": "Baking",
+          "trivial": 468
+         },
+         "note": "The bloods come back.",
+         "parts": [
+          {
+           "item": "Restless Padding",
+           "count": 2
+          },
+          {
+           "item": "Blood of the Maiden",
+           "tool": true
+          },
+          {
+           "item": "Blood of the Commons",
+           "tool": true
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 4,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Combatant",
+         "get": "buy",
+         "note": "BER, BRD, BST, MNK, PAL, RNG, ROG, SHD, WAR",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Tenacious Supplicant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 487
+       },
+       "note": "CLR, ENC, NEC, MAG, SHM, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Resilient Supplicant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Blooded Backing",
+         "make": {
+          "skill": "Baking",
+          "trivial": 468
+         },
+         "note": "The bloods come back.",
+         "parts": [
+          {
+           "item": "Restless Padding",
+           "count": 2
+          },
+          {
+           "item": "Blood of the Maiden",
+           "tool": true
+          },
+          {
+           "item": "Blood of the Commons",
+           "tool": true
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 4,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Supplicant",
+         "get": "buy",
+         "note": "CLR, ENC, NEC, MAG, SHM, WIZ",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "task": "The Morale of Despair",
+   "reward": "Tenacious Combatant's Earring of Rallos Zek",
+   "later": [
+    "Tenacious Supplicant's Earring of Rallos Zek",
+    "Blooded Tenacious Combatant's Earring of Rallos Zek",
+    "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+    "Militant Harasser's Earring of Rallos Zek",
+    "Militant Mystic Earring of Rallos Zek",
+    "Militant Fused Earring of Rallos Zek",
+    "Militant Formulaic Earring of Rallos Zek",
+    "Blooded Militant Harasser's Earring of Rallos Zek",
+    "Blooded Militant Mystic Earring of Rallos Zek",
+    "Blooded Militant Fused Earring of Rallos Zek",
+    "Blooded Militant Formulaic Earring of Rallos Zek",
+    "Wrathful Harasser's Earring of Rallos Zek",
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "5. Strategic Results",
+   "parts": [
+    {
+     "title": "Wear the Tenacious earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Tenacious Combatant's Earring of Rallos Zek",
+     "later": [
+      "Blooded Tenacious Supplicant's Earring of Rallos Zek",
+      "Militant Harasser's Earring of Rallos Zek",
+      "Militant Mystic Earring of Rallos Zek",
+      "Militant Fused Earring of Rallos Zek",
+      "Militant Formulaic Earring of Rallos Zek",
+      "Blooded Militant Harasser's Earring of Rallos Zek",
+      "Blooded Militant Mystic Earring of Rallos Zek",
+      "Blooded Militant Fused Earring of Rallos Zek",
+      "Blooded Militant Formulaic Earring of Rallos Zek",
+      "Wrathful Harasser's Earring of Rallos Zek",
+      "Wrathful Mystic Earring of Rallos Zek",
+      "Wrathful Fused Earring of Rallos Zek",
+      "Wrathful Formulaic Earring of Rallos Zek",
+      "Blooded Wrathful Harasser's Earring of Rallos Zek",
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Paragon of Torment of Velious"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "Velketor's Labyrinth",
+     "parts": [
+      {
+       "item": "Weapon Crate",
+       "get": "drop",
+       "where": "Velketor's Labyrinth",
+       "note": "Kobolds in the upper section, near the pit."
+      },
+      {
+       "item": "Intact Carapace",
+       "count": 3,
+       "get": "drop",
+       "where": "Velketor's Labyrinth",
+       "note": "Spiders by the zone-in and on the ramps."
+      },
+      {
+       "item": "Tentacle Sinew",
+       "count": 10,
+       "get": "drop",
+       "where": "Velketor's Labyrinth",
+       "note": "Tentacles under the pit."
+      },
+      {
+       "item": "Crystal Gargoyle Claw",
+       "count": 6,
+       "get": "drop",
+       "where": "Velketor's Labyrinth",
+       "note": "Gargoyles near the castle."
+      }
+     ],
+     "note": "Only while you have the task."
+    },
+    {
+     "title": "Hand Crusader Vraket the four",
+     "note": "He teaches the recipes."
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Militant Harasser's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 495
+       },
+       "note": "BER, BRD, MNK, PAL, ROG, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Tenacious Combatant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Harasser",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Velium Protector Source",
+         "make": {
+          "skill": "Research",
+          "trivial": 510
+         },
+         "parts": [
+          {
+           "item": "Rune Binding Stain",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Etching Tools",
+           "get": "quest",
+           "from": "Meg Tucter",
+           "where": "Thurgadin",
+           "note": "Say I need Etching Tools.",
+           "tool": true
+          },
+          {
+           "item": "Purified Velium Impacted Raw Diamond",
+           "make": {
+            "skill": "Baking",
+            "trivial": 400,
+            "in": "Mixing Bowl"
+           },
+           "parts": [
+            {
+             "item": "Velium Purifying Powder",
+             "make": {
+              "skill": "Poison",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Mercuric Ore",
+               "count": 4,
+               "get": "buy",
+               "from": "Toxicologist Huey"
+              },
+              {
+               "item": "Rock Salt",
+               "count": 4,
+               "get": "buy",
+               "from": "Scholar Klaz, Plane of Knowledge"
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Drying Solution",
+             "make": {
+              "skill": "Alchemy",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Infused Sticklewort Leaves",
+               "count": 5,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Nettle Creeper",
+               "count": 2,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Purified Water",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 58
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Celestial Essence",
+               "make": {
+                "skill": "Baking",
+                "trivial": 15,
+                "in": "Mixing Bowl"
+               },
+               "parts": [
+                {
+                 "item": "Celestial Solvent",
+                 "get": "buy"
+                },
+                {
+                 "item": "Scent of Marr",
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            }
+           ]
+          },
+          {
+           "item": "Velium Core Mana Battery",
+           "make": {
+            "skill": "Tinkering",
+            "trivial": 466
+           },
+           "parts": [
+            {
+             "item": "Mana Battery - Class Six",
+             "count": 5,
+             "get": "buy",
+             "from": "Maryalis N'ryt"
+            },
+            {
+             "item": "Metal Twine",
+             "get": "buy",
+             "from": "Engineer Beri"
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Fortitude Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Impetus Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Militant Mystic Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 495
+       },
+       "note": "CLR, DRU, SHM. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Tenacious Combatant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Mendicant",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Velium Mendicant Source",
+         "make": {
+          "skill": "Research",
+          "trivial": 510
+         },
+         "parts": [
+          {
+           "item": "Rune Binding Stain",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Etching Tools",
+           "get": "quest",
+           "from": "Meg Tucter",
+           "where": "Thurgadin",
+           "note": "Say I need Etching Tools.",
+           "tool": true
+          },
+          {
+           "item": "Purified Velium Impacted Raw Diamond",
+           "make": {
+            "skill": "Baking",
+            "trivial": 400,
+            "in": "Mixing Bowl"
+           },
+           "parts": [
+            {
+             "item": "Velium Purifying Powder",
+             "make": {
+              "skill": "Poison",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Mercuric Ore",
+               "count": 4,
+               "get": "buy",
+               "from": "Toxicologist Huey"
+              },
+              {
+               "item": "Rock Salt",
+               "count": 4,
+               "get": "buy",
+               "from": "Scholar Klaz, Plane of Knowledge"
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Drying Solution",
+             "make": {
+              "skill": "Alchemy",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Infused Sticklewort Leaves",
+               "count": 5,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Nettle Creeper",
+               "count": 2,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Purified Water",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 58
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Celestial Essence",
+               "make": {
+                "skill": "Baking",
+                "trivial": 15,
+                "in": "Mixing Bowl"
+               },
+               "parts": [
+                {
+                 "item": "Celestial Solvent",
+                 "get": "buy"
+                },
+                {
+                 "item": "Scent of Marr",
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            }
+           ]
+          },
+          {
+           "item": "Velium Core Mana Battery",
+           "make": {
+            "skill": "Tinkering",
+            "trivial": 466
+           },
+           "parts": [
+            {
+             "item": "Mana Battery - Class Six",
+             "count": 5,
+             "get": "buy",
+             "from": "Maryalis N'ryt"
+            },
+            {
+             "item": "Metal Twine",
+             "get": "buy",
+             "from": "Engineer Beri"
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Adroitness Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Finesse Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Militant Fused Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 495
+       },
+       "note": "BST, RNG. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Tenacious Combatant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Composite",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Velium Assaulter Source",
+         "make": {
+          "skill": "Research",
+          "trivial": 510
+         },
+         "parts": [
+          {
+           "item": "Rune Binding Stain",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Etching Tools",
+           "get": "quest",
+           "from": "Meg Tucter",
+           "where": "Thurgadin",
+           "note": "Say I need Etching Tools.",
+           "tool": true
+          },
+          {
+           "item": "Purified Velium Impacted Raw Diamond",
+           "make": {
+            "skill": "Baking",
+            "trivial": 400,
+            "in": "Mixing Bowl"
+           },
+           "parts": [
+            {
+             "item": "Velium Purifying Powder",
+             "make": {
+              "skill": "Poison",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Mercuric Ore",
+               "count": 4,
+               "get": "buy",
+               "from": "Toxicologist Huey"
+              },
+              {
+               "item": "Rock Salt",
+               "count": 4,
+               "get": "buy",
+               "from": "Scholar Klaz, Plane of Knowledge"
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Drying Solution",
+             "make": {
+              "skill": "Alchemy",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Infused Sticklewort Leaves",
+               "count": 5,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Nettle Creeper",
+               "count": 2,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Purified Water",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 58
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Celestial Essence",
+               "make": {
+                "skill": "Baking",
+                "trivial": 15,
+                "in": "Mixing Bowl"
+               },
+               "parts": [
+                {
+                 "item": "Celestial Solvent",
+                 "get": "buy"
+                },
+                {
+                 "item": "Scent of Marr",
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            }
+           ]
+          },
+          {
+           "item": "Velium Core Mana Battery",
+           "make": {
+            "skill": "Tinkering",
+            "trivial": 466
+           },
+           "parts": [
+            {
+             "item": "Mana Battery - Class Six",
+             "count": 5,
+             "get": "buy",
+             "from": "Maryalis N'ryt"
+            },
+            {
+             "item": "Metal Twine",
+             "get": "buy",
+             "from": "Engineer Beri"
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Adroitness Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Allure Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Militant Formulaic Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 495
+       },
+       "note": "ENC, MAG, NEC, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Tenacious Supplicant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Emblem of the Convoker",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Velium Convoker Source",
+         "make": {
+          "skill": "Research",
+          "trivial": 510
+         },
+         "parts": [
+          {
+           "item": "Rune Binding Stain",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Etching Tools",
+           "get": "quest",
+           "from": "Meg Tucter",
+           "where": "Thurgadin",
+           "note": "Say I need Etching Tools.",
+           "tool": true
+          },
+          {
+           "item": "Purified Velium Impacted Raw Diamond",
+           "make": {
+            "skill": "Baking",
+            "trivial": 400,
+            "in": "Mixing Bowl"
+           },
+           "parts": [
+            {
+             "item": "Velium Purifying Powder",
+             "make": {
+              "skill": "Poison",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Mercuric Ore",
+               "count": 4,
+               "get": "buy",
+               "from": "Toxicologist Huey"
+              },
+              {
+               "item": "Rock Salt",
+               "count": 4,
+               "get": "buy",
+               "from": "Scholar Klaz, Plane of Knowledge"
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Drying Solution",
+             "make": {
+              "skill": "Alchemy",
+              "trivial": 400
+             },
+             "parts": [
+              {
+               "item": "Infused Sticklewort Leaves",
+               "count": 5,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Nettle Creeper",
+               "count": 2,
+               "get": "buy",
+               "from": "Alchemist Redsa"
+              },
+              {
+               "item": "Purified Water",
+               "make": {
+                "skill": "Brewing",
+                "trivial": 58
+               },
+               "parts": [
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Celestial Essence",
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 15,
+                  "in": "Mixing Bowl"
+                 },
+                 "parts": [
+                  {
+                   "item": "Celestial Solvent",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Scent of Marr",
+                   "get": "buy"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Velium Powder",
+               "make": {
+                "skill": "Smithing",
+                "trivial": 135,
+                "makes": 2
+               },
+               "parts": [
+                {
+                 "item": "Raw Velium Ore",
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "A random drop."
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Purified Water",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 58
+             },
+             "parts": [
+              {
+               "item": "Water Flask",
+               "count": 2,
+               "get": "buy"
+              },
+              {
+               "item": "Celestial Essence",
+               "make": {
+                "skill": "Baking",
+                "trivial": 15,
+                "in": "Mixing Bowl"
+               },
+               "parts": [
+                {
+                 "item": "Celestial Solvent",
+                 "get": "buy"
+                },
+                {
+                 "item": "Scent of Marr",
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            }
+           ]
+          },
+          {
+           "item": "Velium Core Mana Battery",
+           "make": {
+            "skill": "Tinkering",
+            "trivial": 466
+           },
+           "parts": [
+            {
+             "item": "Mana Battery - Class Six",
+             "count": 5,
+             "get": "buy",
+             "from": "Maryalis N'ryt"
+            },
+            {
+             "item": "Metal Twine",
+             "get": "buy",
+             "from": "Engineer Beri"
+            },
+            {
+             "item": "Velium Impacted Raw Diamond",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Acumen Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          },
+          {
+           "item": "Savvy Rune Tracing",
+           "get": "buy",
+           "from": "Scholar Klaz, Plane of Knowledge"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "task": "Strategic Results",
+   "reward": "Militant Harasser's Earring of Rallos Zek",
+   "later": [
+    "Militant Mystic Earring of Rallos Zek",
+    "Militant Fused Earring of Rallos Zek",
+    "Militant Formulaic Earring of Rallos Zek",
+    "Blooded Militant Harasser's Earring of Rallos Zek",
+    "Blooded Militant Mystic Earring of Rallos Zek",
+    "Blooded Militant Fused Earring of Rallos Zek",
+    "Blooded Militant Formulaic Earring of Rallos Zek",
+    "Wrathful Harasser's Earring of Rallos Zek",
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "6. Tactical Observations",
+   "parts": [
+    {
+     "title": "Wear the Militant earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Militant Harasser's Earring of Rallos Zek",
+     "later": [
+      "Blooded Militant Mystic Earring of Rallos Zek",
+      "Blooded Militant Fused Earring of Rallos Zek",
+      "Blooded Militant Formulaic Earring of Rallos Zek",
+      "Wrathful Harasser's Earring of Rallos Zek",
+      "Wrathful Mystic Earring of Rallos Zek",
+      "Wrathful Fused Earring of Rallos Zek",
+      "Wrathful Formulaic Earring of Rallos Zek",
+      "Blooded Wrathful Harasser's Earring of Rallos Zek",
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Torment of Velious Master Scavenger"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "Kael Drakkel",
+     "parts": [
+      {
+       "title": "Kill 2 giants with ordinary names"
+      },
+      {
+       "title": "Kill 5 giant soldiers"
+      },
+      {
+       "title": "Kill 3 restless dire wolves"
+      },
+      {
+       "title": "Stand at the ice wall in the arena",
+       "note": "Far north, near Derakor the Vindicator."
+      }
+     ],
+     "note": "Not every kill updates."
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "Again, for the next steps."
+    },
+    {
+     "title": "Kael Drakkel, again",
+     "parts": [
+      {
+       "item": "Restless Bone Marrow",
+       "count": 6,
+       "get": "drop",
+       "where": "Kael Drakkel",
+       "note": "Giants."
+      },
+      {
+       "item": "Restless Giant Skull",
+       "count": 5,
+       "get": "drop",
+       "where": "Kael Drakkel",
+       "note": "Only while you have the task."
+      },
+      {
+       "title": "Kill 20 Restless Dead",
+       "note": "Any undead giant."
+      },
+      {
+       "title": "Stand at the pyre",
+       "note": "The far southeast room, at the head of the wrapped giant (-4460, -275, -210)."
+      },
+      {
+       "title": "Kill an undead in front of the statue of Rallos Zek",
+       "note": "The real statue in the arena, not the NPC."
+      }
+     ]
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Wrathful Harasser's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 502
+       },
+       "note": "BER, BRD, MNK, PAL, ROG, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Militant Harasser's Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Harasser",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Purified Velium",
+         "make": {
+          "skill": "Baking",
+          "trivial": 300,
+          "in": "Mixing Bowl"
+         },
+         "note": "Seven in all over the series.",
+         "parts": [
+          {
+           "item": "Ry'Gorr Velium Ore",
+           "count": 6,
+           "get": "drop",
+           "where": "The Ry`Gorr Mines",
+           "note": "Orcs."
+          },
+          {
+           "item": "Jar of Acid",
+           "count": 4,
+           "get": "buy",
+           "from": "Kanio Paerk, Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Marrow Hardened Etching Tool",
+         "make": {
+          "skill": "Fletching",
+          "trivial": 198
+         },
+         "parts": [
+          {
+           "item": "Fermented Restless Bone Marrow",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 400
+           },
+           "parts": [
+            {
+             "item": "Restless Bone Marrow",
+             "count": 6
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 45+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Ice of Velious",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Chisel Set",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Infused Plank",
+           "make": {
+            "skill": "Fletching",
+            "trivial": 423
+           },
+           "parts": [
+            {
+             "item": "Velium Infused Logs",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            },
+            {
+             "item": "Planing Tool",
+             "get": "buy",
+             "tool": true
+            },
+            {
+             "item": "Basic Sandpaper",
+             "get": "buy",
+             "from": "Sagacious Great Jade"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Wrathful Mystic Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 502
+       },
+       "note": "CLR, DRU, SHM. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Militant Mystic Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Mendicant",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Purified Velium",
+         "make": {
+          "skill": "Baking",
+          "trivial": 300,
+          "in": "Mixing Bowl"
+         },
+         "note": "Seven in all over the series.",
+         "parts": [
+          {
+           "item": "Ry'Gorr Velium Ore",
+           "count": 6,
+           "get": "drop",
+           "where": "The Ry`Gorr Mines",
+           "note": "Orcs."
+          },
+          {
+           "item": "Jar of Acid",
+           "count": 4,
+           "get": "buy",
+           "from": "Kanio Paerk, Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Marrow Hardened Etching Tool",
+         "make": {
+          "skill": "Fletching",
+          "trivial": 198
+         },
+         "parts": [
+          {
+           "item": "Fermented Restless Bone Marrow",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 400
+           },
+           "parts": [
+            {
+             "item": "Restless Bone Marrow",
+             "count": 6
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 45+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Ice of Velious",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Chisel Set",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Infused Plank",
+           "make": {
+            "skill": "Fletching",
+            "trivial": 423
+           },
+           "parts": [
+            {
+             "item": "Velium Infused Logs",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            },
+            {
+             "item": "Planing Tool",
+             "get": "buy",
+             "tool": true
+            },
+            {
+             "item": "Basic Sandpaper",
+             "get": "buy",
+             "from": "Sagacious Great Jade"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Wrathful Fused Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 502
+       },
+       "note": "BST, RNG; the guide says Assaulter. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Militant Fused Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Assaulter",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Purified Velium",
+         "make": {
+          "skill": "Baking",
+          "trivial": 300,
+          "in": "Mixing Bowl"
+         },
+         "note": "Seven in all over the series.",
+         "parts": [
+          {
+           "item": "Ry'Gorr Velium Ore",
+           "count": 6,
+           "get": "drop",
+           "where": "The Ry`Gorr Mines",
+           "note": "Orcs."
+          },
+          {
+           "item": "Jar of Acid",
+           "count": 4,
+           "get": "buy",
+           "from": "Kanio Paerk, Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Marrow Hardened Etching Tool",
+         "make": {
+          "skill": "Fletching",
+          "trivial": 198
+         },
+         "parts": [
+          {
+           "item": "Fermented Restless Bone Marrow",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 400
+           },
+           "parts": [
+            {
+             "item": "Restless Bone Marrow",
+             "count": 6
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 45+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Ice of Velious",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Chisel Set",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Infused Plank",
+           "make": {
+            "skill": "Fletching",
+            "trivial": 423
+           },
+           "parts": [
+            {
+             "item": "Velium Infused Logs",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            },
+            {
+             "item": "Planing Tool",
+             "get": "buy",
+             "tool": true
+            },
+            {
+             "item": "Basic Sandpaper",
+             "get": "buy",
+             "from": "Sagacious Great Jade"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "item": "Wrathful Formulaic Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 502
+       },
+       "note": "ENC, MAG, NEC, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Militant Formulaic Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Convoker",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Purified Velium",
+         "make": {
+          "skill": "Baking",
+          "trivial": 300,
+          "in": "Mixing Bowl"
+         },
+         "note": "Seven in all over the series.",
+         "parts": [
+          {
+           "item": "Ry'Gorr Velium Ore",
+           "count": 6,
+           "get": "drop",
+           "where": "The Ry`Gorr Mines",
+           "note": "Orcs."
+          },
+          {
+           "item": "Jar of Acid",
+           "count": 4,
+           "get": "buy",
+           "from": "Kanio Paerk, Plane of Knowledge"
+          }
+         ]
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Marrow Hardened Etching Tool",
+         "make": {
+          "skill": "Fletching",
+          "trivial": 198
+         },
+         "parts": [
+          {
+           "item": "Fermented Restless Bone Marrow",
+           "make": {
+            "skill": "Brewing",
+            "trivial": 400
+           },
+           "parts": [
+            {
+             "item": "Restless Bone Marrow",
+             "count": 6
+            },
+            {
+             "item": "Vial of Purified Mana",
+             "get": "cast",
+             "from": "an Enchanter, level 45+",
+             "parts": [
+              {
+               "item": "Ruby",
+               "count": 4,
+               "get": "buy"
+              },
+              {
+               "item": "Poison Vial",
+               "get": "buy"
+              }
+             ]
+            },
+            {
+             "item": "Ice of Velious",
+             "get": "drop",
+             "where": "Torment of Velious zones"
+            }
+           ]
+          },
+          {
+           "item": "Chisel Set",
+           "get": "buy",
+           "tool": true
+          },
+          {
+           "item": "Velium Infused Plank",
+           "make": {
+            "skill": "Fletching",
+            "trivial": 423
+           },
+           "parts": [
+            {
+             "item": "Velium Infused Logs",
+             "get": "drop",
+             "where": "Torment of Velious zones",
+             "note": "A random drop."
+            },
+            {
+             "item": "Planing Tool",
+             "get": "buy",
+             "tool": true
+            },
+            {
+             "item": "Basic Sandpaper",
+             "get": "buy",
+             "from": "Sagacious Great Jade"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "task": "Tactical Observations",
+   "reward": "Wrathful Harasser's Earring of Rallos Zek",
+   "later": [
+    "Wrathful Mystic Earring of Rallos Zek",
+    "Wrathful Fused Earring of Rallos Zek",
+    "Wrathful Formulaic Earring of Rallos Zek",
+    "Blooded Wrathful Harasser's Earring of Rallos Zek",
+    "Blooded Wrathful Mystic Earring of Rallos Zek",
+    "Blooded Wrathful Fused Earring of Rallos Zek",
+    "Blooded Wrathful Formulaic Earring of Rallos Zek",
+    "Righteous Protector's Earring of Rallos Zek",
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "7. Totality of War",
+   "parts": [
+    {
+     "title": "Wear the Wrathful earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Wrathful Harasser's Earring of Rallos Zek",
+     "later": [
+      "Blooded Wrathful Mystic Earring of Rallos Zek",
+      "Blooded Wrathful Fused Earring of Rallos Zek",
+      "Blooded Wrathful Formulaic Earring of Rallos Zek",
+      "Righteous Protector's Earring of Rallos Zek",
+      "Righteous Assaulter's Earring of Rallos Zek",
+      "Righteous Mendicant's Earring of Rallos Zek",
+      "Righteous Composite Earring of Rallos Zek",
+      "Righteous Convoker's Earring of Rallos Zek",
+      "Blooded Righteous Protector's Earring of Rallos Zek",
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Restless Slayer"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "title": "Restless Assault",
+     "parts": [
+      {
+       "title": "Win the Restless Assault mission",
+       "note": "From Zrelik the Brave in the Great Divide, even if you won it before."
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "Again."
+    },
+    {
+     "item": "Purified Velium-Platinum Bar",
+     "make": {
+      "skill": "Jewelcraft",
+      "trivial": 388
+     },
+     "parts": [
+      {
+       "item": "Desiccated Velium and Platinum",
+       "count": 4,
+       "make": {
+        "skill": "Pottery",
+        "trivial": 402,
+        "in": "Kiln"
+       },
+       "parts": [
+        {
+         "item": "Dried Velium and Platinum",
+         "count": 4,
+         "make": {
+          "skill": "Baking",
+          "trivial": 415,
+          "in": "Oven"
+         },
+         "parts": [
+          {
+           "item": "Velium and Platinum with Wood Primer",
+           "count": 4,
+           "make": {
+            "skill": "Fletching",
+            "trivial": 428
+           },
+           "parts": [
+            {
+             "item": "Filtered Velium and Platinum",
+             "count": 4,
+             "make": {
+              "skill": "Brewing",
+              "trivial": 442
+             },
+             "parts": [
+              {
+               "item": "Velium and Platinum Filter",
+               "make": {
+                "skill": "Tailoring",
+                "trivial": 455
+               },
+               "parts": [
+                {
+                 "item": "Powdered Velium and Platinum"
+                },
+                {
+                 "item": "Velium Infused Spider Silk",
+                 "count": 5,
+                 "get": "drop",
+                 "where": "Torment of Velious zones",
+                 "note": "Spiders."
+                },
+                {
+                 "item": "Sewing Needle",
+                 "get": "buy",
+                 "tool": true
+                }
+               ]
+              },
+              {
+               "item": "Powdered Velium and Platinum",
+               "count": 5,
+               "make": {
+                "skill": "Smithing",
+                "trivial": 468
+               },
+               "note": "Five, with no fails.",
+               "parts": [
+                {
+                 "item": "Ice of Velious",
+                 "count": 20,
+                 "get": "drop",
+                 "where": "Torment of Velious zones"
+                },
+                {
+                 "item": "Platinum Bar",
+                 "count": 20,
+                 "get": "buy"
+                },
+                {
+                 "item": "Velium Smithy Hammer",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "Sandrice Gemheart, Crystal Caverns"
+                },
+                {
+                 "item": "Purified Velium",
+                 "count": 5,
+                 "make": {
+                  "skill": "Baking",
+                  "trivial": 300,
+                  "in": "Mixing Bowl"
+                 },
+                 "note": "Seven in all over the series.",
+                 "parts": [
+                  {
+                   "item": "Ry'Gorr Velium Ore",
+                   "count": 30,
+                   "get": "drop",
+                   "where": "The Ry`Gorr Mines",
+                   "note": "Orcs."
+                  },
+                  {
+                   "item": "Jar of Acid",
+                   "count": 20,
+                   "get": "buy",
+                   "from": "Kanio Paerk, Plane of Knowledge"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Vial of Purified Mana",
+               "count": 2,
+               "get": "cast",
+               "from": "an Enchanter, level 45+",
+               "parts": [
+                {
+                 "item": "Ruby",
+                 "count": 8,
+                 "get": "buy"
+                },
+                {
+                 "item": "Poison Vial",
+                 "count": 2,
+                 "get": "buy"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "item": "Planing Tool",
+             "get": "buy",
+             "tool": true
+            },
+            {
+             "item": "Velium Infused Plank",
+             "make": {
+              "skill": "Fletching",
+              "trivial": 423
+             },
+             "parts": [
+              {
+               "item": "Velium Infused Logs",
+               "get": "drop",
+               "where": "Torment of Velious zones",
+               "note": "A random drop."
+              },
+              {
+               "item": "Planing Tool",
+               "get": "buy",
+               "tool": true
+              },
+              {
+               "item": "Basic Sandpaper",
+               "get": "buy",
+               "from": "Sagacious Great Jade"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hand Crusader Vraket the bar",
+     "note": "He gives it back. Say Prepare the Way for the Audience mission (or ask Iceweaver Sjeon for Restless Avatar of War), then ready."
+    },
+    {
+     "title": "Audience with Rallos Zek",
+     "parts": [
+      {
+       "title": "Kill every giant in the arena"
+      },
+      {
+       "title": "Kneel before Rallos Zek and say All hail Rallos Zek",
+       "note": "Give him the earring (he hands it back), then the bar."
+      },
+      {
+       "item": "Anointed Purified Velium-Platinum Bar",
+       "get": "quest",
+       "from": "Rallos Zek",
+       "where": "Kael Drakkel"
+      }
+     ],
+     "note": "A failed or abandoned try waits six hours."
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Righteous Protector's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 535
+       },
+       "note": "BER, BRD, MNK, PAL, ROG, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Wrathful Harasser's Earring of Rallos Zek"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Anointed Purified Velium-Platinum Bar"
+        },
+        {
+         "item": "Emblem of the Protector",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Righteous Assaulter's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 535
+       },
+       "note": "BER, MNK, ROG. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Wrathful Harasser's Earring of Rallos Zek"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Anointed Purified Velium-Platinum Bar"
+        },
+        {
+         "item": "Emblem of the Assaulter",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Righteous Mendicant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 535
+       },
+       "note": "CLR, DRU, SHM. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Wrathful Mystic Earring of Rallos Zek"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Anointed Purified Velium-Platinum Bar"
+        },
+        {
+         "item": "Emblem of the Mendicant",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Righteous Composite Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 535
+       },
+       "note": "BST, RNG. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Wrathful Fused Earring of Rallos Zek"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Anointed Purified Velium-Platinum Bar"
+        },
+        {
+         "item": "Emblem of the Composite",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      },
+      {
+       "item": "Righteous Convoker's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 535
+       },
+       "note": "ENC, MAG, NEC, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Wrathful Formulaic Earring of Rallos Zek"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Anointed Purified Velium-Platinum Bar"
+        },
+        {
+         "item": "Emblem of the Convoker",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "task": "Totality of War",
+   "reward": "Righteous Protector's Earring of Rallos Zek",
+   "later": [
+    "Righteous Assaulter's Earring of Rallos Zek",
+    "Righteous Mendicant's Earring of Rallos Zek",
+    "Righteous Composite Earring of Rallos Zek",
+    "Righteous Convoker's Earring of Rallos Zek",
+    "Blooded Righteous Protector's Earring of Rallos Zek",
+    "Blooded Righteous Assaulter's Earring of Rallos Zek",
+    "Blooded Righteous Mendicant's Earring of Rallos Zek",
+    "Blooded Righteous Composite Earring of Rallos Zek",
+    "Blooded Righteous Convoker's Earring of Rallos Zek",
+    "Endowed Protector's Earring of Rallos Zek",
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  },
+  {
+   "title": "8. The raid earring",
+   "parts": [
+    {
+     "title": "Wear the Righteous earring to 100%",
+     "parts": [],
+     "note": "Killing in Torment of Velious zones, until it becomes Blooded.",
+     "reward": "Blooded Righteous Protector's Earring of Rallos Zek",
+     "later": [
+      "Blooded Righteous Assaulter's Earring of Rallos Zek",
+      "Blooded Righteous Mendicant's Earring of Rallos Zek",
+      "Blooded Righteous Composite Earring of Rallos Zek",
+      "Blooded Righteous Convoker's Earring of Rallos Zek",
+      "Endowed Protector's Earring of Rallos Zek",
+      "Endowed Assaulter's Earring of Rallos Zek",
+      "Endowed Mendicant's Earring of Rallos Zek",
+      "Endowed Composite Earring of Rallos Zek",
+      "Endowed Convoker's Earring of Rallos Zek",
+      "Blooded Endowed Protector's Earring of Rallos Zek",
+      "Blooded Endowed Assaulter's Earring of Rallos Zek",
+      "Blooded Endowed Mendicant's Earring of Rallos Zek",
+      "Blooded Endowed Composite Earring of Rallos Zek",
+      "Blooded Endowed Convoker's Earring of Rallos Zek"
+     ]
+    },
+    {
+     "title": "Achievements",
+     "parts": [
+      {
+       "achievement": "Conqueror of Torment of Velious"
+      },
+      {
+       "achievement": "Conqueror of The Eastern Wastes"
+      },
+      {
+       "achievement": "Conqueror of The Great Divide"
+      },
+      {
+       "achievement": "Conqueror of Velketor's Labyrinth"
+      },
+      {
+       "achievement": "Conqueror of Kael Drakkel"
+      },
+      {
+       "achievement": "Conqueror of The Tower of Frozen Shadow"
+      }
+     ]
+    },
+    {
+     "title": "Say All hail Rallos Zek to Crusader Vraket",
+     "note": "In the Eastern Wastes."
+    },
+    {
+     "item": "Heart Shard of the Statue",
+     "get": "drop",
+     "where": "Kael Drakkel",
+     "note": "The Icebound Avatar of War raid in Kael Drakkel."
+    },
+    {
+     "title": "Your earring",
+     "any": true,
+     "parts": [
+      {
+       "item": "Endowed Protector's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 548
+       },
+       "note": "BRD, PAL, SHD, WAR. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Righteous Protector's Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Protector",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Heart Shard of the Statue"
+        }
+       ]
+      },
+      {
+       "item": "Endowed Assaulter's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 548
+       },
+       "note": "BER, MNK, ROG. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Righteous Assaulter's Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Assaulter",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Heart Shard of the Statue"
+        }
+       ]
+      },
+      {
+       "item": "Endowed Mendicant's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 548
+       },
+       "note": "CLR, DRU, SHM. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Righteous Mendicant's Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Mendicant",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Heart Shard of the Statue"
+        }
+       ]
+      },
+      {
+       "item": "Endowed Composite Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 548
+       },
+       "note": "BST, RNG. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Righteous Composite Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Composite",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Heart Shard of the Statue"
+        }
+       ]
+      },
+      {
+       "item": "Endowed Convoker's Earring of Rallos Zek",
+       "make": {
+        "skill": "Jewelcraft",
+        "trivial": 548
+       },
+       "note": "ENC, MAG, NEC, WIZ. Take the augments out first.",
+       "parts": [
+        {
+         "item": "Blooded Righteous Convoker's Earring of Rallos Zek"
+        },
+        {
+         "item": "Emblem of the Convoker",
+         "get": "buy",
+         "note": "",
+         "from": "Sandrice Gemheart, Crystal Caverns"
+        },
+        {
+         "item": "Ice of Velious",
+         "count": 2,
+         "get": "drop",
+         "where": "Torment of Velious zones"
+        },
+        {
+         "item": "Vial of Purified Mana",
+         "count": 2,
+         "get": "cast",
+         "from": "an Enchanter, level 45+",
+         "parts": [
+          {
+           "item": "Ruby",
+           "count": 8,
+           "get": "buy"
+          },
+          {
+           "item": "Poison Vial",
+           "count": 2,
+           "get": "buy"
+          }
+         ]
+        },
+        {
+         "item": "Heart Shard of the Statue"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "note": "No quest: the five Torment of Velious raids, then the combine.",
+   "reward": "Endowed Protector's Earring of Rallos Zek",
+   "later": [
+    "Endowed Assaulter's Earring of Rallos Zek",
+    "Endowed Mendicant's Earring of Rallos Zek",
+    "Endowed Composite Earring of Rallos Zek",
+    "Endowed Convoker's Earring of Rallos Zek",
+    "Blooded Endowed Protector's Earring of Rallos Zek",
+    "Blooded Endowed Assaulter's Earring of Rallos Zek",
+    "Blooded Endowed Mendicant's Earring of Rallos Zek",
+    "Blooded Endowed Composite Earring of Rallos Zek",
+    "Blooded Endowed Convoker's Earring of Rallos Zek"
+   ],
+   "link": "https://www.bonzz.com/zek.htm"
+  }
+ ]
+}

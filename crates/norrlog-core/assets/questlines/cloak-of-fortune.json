@@ -273,7 +273,31 @@
     },
     {
      "title": "1 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 1,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Wishbone to Susannah Weinidle"
@@ -550,7 +574,31 @@
     },
     {
      "title": "2 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 2,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Investigate to Bracken Debrahd"
@@ -841,7 +889,31 @@
     },
     {
      "title": "3 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 3,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Finer Things to Zack Leboix"
@@ -1144,7 +1216,31 @@
     },
     {
      "title": "4 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 4,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Tormented to Zullie Sweigh"
@@ -1541,7 +1637,31 @@
     },
     {
      "title": "5 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 5,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Well to Anna Tarrond"
@@ -1770,7 +1890,31 @@
     },
     {
      "title": "6 of the seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 6,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Hama to Shima Rhing"
@@ -1999,7 +2143,31 @@
     },
     {
      "title": "All seven Favors of Fortune achievements",
-     "note": "See the list at the top."
+     "need": 7,
+     "parts": [
+      {
+       "achievement": "Challenger of Favors of Fortune"
+      },
+      {
+       "achievement": "Champion of Favors of Fortune"
+      },
+      {
+       "achievement": "Conqueror of Favors of Fortune"
+      },
+      {
+       "achievement": "Paragon of Favors of Fortune"
+      },
+      {
+       "achievement": "Luckslayer"
+      },
+      {
+       "achievement": "Vanquisher of Favors of Fortune"
+      },
+      {
+       "title": "Fortune Seeker",
+       "note": "Not on the guide's achievement list; tick it by hand."
+      }
+     ]
     },
     {
      "title": "Say Tracking to Hama Rhing"

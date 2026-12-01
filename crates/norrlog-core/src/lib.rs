@@ -9,6 +9,7 @@
 //! on these without reaching back into raw text.
 
 pub mod aa;
+pub mod achievements;
 pub mod alert;
 pub mod bestiary;
 pub mod bundle;

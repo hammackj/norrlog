@@ -3149,6 +3149,19 @@ impl Engine {
     }
 
     /// What the log has said that the quest lines can use.
+    /// Everything the log shows dying at or after `since`, in your fights,
+    /// as [`norrlog_core::questline::kill_key`]s.
+    pub fn killed_since(&self, since: i64) -> std::collections::HashSet<String> {
+        self.encounters
+            .iter()
+            .chain(self.tracker.current())
+            .filter(|e| e.end >= since)
+            .flat_map(|e| &e.deaths)
+            .filter(|d| d.timestamp >= since)
+            .map(|d| norrlog_core::questline::kill_key(&d.victim))
+            .collect()
+    }
+
     pub fn questline_evidence(&self) -> norrlog_core::questline::Evidence {
         self.quests.questline_evidence().clone()
     }
@@ -5284,6 +5297,33 @@ mod tests {
             thief_buffs("You", "activate Thief's Vision"),
             ["Thief's Vision"]
         );
+    }
+
+    /// What died in your fights since a time: what a Hunter objective is
+    /// ticked from between achievement dumps.
+    #[test]
+    fn killed_since_names_what_died_after_the_dump() {
+        let mut e = engine();
+        feed(
+            &mut e,
+            &[
+                "[Tue Jul 28 14:00:00 2026] You have entered The Eastern Wastes.",
+                "[Tue Jul 28 14:00:10 2026] You hit Bolman for 500 points of damage.",
+                "[Tue Jul 28 14:00:12 2026] You have slain Bolman!",
+                "[Tue Jul 28 15:00:10 2026] You hit Sofia the Quiet for 500 points of damage.",
+                "[Tue Jul 28 15:00:12 2026] You have slain Sofia the Quiet!",
+                "[Tue Jul 28 15:00:20 2026] You hit a snow orc for 5 points of damage.",
+            ],
+        );
+        let at = |line: &str| {
+            norrlog_core::parser::Parser::new("Tharn")
+                .parse_line(line)
+                .unwrap()
+                .timestamp
+        };
+        let since = e.killed_since(at("[Tue Jul 28 14:30:00 2026] x"));
+        assert!(since.contains("sofia the quiet"), "{since:?}");
+        assert!(!since.contains("bolman"), "before the dump");
     }
 
     /// Log lines tick the Artisan's Prize: a combine, a skill-up, a

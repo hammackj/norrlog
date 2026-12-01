@@ -1672,6 +1672,8 @@ pub struct SearchReply {
     pub error: Option<String>,
 }
 
+/// The achievements dump's types, for `GET /api/achievements`.
+pub use norrlog_core::achievements;
 pub use norrlog_core::questline::{LineState, Make, Need, QuestlineReport, Ready};
 
 /// `GET /api/questlines`: the quest lines there are, and one of them
@@ -1681,6 +1683,19 @@ pub struct QuestlineReply {
     /// Id and name of each.
     pub questlines: Vec<(String, String)>,
     pub report: norrlog_core::questline::QuestlineReport,
+}
+
+/// `GET /api/achievements`: this character's achievements dump, with the
+/// named kills the log shows since it was written.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AchievementsReply {
+    /// A dump was found for this character.
+    pub read: bool,
+    /// How old it is, in seconds.
+    pub age_seconds: Option<u64>,
+    /// Objectives the dump has open that the log shows killed since.
+    pub killed_since: usize,
+    pub categories: Vec<norrlog_core::achievements::Category>,
 }
 
 /// `POST /api/questlines/tick`: tick a line by hand, or take the tick off.

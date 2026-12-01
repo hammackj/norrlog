@@ -12,6 +12,7 @@
 // the log lines.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod achievements;
 mod alerts;
 mod api;
 mod bestiary;
