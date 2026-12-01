@@ -1,0 +1,2293 @@
+{
+ "id": "cloak-of-fortune",
+ "name": "Cloak of Fortune's Fool",
+ "about": "The Favors of Fortune cloak, from Rusted to Glinting in eight stages. Each stage starts once the last cloak is worn to 100% and enough of the seven Favors of Fortune achievements are done; each ends by putting the cloak, augments out, into a charm and combining. Every stage has a Consignment, which pays a crafter, and Trials, which make the piece yourself. Holding a later cloak finishes every stage before it. Written from Bonzz's guide, which has the maps.",
+ "source": "https://www.bonzz.com/cloakoffortune.htm",
+ "games": [
+  "everquest"
+ ],
+ "parts": [
+  {
+   "title": "Favors of Fortune achievements",
+   "parts": [
+    {
+     "achievement": "Challenger of Favors of Fortune"
+    },
+    {
+     "achievement": "Champion of Favors of Fortune"
+    },
+    {
+     "achievement": "Conqueror of Favors of Fortune"
+    },
+    {
+     "achievement": "Paragon of Favors of Fortune"
+    },
+    {
+     "achievement": "Luckslayer"
+    },
+    {
+     "achievement": "Vanquisher of Favors of Fortune"
+    },
+    {
+     "title": "Fortune Seeker",
+     "note": "Named by the guide's quest page but not its achievement list."
+    }
+   ],
+   "note": "Stages 2 to 8 need 1, 2, 3, 4, 5, 6 and then all 7.",
+   "optional": true
+  },
+  {
+   "title": "1. Beginner's Luck",
+   "parts": [
+    {
+     "title": "Say Interested to Abrexis Belvent, on the logs by the river in northwest Amaranth (1205, -570, -20)"
+    },
+    {
+     "title": "Purified Clover Charm",
+     "parts": [
+      {
+       "kill": "a chance consortium member",
+       "count": 8,
+       "note": "Not the officers. Far mid-east (-270, -1920) and northwest (-1445, -1245)."
+      },
+      {
+       "item": "Crumpled Hand-Scrawled Note",
+       "get": "drop",
+       "where": "Amaranth, Plane of Love",
+       "note": "The eighth member. Give it to Abrexis later."
+      },
+      {
+       "kill": "a chance consortium officer",
+       "count": 3
+      },
+      {
+       "item": "Cloak of Creeping Clover",
+       "get": "drop",
+       "where": "Amaranth, Plane of Love",
+       "note": "The third officer."
+      },
+      {
+       "title": "Gilded Prayer Cloth",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Susannah Weinidle makes it",
+           "parts": [
+            {
+             "item": "Spool of Simple Thread",
+             "count": 6,
+             "get": "buy",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
+            },
+            {
+             "item": "Fossilized Kismet Imbued Silks",
+             "count": 32,
+             "get": "drop",
+             "where": "Amaranth, Plane of Love",
+             "note": "Fairies and butterflies, or buy from players."
+            },
+            {
+             "item": "Spool of Gilded Thread",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Susannah Weinidle.",
+           "task": "Beginner's Luck: A Tailor's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of Gilded Needle",
+             "get": "quest",
+             "from": "Susannah Weinidle",
+             "where": "Amaranth, Plane of Love",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Gilded Prayer Cloth",
+             "make": {
+              "skill": "Tailoring",
+              "trivial": 268,
+              "in": "Sewing Kit"
+             },
+             "parts": [
+              {
+               "item": "Sewing Needle",
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              },
+              {
+               "item": "Spool of Simple Thread",
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              },
+              {
+               "item": "Fossilized Kismet Heavy Fabric",
+               "count": 2,
+               "make": {
+                "skill": "Tailoring",
+                "trivial": 423,
+                "in": "Sewing Kit"
+               },
+               "note": "Recipe in Demiplanar Delight: Tapestry of Life.",
+               "parts": [
+                {
+                 "item": "Sewing Needle",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Spool of Simple Thread",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Fossilized Kismet Imbued Silks",
+                 "count": 16,
+                 "get": "drop",
+                 "where": "Amaranth, Plane of Love"
+                }
+               ]
+              },
+              {
+               "item": "Prayer of Gilded Needle"
+              }
+             ]
+            }
+           ],
+           "note": "Susannah Weinidle teaches the last recipe.",
+           "task": "Beginner's Luck: A Tailor's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Susannah Weinidle, Amaranth (-660, 2035, 25), up the right-hand stairs southwest of Petalwick Inn; hail her twice. Choosing one completes the other.",
+       "reward": "Gilded Prayer Cloth",
+       "later": [
+        "Purified Clover Charm",
+        "Drained Rusted Cloak of Fortune's Fool",
+        "Rusted Cloak of Fortune's Fool",
+        "Drained Tarnished Cloak of Fortune's Fool",
+        "Tarnished Cloak of Fortune's Fool",
+        "Drained Scuffed Cloak of Fortune's Fool",
+        "Scuffed Cloak of Fortune's Fool",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      }
+     ],
+     "note": "Click the Gilded Prayer Cloth with the Cloak of Creeping Clover in your bags.",
+     "reward": "Purified Clover Charm",
+     "later": [
+      "Drained Rusted Cloak of Fortune's Fool",
+      "Rusted Cloak of Fortune's Fool",
+      "Drained Tarnished Cloak of Fortune's Fool",
+      "Tarnished Cloak of Fortune's Fool",
+      "Drained Scuffed Cloak of Fortune's Fool",
+      "Scuffed Cloak of Fortune's Fool",
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Binding Charm Cloak",
+     "get": "quest",
+     "from": "Abrexis Belvent",
+     "where": "Amaranth, Plane of Love",
+     "note": "Hand him the note."
+    },
+    {
+     "item": "Drained Rusted Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Clover Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Beginner's Luck",
+   "reward": "Drained Rusted Cloak of Fortune's Fool",
+   "later": [
+    "Rusted Cloak of Fortune's Fool",
+    "Drained Tarnished Cloak of Fortune's Fool",
+    "Tarnished Cloak of Fortune's Fool",
+    "Drained Scuffed Cloak of Fortune's Fool",
+    "Scuffed Cloak of Fortune's Fool",
+    "Drained Smudged Cloak of Fortune's Fool",
+    "Smudged Cloak of Fortune's Fool",
+    "Drained Pristine Cloak of Fortune's Fool",
+    "Pristine Cloak of Fortune's Fool",
+    "Drained Polished Cloak of Fortune's Fool",
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "2. Breaking Hearts",
+   "parts": [
+    {
+     "title": "Wear the Drained Rusted cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Rusted Cloak of Fortune's Fool.",
+     "reward": "Rusted Cloak of Fortune's Fool",
+     "later": [
+      "Drained Tarnished Cloak of Fortune's Fool",
+      "Tarnished Cloak of Fortune's Fool",
+      "Drained Scuffed Cloak of Fortune's Fool",
+      "Scuffed Cloak of Fortune's Fool",
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "1 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Wishbone to Susannah Weinidle"
+    },
+    {
+     "title": "Purified Wishbone Charm",
+     "parts": [
+      {
+       "title": "Broken Griffin Wishbone",
+       "parts": [
+        {
+         "kill": "amourfly",
+         "count": 9,
+         "note": "Butterflies and moths in Amaranth."
+        },
+        {
+         "kill": "deer",
+         "count": 5,
+         "note": "Any deer in Amaranth."
+        },
+        {
+         "kill": "anuran",
+         "count": 6,
+         "note": "Frogs in Amaranth."
+        },
+        {
+         "item": "Shattered Wishbone Fragment",
+         "get": "drop",
+         "where": "Amaranth, Plane of Love"
+        },
+        {
+         "item": "Cracked Wishbone Fragment",
+         "get": "drop",
+         "where": "Amaranth, Plane of Love"
+        },
+        {
+         "item": "Fractured Wishbone Fragment",
+         "get": "drop",
+         "where": "Amaranth, Plane of Love"
+        }
+       ],
+       "note": "Click any fragment to join them, then hail Susannah.",
+       "reward": "Broken Griffin Wishbone",
+       "later": [
+        "Purified Wishbone Charm",
+        "Drained Tarnished Cloak of Fortune's Fool",
+        "Tarnished Cloak of Fortune's Fool",
+        "Drained Scuffed Cloak of Fortune's Fool",
+        "Scuffed Cloak of Fortune's Fool",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "title": "Sanctified Gravy",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Bracken Debrahd makes it",
+           "parts": [
+            {
+             "item": "Bottle of Milk",
+             "count": 2,
+             "get": "buy",
+             "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+            },
+            {
+             "item": "Fossilized Kismet Imbued Hide",
+             "count": 5,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Deer, sheep, minotaurs and centaurs."
+            },
+            {
+             "item": "Glinting Game Meat",
+             "count": 7,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Chickens, wolves, storks and the like."
+            },
+            {
+             "item": "Sanctified Bouillon Cube",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Bracken Debrahd.",
+           "task": "Breaking Hearts: A Baker's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of Broken Beads",
+             "get": "quest",
+             "from": "Bracken Debrahd",
+             "where": "Emberheart, Plane of Desire",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Sanctified Gravy",
+             "make": {
+              "skill": "Baking",
+              "trivial": 308,
+              "in": "Oven"
+             },
+             "parts": [
+              {
+               "item": "Bottle of Milk",
+               "get": "buy",
+               "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+              },
+              {
+               "item": "Pot",
+               "make": {
+                "skill": "Blacksmithing",
+                "trivial": 50,
+                "in": "Forge"
+               },
+               "parts": [
+                {
+                 "item": "Metal Bits",
+                 "make": {
+                  "skill": "Smithing",
+                  "trivial": 18,
+                  "makes": 2
+                 },
+                 "parts": [
+                  {
+                   "item": "Small Piece of Ore",
+                   "count": 2,
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Pot Mold",
+                 "get": "buy"
+                },
+                {
+                 "item": "Standing Legs Mold",
+                 "get": "buy"
+                },
+                {
+                 "item": "Water Flask",
+                 "get": "buy"
+                }
+               ]
+              },
+              {
+               "item": "Glinting Game Meat",
+               "count": 2,
+               "get": "drop",
+               "where": "the Favors of Fortune planes"
+              },
+              {
+               "item": "Glinting Canter Wheat",
+               "get": "forage",
+               "where": "the Favors of Fortune planes",
+               "note": "Or from monkeys, rabbits, plants, brownies and red pandas."
+              },
+              {
+               "item": "Prayer of Broken Beads"
+              }
+             ]
+            }
+           ],
+           "note": "Bracken Debrahd teaches the last recipe.",
+           "task": "Breaking Hearts: A Baker's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Bracken Debrahd, a camp mid-zone in Emberheart. Choosing one completes the other.",
+       "reward": "Sanctified Gravy",
+       "later": [
+        "Purified Wishbone Charm",
+        "Drained Tarnished Cloak of Fortune's Fool",
+        "Tarnished Cloak of Fortune's Fool",
+        "Drained Scuffed Cloak of Fortune's Fool",
+        "Scuffed Cloak of Fortune's Fool",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      }
+     ],
+     "note": "Click the Sanctified Gravy with the Broken Griffin Wishbone.",
+     "reward": "Purified Wishbone Charm",
+     "later": [
+      "Drained Tarnished Cloak of Fortune's Fool",
+      "Tarnished Cloak of Fortune's Fool",
+      "Drained Scuffed Cloak of Fortune's Fool",
+      "Scuffed Cloak of Fortune's Fool",
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Tarnished Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Wishbone Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Breaking Hearts",
+   "reward": "Drained Tarnished Cloak of Fortune's Fool",
+   "later": [
+    "Tarnished Cloak of Fortune's Fool",
+    "Drained Scuffed Cloak of Fortune's Fool",
+    "Scuffed Cloak of Fortune's Fool",
+    "Drained Smudged Cloak of Fortune's Fool",
+    "Smudged Cloak of Fortune's Fool",
+    "Drained Pristine Cloak of Fortune's Fool",
+    "Pristine Cloak of Fortune's Fool",
+    "Drained Polished Cloak of Fortune's Fool",
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "3. Reel Big Fish",
+   "parts": [
+    {
+     "title": "Wear the Drained Tarnished cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Tarnished Cloak of Fortune's Fool.",
+     "reward": "Tarnished Cloak of Fortune's Fool",
+     "later": [
+      "Drained Scuffed Cloak of Fortune's Fool",
+      "Scuffed Cloak of Fortune's Fool",
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "2 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Investigate to Bracken Debrahd"
+    },
+    {
+     "title": "Purified Lure Charm",
+     "parts": [
+      {
+       "title": "Bloodstained Fishing Lure",
+       "parts": [
+        {
+         "kill": "a sea turtle",
+         "count": 5,
+         "note": "On Emberheart's shores."
+        },
+        {
+         "item": "Glinting Yellowfin Tuna",
+         "count": 5,
+         "get": "fish",
+         "where": "Emberheart, Plane of Desire"
+        },
+        {
+         "kill": "a subaquatic land shark",
+         "note": "Click the bobber in the sand west of Bracken (530, -20, -30)."
+        }
+       ],
+       "note": "Take it back to Bracken.",
+       "reward": "Bloodstained Fishing Lure",
+       "later": [
+        "Purified Lure Charm",
+        "Drained Scuffed Cloak of Fortune's Fool",
+        "Scuffed Cloak of Fortune's Fool",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "title": "Crimson Cleaning Cloth",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Zack Leboix makes it",
+           "parts": [
+            {
+             "item": "Spool of Simple Thread",
+             "count": 3,
+             "get": "buy",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
+            },
+            {
+             "item": "Purified Detergent",
+             "count": 3,
+             "get": "buy",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
+            },
+            {
+             "item": "Fossilized Kismet Ore",
+             "count": 3,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+            },
+            {
+             "item": "Glinting Summer Flounder",
+             "count": 9,
+             "get": "fish",
+             "where": "the Favors of Fortune planes"
+            },
+            {
+             "item": "Bolt of Sunset Batting",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Zack Leboix.",
+           "task": "Reel Big Fish: An Angler's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of Crimson Nights",
+             "get": "quest",
+             "from": "Zack Leboix",
+             "where": "Avarice, Plane of Greed",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Crimson Cleaning Cloth",
+             "make": {
+              "skill": "Fishing",
+              "trivial": 295
+             },
+             "parts": [
+              {
+               "item": "Prayer of Crimson Nights"
+              },
+              {
+               "item": "Fossilized Kismet Fish Scale Sheet",
+               "make": {
+                "skill": "Fishing",
+                "trivial": 138
+               },
+               "note": "Recipes in Demiplanar Delight: Scaling Heights.",
+               "parts": [
+                {
+                 "item": "Fossilized Kismet Fish Scale Swatch",
+                 "count": 10,
+                 "make": {
+                  "skill": "Fishing",
+                  "trivial": 288
+                 },
+                 "parts": [
+                  {
+                   "item": "Fossilized Kismet Fish Scale Patch",
+                   "count": 100,
+                   "make": {
+                    "skill": "Fishing",
+                    "trivial": 318
+                   },
+                   "parts": [
+                    {
+                     "item": "Fossilized Kismet Fish Scales",
+                     "count": 1000,
+                     "make": {
+                      "skill": "Fishing",
+                      "trivial": 348,
+                      "makes": 100
+                     },
+                     "note": "A Glinting Yellowfin Tuna does as well as a flounder.",
+                     "parts": [
+                      {
+                       "item": "Scaler",
+                       "get": "buy",
+                       "tool": true,
+                       "from": "a melancholic merchandiser",
+                       "where": "Amaranth, Plane of Love"
+                      },
+                      {
+                       "item": "Glinting Summer Flounder",
+                       "count": 10,
+                       "get": "fish",
+                       "where": "the Favors of Fortune planes"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Purified Detergent",
+               "count": 2,
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              },
+              {
+               "item": "Spool of Simple Thread",
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              }
+             ]
+            },
+            {
+             "item": "Fossilized Kismet Powder",
+             "make": {
+              "skill": "Blacksmithing",
+              "trivial": 135,
+              "in": "Forge",
+              "makes": 2
+             },
+             "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
+             "parts": [
+              {
+               "item": "Smithy Hammer",
+               "get": "buy",
+               "tool": true
+              },
+              {
+               "item": "Fossilized Kismet Ore",
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+              }
+             ]
+            }
+           ],
+           "note": "Zack Leboix teaches the last recipe.",
+           "task": "Reel Big Fish: An Angler's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Zack Leboix, a shanty northeast of the castle in Avarice. Choosing one completes the other. The guide lists one Fossilized Kismet Powder for the Trials without saying where it goes.",
+       "reward": "Crimson Cleaning Cloth",
+       "later": [
+        "Purified Lure Charm",
+        "Drained Scuffed Cloak of Fortune's Fool",
+        "Scuffed Cloak of Fortune's Fool",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      }
+     ],
+     "note": "Click the Crimson Cleaning Cloth with the Bloodstained Fishing Lure.",
+     "reward": "Purified Lure Charm",
+     "later": [
+      "Drained Scuffed Cloak of Fortune's Fool",
+      "Scuffed Cloak of Fortune's Fool",
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Scuffed Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Lure Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Reel Big Fish",
+   "reward": "Drained Scuffed Cloak of Fortune's Fool",
+   "later": [
+    "Scuffed Cloak of Fortune's Fool",
+    "Drained Smudged Cloak of Fortune's Fool",
+    "Smudged Cloak of Fortune's Fool",
+    "Drained Pristine Cloak of Fortune's Fool",
+    "Pristine Cloak of Fortune's Fool",
+    "Drained Polished Cloak of Fortune's Fool",
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "4. If Wishes Were Fishes",
+   "parts": [
+    {
+     "title": "Wear the Drained Scuffed cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Scuffed Cloak of Fortune's Fool.",
+     "reward": "Scuffed Cloak of Fortune's Fool",
+     "later": [
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "3 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Finer Things to Zack Leboix"
+    },
+    {
+     "title": "Purified Lamp Charm",
+     "parts": [
+      {
+       "title": "Enraged Ceramic Lamp",
+       "parts": [
+        {
+         "title": "Well-Worn Ceramic Lamp",
+         "parts": [
+          {
+           "kill": "a sentient fishing pole",
+           "note": "By the lake to the southeast (-1245, -1095, -20). Expect an ambush."
+          },
+          {
+           "kill": "a bottomless bucket of bait",
+           "note": "By the plants (-860, -1185, -20). Kill the three grubs it calls."
+          },
+          {
+           "kill": "a magnificent tackle box",
+           "note": "On a rock (-635, -2085, -5)."
+          }
+         ],
+         "note": "In Avarice; Zack hands over the lamp.",
+         "reward": "Well-Worn Ceramic Lamp",
+         "later": [
+          "Enraged Ceramic Lamp",
+          "Purified Lamp Charm",
+          "Drained Smudged Cloak of Fortune's Fool",
+          "Smudged Cloak of Fortune's Fool",
+          "Drained Pristine Cloak of Fortune's Fool",
+          "Pristine Cloak of Fortune's Fool",
+          "Drained Polished Cloak of Fortune's Fool",
+          "Polished Cloak of Fortune's Fool",
+          "Drained Lustrous Cloak of Fortune's Fool",
+          "Lustrous Cloak of Fortune's Fool",
+          "Glinting Cloak of Fortune's Fool"
+         ]
+        },
+        {
+         "title": "Sodden Ceramic Effigy",
+         "parts": [
+          {
+           "title": "Consignment or Trials",
+           "any": true,
+           "parts": [
+            {
+             "title": "Consignment: Zullie Sweigh makes it",
+             "parts": [
+              {
+               "item": "High Quality Firing Sheet",
+               "count": 3,
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              },
+              {
+               "item": "Purified Clay",
+               "count": 3,
+               "get": "buy",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
+              },
+              {
+               "item": "Crushed Diamond Dust",
+               "count": 3,
+               "get": "buy",
+               "from": "Sagacious Great Jade",
+               "where": "Stratos: Zephyr's Flight"
+              },
+              {
+               "item": "Fossilized Kismet Ore",
+               "count": 3,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+              },
+              {
+               "item": "Fossilized Kismet Imbued Timber",
+               "count": 3,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Dryads, treants, marionettes, forest giants and others."
+              },
+              {
+               "item": "Crystalline Lethe Glaze",
+               "get": "buy",
+               "note": "The pricey merchant in Amaranth; sold only while you have this task."
+              }
+             ],
+             "note": "Hand everything to Zullie Sweigh.",
+             "task": "If Wishes Were Fishes: A Potter's Consignment"
+            },
+            {
+             "title": "Trials: make it yourself",
+             "parts": [
+              {
+               "item": "Prayer of Forgetful Clay",
+               "get": "quest",
+               "from": "Zullie Sweigh",
+               "where": "Bedlam, Plane of Madness",
+               "note": "Given when you choose the Trials."
+              },
+              {
+               "item": "Sodden Ceramic Effigy",
+               "make": {
+                "skill": "Pottery",
+                "trivial": 415,
+                "in": "Kiln"
+               },
+               "parts": [
+                {
+                 "item": "Unfired Ceramic Effigy",
+                 "make": {
+                  "skill": "Pottery",
+                  "trivial": 335,
+                  "in": "Pottery Wheel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Crushed Diamond Dust",
+                   "get": "buy",
+                   "from": "Sagacious Great Jade"
+                  },
+                  {
+                   "item": "Purified Clay",
+                   "get": "buy",
+                   "from": "a melancholic merchandiser",
+                   "where": "Amaranth, Plane of Love"
+                  },
+                  {
+                   "item": "Fossilized Kismet Lumber",
+                   "count": 2,
+                   "make": {
+                    "skill": "Fletching",
+                    "trivial": 423
+                   },
+                   "note": "Recipe in Demiplanar Delight: Modern Woodworking.",
+                   "parts": [
+                    {
+                     "item": "Fossilized Kismet Imbued Timber",
+                     "count": 2,
+                     "get": "drop",
+                     "where": "the Favors of Fortune planes",
+                     "note": "Dryads, treants, marionettes, forest giants and others."
+                    },
+                    {
+                     "item": "Planing Tool",
+                     "get": "buy",
+                     "tool": true,
+                     "from": "a melancholic merchandiser",
+                     "where": "Amaranth, Plane of Love"
+                    },
+                    {
+                     "item": "Basic Sandpaper",
+                     "count": 2,
+                     "get": "buy",
+                     "from": "Sagacious Great Jade",
+                     "where": "Stratos: Zephyr's Flight"
+                    }
+                   ]
+                  },
+                  {
+                   "item": "Fossilized Kismet Powder",
+                   "make": {
+                    "skill": "Blacksmithing",
+                    "trivial": 135,
+                    "in": "Forge",
+                    "makes": 2
+                   },
+                   "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
+                   "parts": [
+                    {
+                     "item": "Smithy Hammer",
+                     "get": "buy",
+                     "tool": true
+                    },
+                    {
+                     "item": "Fossilized Kismet Ore",
+                     "get": "drop",
+                     "where": "the Favors of Fortune planes",
+                     "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+                    }
+                   ]
+                  },
+                  {
+                   "item": "Prayer of Forgetful Clay"
+                  }
+                 ]
+                },
+                {
+                 "item": "High Quality Firing Sheet",
+                 "get": "buy",
+                 "from": "a melancholic merchandiser",
+                 "where": "Amaranth, Plane of Love"
+                }
+               ]
+              }
+             ],
+             "note": "Zullie Sweigh teaches the last recipe.",
+             "task": "If Wishes Were Fishes: A Potter's Trials"
+            }
+           ]
+          }
+         ],
+         "note": "From Zullie Sweigh, behind a counter on an upper island in Bedlam (695, -765, -400). Choosing one completes the other.",
+         "reward": "Sodden Ceramic Effigy",
+         "later": [
+          "Enraged Ceramic Lamp",
+          "Purified Lamp Charm",
+          "Drained Smudged Cloak of Fortune's Fool",
+          "Smudged Cloak of Fortune's Fool",
+          "Drained Pristine Cloak of Fortune's Fool",
+          "Pristine Cloak of Fortune's Fool",
+          "Drained Polished Cloak of Fortune's Fool",
+          "Polished Cloak of Fortune's Fool",
+          "Drained Lustrous Cloak of Fortune's Fool",
+          "Lustrous Cloak of Fortune's Fool",
+          "Glinting Cloak of Fortune's Fool"
+         ]
+        }
+       ],
+       "note": "Click the Sodden Ceramic Effigy with the Well-Worn Ceramic Lamp.",
+       "reward": "Enraged Ceramic Lamp",
+       "later": [
+        "Purified Lamp Charm",
+        "Drained Smudged Cloak of Fortune's Fool",
+        "Smudged Cloak of Fortune's Fool",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "kill": "Doljon the Shackled",
+       "note": "Click the Enraged Ceramic Lamp to open the Ruins of Takish Hiz for your group; he is round the first corner."
+      }
+     ],
+     "note": "Doljon drops it.",
+     "reward": "Purified Lamp Charm",
+     "later": [
+      "Drained Smudged Cloak of Fortune's Fool",
+      "Smudged Cloak of Fortune's Fool",
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Smudged Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Lamp Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "If Wishes Were Fishes",
+   "reward": "Drained Smudged Cloak of Fortune's Fool",
+   "later": [
+    "Smudged Cloak of Fortune's Fool",
+    "Drained Pristine Cloak of Fortune's Fool",
+    "Pristine Cloak of Fortune's Fool",
+    "Drained Polished Cloak of Fortune's Fool",
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "5. Voluntary Madness",
+   "parts": [
+    {
+     "title": "Wear the Drained Smudged cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Smudged Cloak of Fortune's Fool.",
+     "reward": "Smudged Cloak of Fortune's Fool",
+     "later": [
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "4 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Tormented to Zullie Sweigh"
+    },
+    {
+     "title": "Purified Stein Charm",
+     "parts": [
+      {
+       "title": "Ichorous Golden Stein",
+       "parts": [
+        {
+         "item": "Stained Graverobber's Shovel",
+         "get": "quest",
+         "from": "Zullie Sweigh",
+         "where": "Bedlam, Plane of Madness"
+        },
+        {
+         "title": "Give the shovel to the recently disturbed grave",
+         "note": "On the graveyard island (-780, -25, -25)."
+        }
+       ],
+       "note": "Take it back to Zullie.",
+       "reward": "Ichorous Golden Stein",
+       "later": [
+        "Purified Stein Charm",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "title": "Draught of Divine Spirits",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Anna Tarrond makes it",
+           "parts": [
+            {
+             "item": "Cup of Sugar",
+             "count": 26,
+             "get": "buy",
+             "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+            },
+            {
+             "item": "Chunk of Ice",
+             "count": 30,
+             "get": "forage",
+             "where": "most Dragons of Norrath zones",
+             "note": "Or buy from players."
+            },
+            {
+             "item": "Glinting Gilded Pear",
+             "count": 15,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+            },
+            {
+             "item": "Glinting Jade Lime",
+             "count": 15,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+            },
+            {
+             "item": "Glinting Peppermint Dew",
+             "count": 15,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+            },
+            {
+             "item": "Milled Divine Hops",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Anna Tarrond.",
+           "task": "Voluntary Madness: A Brewer's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of Bonded Brew",
+             "get": "quest",
+             "from": "Anna Tarrond",
+             "where": "Serendyl, Plane of Luck",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Draught of Divine Spirits",
+             "make": {
+              "skill": "Brewing",
+              "trivial": 428,
+              "in": "Brew Barrel"
+             },
+             "parts": [
+              {
+               "item": "Cup of Sugar",
+               "get": "buy",
+               "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+              },
+              {
+               "item": "Chunk of Ice",
+               "get": "forage",
+               "where": "most Dragons of Norrath zones",
+               "note": "Or buy from players."
+              },
+              {
+               "item": "Prayer of Bonded Brew"
+              },
+              {
+               "item": "Glinting Pear Juice Spritzer",
+               "count": 2,
+               "make": {
+                "skill": "Brewing",
+                "trivial": 466,
+                "in": "Brew Barrel"
+               },
+               "parts": [
+                {
+                 "item": "Soda Water",
+                 "count": 2,
+                 "make": {
+                  "skill": "Brewing",
+                  "trivial": 58,
+                  "in": "Brew Barrel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Soda",
+                   "count": 2,
+                   "get": "buy",
+                   "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                  },
+                  {
+                   "item": "Water Flask",
+                   "count": 2,
+                   "get": "buy"
+                  }
+                 ]
+                },
+                {
+                 "item": "Glinting Gilded Pear",
+                 "count": 2,
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                },
+                {
+                 "item": "Glinting Chilled Pear Nectar",
+                 "count": 2,
+                 "make": {
+                  "skill": "Brewing",
+                  "trivial": 466,
+                  "in": "Brew Barrel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Glinting Gilded Pear",
+                   "count": 2,
+                   "get": "drop",
+                   "where": "the Favors of Fortune planes",
+                   "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                  },
+                  {
+                   "item": "Honey",
+                   "count": 2,
+                   "get": "buy",
+                   "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                  },
+                  {
+                   "item": "Chunk of Ice",
+                   "count": 2,
+                   "get": "forage",
+                   "where": "most Dragons of Norrath zones",
+                   "note": "Or buy from players."
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Glinting Jade Limeade",
+               "count": 2,
+               "make": {
+                "skill": "Brewing",
+                "trivial": 202,
+                "in": "Brew Barrel"
+               },
+               "parts": [
+                {
+                 "item": "Cup of Sugar",
+                 "count": 2,
+                 "get": "buy",
+                 "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                },
+                {
+                 "item": "Glinting Jade Lime",
+                 "count": 2,
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                },
+                {
+                 "item": "Glinting Salted Lime Freeze",
+                 "count": 2,
+                 "make": {
+                  "skill": "Brewing",
+                  "trivial": 202,
+                  "in": "Brew Barrel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Cup of Sugar",
+                   "count": 2,
+                   "get": "buy",
+                   "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                  },
+                  {
+                   "item": "Glinting Jade Lime",
+                   "count": 2,
+                   "get": "drop",
+                   "where": "the Favors of Fortune planes",
+                   "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                  },
+                  {
+                   "item": "Rock Salt",
+                   "count": 2,
+                   "get": "buy",
+                   "note": "Or Coarse Salt.",
+                   "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                  },
+                  {
+                   "item": "Chunk of Ice",
+                   "count": 2,
+                   "get": "forage",
+                   "where": "most Dragons of Norrath zones",
+                   "note": "Or buy from players."
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "item": "Glinting Hot Peppermint Tea",
+               "count": 2,
+               "make": {
+                "skill": "Brewing",
+                "trivial": 466,
+                "in": "Brew Barrel"
+               },
+               "parts": [
+                {
+                 "item": "Tea Leaves",
+                 "count": 2,
+                 "get": "forage",
+                 "where": "many zones"
+                },
+                {
+                 "item": "Glinting Peppermint Dew",
+                 "count": 2,
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                },
+                {
+                 "item": "Glinting Ice Peppermint Cooler",
+                 "count": 2,
+                 "make": {
+                  "skill": "Brewing",
+                  "trivial": 202,
+                  "in": "Brew Barrel"
+                 },
+                 "parts": [
+                  {
+                   "item": "Cup of Sugar",
+                   "count": 2,
+                   "get": "buy",
+                   "from": "Chef Denrun, Plane of Knowledge (-300, 755, -95)"
+                  },
+                  {
+                   "item": "Glinting Peppermint Dew",
+                   "count": 2,
+                   "get": "drop",
+                   "where": "the Favors of Fortune planes",
+                   "note": "Elves, ogres, goblins and monkeys; or forage, farm or buy."
+                  },
+                  {
+                   "item": "Chunk of Ice",
+                   "count": 2,
+                   "get": "forage",
+                   "where": "most Dragons of Norrath zones",
+                   "note": "Or buy from players."
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "note": "Anna Tarrond teaches the last recipe.",
+           "task": "Voluntary Madness: A Brewer's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Anna Tarrond, a building in the southeast of Serendyl (275, -500, 5). Choosing one completes the other.",
+       "reward": "Draught of Divine Spirits",
+       "later": [
+        "Purified Stein Charm",
+        "Drained Pristine Cloak of Fortune's Fool",
+        "Pristine Cloak of Fortune's Fool",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "title": "Click the Draught with the Ichorous Golden Stein",
+       "note": "The stein is used up."
+      },
+      {
+       "item": "Ichorous Silver Stein",
+       "get": "quest",
+       "from": "Zullie Sweigh",
+       "where": "Bedlam, Plane of Madness",
+       "note": "Click the Draught with it too, then hail Zullie again."
+      },
+      {
+       "title": "Say Goodbye to the forlorn shade and give it the Draught",
+       "note": "On the graveyard island (-770, 20, -20)."
+      }
+     ],
+     "note": "The shade gives it.",
+     "reward": "Purified Stein Charm",
+     "later": [
+      "Drained Pristine Cloak of Fortune's Fool",
+      "Pristine Cloak of Fortune's Fool",
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Pristine Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Stein Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Voluntary Madness",
+   "reward": "Drained Pristine Cloak of Fortune's Fool",
+   "later": [
+    "Pristine Cloak of Fortune's Fool",
+    "Drained Polished Cloak of Fortune's Fool",
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "6. Well Well Well",
+   "parts": [
+    {
+     "title": "Wear the Drained Pristine cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Pristine Cloak of Fortune's Fool.",
+     "reward": "Pristine Cloak of Fortune's Fool",
+     "later": [
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "5 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Well to Anna Tarrond"
+    },
+    {
+     "title": "Purified Coin Charm",
+     "parts": [
+      {
+       "title": "Give the Wretched Copper Coin to the wishing well",
+       "note": "Anna gives the coin. The well is at (745, 190, 10); hail Anna afterwards."
+      },
+      {
+       "title": "Intricate Coin Necklace",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Shima Rhing makes it",
+           "parts": [
+            {
+             "item": "Water Flask",
+             "count": 4,
+             "get": "buy"
+            },
+            {
+             "item": "Pendant Mold",
+             "count": 4,
+             "get": "buy",
+             "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+            },
+            {
+             "item": "Gnomish Heat Source",
+             "count": 8,
+             "get": "buy",
+             "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+            },
+            {
+             "item": "Cleaning Solution",
+             "count": 4,
+             "get": "buy",
+             "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+            },
+            {
+             "item": "Fossilized Kismet Ore",
+             "count": 4,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+            },
+            {
+             "item": "Fossilized Kismet Crystal",
+             "count": 12,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Most humanoids."
+            },
+            {
+             "item": "Fine Copper Clasp",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Shima Rhing.",
+           "task": "Well Well Well: A Jeweler's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of Good Intentions",
+             "get": "quest",
+             "from": "Shima Rhing",
+             "where": "Averness, Plane of Guile",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Intricate Coin Necklace",
+             "make": {
+              "skill": "Jewelcraft",
+              "trivial": 442,
+              "in": "Jeweler's Kit"
+             },
+             "parts": [
+              {
+               "item": "Prayer of Good Intentions"
+              },
+              {
+               "item": "Fossilized Kismet Crystal",
+               "count": 2,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Most humanoids."
+              },
+              {
+               "item": "Duo Fossilized Kismet Necklace",
+               "make": {
+                "skill": "Jewelcraft",
+                "trivial": 510,
+                "in": "Jeweler's Kit"
+               },
+               "note": "Recipe in Demiplanar Delight: Adorning Excellence.",
+               "parts": [
+                {
+                 "item": "Pendant Mold",
+                 "get": "buy",
+                 "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+                },
+                {
+                 "item": "Duo Setting Tool",
+                 "get": "buy"
+                },
+                {
+                 "item": "Cleaning Solution",
+                 "get": "buy",
+                 "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+                },
+                {
+                 "item": "Enchanted Refined Fossilized Kismet",
+                 "get": "cast",
+                 "from": "an Enchanter (AA Enchant Refined Fossilized Kismet)",
+                 "parts": [
+                  {
+                   "item": "Refined Fossilized Kismet",
+                   "make": {
+                    "skill": "Jewelcraft",
+                    "trivial": 423,
+                    "in": "Jeweler's Kit"
+                   },
+                   "parts": [
+                    {
+                     "item": "Fossilized Kismet Ore",
+                     "get": "drop",
+                     "where": "the Favors of Fortune planes",
+                     "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+                    },
+                    {
+                     "item": "Gnomish Heat Source",
+                     "count": 2,
+                     "get": "buy",
+                     "from": "Jeweler Nonny, Plane of Knowledge bank (-305, 920, -90)"
+                    },
+                    {
+                     "item": "Water Flask",
+                     "get": "buy"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "note": "Shima Rhing teaches the last recipe.",
+           "task": "Well Well Well: A Jeweler's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Shima Rhing, beside a building on the outer ring, northwest Averness (1300, 2000, -140). Choosing one completes the other.",
+       "reward": "Intricate Coin Necklace",
+       "later": [
+        "Shimmering Coin Necklace",
+        "Purified Coin Charm",
+        "Drained Polished Cloak of Fortune's Fool",
+        "Polished Cloak of Fortune's Fool",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "item": "Shimmering Coin Necklace",
+       "get": "quest",
+       "note": "Anna gives a second coin; click the Intricate Coin Necklace to make this."
+      },
+      {
+       "title": "Give the Shimmering Coin Necklace to the wishing well"
+      }
+     ],
+     "note": "The well gives it.",
+     "reward": "Purified Coin Charm",
+     "later": [
+      "Drained Polished Cloak of Fortune's Fool",
+      "Polished Cloak of Fortune's Fool",
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Polished Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Coin Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Well Well Well",
+   "reward": "Drained Polished Cloak of Fortune's Fool",
+   "later": [
+    "Polished Cloak of Fortune's Fool",
+    "Drained Lustrous Cloak of Fortune's Fool",
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "7. Foal's Gold",
+   "parts": [
+    {
+     "title": "Wear the Drained Polished cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Polished Cloak of Fortune's Fool.",
+     "reward": "Polished Cloak of Fortune's Fool",
+     "later": [
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "6 of the seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Hama to Shima Rhing"
+    },
+    {
+     "title": "Purified Horseshoe Charm",
+     "parts": [
+      {
+       "title": "Sanctified Horseshoe Mold",
+       "parts": [
+        {
+         "title": "Consignment or Trials",
+         "any": true,
+         "parts": [
+          {
+           "title": "Consignment: Hama Rhing makes it",
+           "parts": [
+            {
+             "item": "Water Flask",
+             "count": 14,
+             "get": "buy"
+            },
+            {
+             "item": "Fossilized Kismet Ore",
+             "count": 18,
+             "get": "drop",
+             "where": "the Favors of Fortune planes",
+             "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+            },
+            {
+             "item": "Master's Mithril Crucible",
+             "get": "buy",
+             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+            }
+           ],
+           "note": "Hand everything to Hama Rhing.",
+           "task": "Foal's Gold: A Blacksmith's Consignment"
+          },
+          {
+           "title": "Trials: make it yourself",
+           "parts": [
+            {
+             "item": "Prayer of the Ringing Anvil",
+             "get": "quest",
+             "from": "Hama Rhing",
+             "where": "Averness, Plane of Guile",
+             "note": "Given when you choose the Trials."
+            },
+            {
+             "item": "Sanctified Horseshoe Mold",
+             "make": {
+              "skill": "Blacksmithing",
+              "trivial": 455,
+              "in": "Forge"
+             },
+             "parts": [
+              {
+               "item": "Smithy Hammer",
+               "get": "buy",
+               "tool": true
+              },
+              {
+               "item": "Fossilized Kismet Powder",
+               "make": {
+                "skill": "Blacksmithing",
+                "trivial": 135,
+                "in": "Forge",
+                "makes": 2
+               },
+               "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
+               "parts": [
+                {
+                 "item": "Smithy Hammer",
+                 "get": "buy",
+                 "tool": true
+                },
+                {
+                 "item": "Fossilized Kismet Ore",
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+                }
+               ]
+              },
+              {
+               "item": "Prayer of the Ringing Anvil"
+              },
+              {
+               "item": "Fossilized Kismet Sheet",
+               "count": 2,
+               "make": {
+                "skill": "Blacksmithing",
+                "trivial": 423,
+                "in": "Forge"
+               },
+               "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
+               "parts": [
+                {
+                 "item": "Smithy Hammer",
+                 "get": "buy",
+                 "tool": true
+                },
+                {
+                 "item": "Water Flask",
+                 "count": 2,
+                 "get": "buy"
+                },
+                {
+                 "item": "Fossilized Kismet Ore",
+                 "count": 2,
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "note": "Hama Rhing teaches the last recipe.",
+           "task": "Foal's Gold: A Blacksmith's Trials"
+          }
+         ]
+        }
+       ],
+       "note": "From Hama Rhing, the top-centre building of Averness (-175, -1515). Choosing one completes the other.",
+       "reward": "Sanctified Horseshoe Mold",
+       "later": [
+        "Filled Sanctified Horseshoe Mold",
+        "Singed Sanctified Horseshoe Mold",
+        "Purified Horseshoe Charm",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "title": "Filled Sanctified Horseshoe Mold",
+       "parts": [
+        {
+         "item": "Flittering Golden Mote",
+         "count": 6,
+         "get": "ground",
+         "where": "Averness, Plane of Guile",
+         "note": "Orange-yellow, mostly in ruined and rebuilt buildings."
+        },
+        {
+         "item": "Blasted Golden Horseshoe Fragment",
+         "get": "quest",
+         "from": "Shima Rhing",
+         "where": "Averness, Plane of Guile"
+        },
+        {
+         "item": "Ruined Golden Horseshoe Fragment",
+         "get": "drop",
+         "where": "Averness, Plane of Guile",
+         "note": "Orcs and goblins."
+        },
+        {
+         "item": "Scarred Golden Horseshoe Fragment",
+         "get": "drop",
+         "where": "Averness, Plane of Guile",
+         "note": "Old-style ogres and giants."
+        },
+        {
+         "item": "Twisted Golden Horseshoe Fragment",
+         "get": "drop",
+         "where": "Averness, Plane of Guile",
+         "note": "The ninja-looking Rallosian ogres and goblins."
+        }
+       ],
+       "note": "Click the Sanctified Horseshoe Mold with all of these.",
+       "reward": "Filled Sanctified Horseshoe Mold",
+       "later": [
+        "Singed Sanctified Horseshoe Mold",
+        "Purified Horseshoe Charm",
+        "Drained Lustrous Cloak of Fortune's Fool",
+        "Lustrous Cloak of Fortune's Fool",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "item": "Singed Sanctified Horseshoe Mold",
+       "get": "quest",
+       "from": "Hama Rhing",
+       "where": "Averness, Plane of Guile",
+       "note": "Give Hama the filled mold; click what she hands back."
+      }
+     ],
+     "note": "Click the Singed Sanctified Horseshoe Mold.",
+     "reward": "Purified Horseshoe Charm",
+     "later": [
+      "Drained Lustrous Cloak of Fortune's Fool",
+      "Lustrous Cloak of Fortune's Fool",
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Drained Lustrous Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Horseshoe Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "Foal's Gold",
+   "reward": "Drained Lustrous Cloak of Fortune's Fool",
+   "later": [
+    "Lustrous Cloak of Fortune's Fool",
+    "Glinting Cloak of Fortune's Fool"
+   ],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  },
+  {
+   "title": "8. A Casting of Bones",
+   "parts": [
+    {
+     "title": "Wear the Drained Lustrous cloak to 100%",
+     "parts": [],
+     "note": "Until it becomes the Lustrous Cloak of Fortune's Fool.",
+     "reward": "Lustrous Cloak of Fortune's Fool",
+     "later": [
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "title": "All seven Favors of Fortune achievements",
+     "note": "See the list at the top."
+    },
+    {
+     "title": "Say Tracking to Hama Rhing"
+    },
+    {
+     "title": "Purified Dice Charm",
+     "parts": [
+      {
+       "title": "Purified Wooden Dice Set",
+       "parts": [
+        {
+         "title": "The six dice",
+         "parts": [
+          {
+           "item": "Scornful Warped Wooden Die",
+           "get": "quest",
+           "from": "Susannah Weinidle",
+           "where": "Amaranth, Plane of Love",
+           "note": "Give her a Bouquet of Lilies, sold by a melancholic merchandiser only while you have this task."
+          },
+          {
+           "item": "Repulsive Warped Wooden Die",
+           "get": "quest",
+           "where": "Emberheart, Plane of Desire",
+           "note": "A pink ground spawn at the water's edge on the beach southeast of the Steward of Desire (-2645, -1810, 5)."
+          },
+          {
+           "item": "Generous Warped Wooden Die",
+           "get": "buy",
+           "note": "180 Coveted Scrip, from group missions. (475, -255, 10)",
+           "from": "Cras'Sus The Generous",
+           "where": "Avarice, Plane of Greed"
+          },
+          {
+           "item": "Balanced Warped Wooden Die",
+           "get": "drop",
+           "where": "Bedlam, Plane of Madness",
+           "note": "Any named creature."
+          },
+          {
+           "item": "Woeful Warped Wooden Die",
+           "get": "fish",
+           "where": "Serendyl, Plane of Luck",
+           "note": "Comes with The One that Got Away; fish anywhere."
+          },
+          {
+           "item": "Innocent Warped Wooden Die",
+           "get": "quest",
+           "where": "Averness, Plane of Guile",
+           "note": "The mechanical tomb in the far-east graveyard (-555, -2655, -130): click the seven markers, left to right, in the order 3, 1, 5, 7, 2, 6, 4."
+          }
+         ],
+         "note": "Hail Abrexis again for a clue to each.",
+         "reward": "Purified Wooden Dice Set",
+         "later": [
+          "Purified Dice Charm",
+          "Glinting Cloak of Fortune's Fool"
+         ]
+        },
+        {
+         "title": "Unbowed Wooden Dice Box",
+         "parts": [
+          {
+           "title": "Consignment or Trials",
+           "any": true,
+           "parts": [
+            {
+             "title": "Consignment: Abrexis Belvent makes it",
+             "parts": [
+              {
+               "item": "Tanning Chemicals",
+               "count": 5,
+               "get": "buy",
+               "note": "Any tailoring merchant."
+              },
+              {
+               "item": "Basic Sandpaper",
+               "count": 15,
+               "get": "buy",
+               "from": "Sagacious Great Jade"
+              },
+              {
+               "item": "Fossilized Kismet Crystal",
+               "count": 10,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Most humanoids."
+              },
+              {
+               "item": "Fossilized Kismet Imbued Hide",
+               "count": 5,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Deer, sheep, minotaurs and centaurs."
+              },
+              {
+               "item": "Fossilized Kismet Imbued Timber",
+               "count": 15,
+               "get": "drop",
+               "where": "the Favors of Fortune planes",
+               "note": "Dryads, treants, marionettes, forest giants and others."
+              },
+              {
+               "item": "Blessed BLT Sandwich",
+               "get": "buy",
+               "note": "The pricey merchant in Amaranth; sold only while you have this task."
+              }
+             ],
+             "note": "Hand everything to Abrexis Belvent.",
+             "task": "A Casting of Bones: A Fletcher's Consignment"
+            },
+            {
+             "title": "Trials: make it yourself",
+             "parts": [
+              {
+               "item": "Prayer of Refined Grit",
+               "get": "quest",
+               "from": "Abrexis Belvent",
+               "where": "Amaranth, Plane of Love",
+               "note": "Given when you choose the Trials."
+              },
+              {
+               "item": "Unbowed Wooden Dice Box",
+               "make": {
+                "skill": "Fletching",
+                "trivial": 468
+               },
+               "parts": [
+                {
+                 "item": "Planing Tool",
+                 "get": "buy",
+                 "tool": true,
+                 "from": "a melancholic merchandiser",
+                 "where": "Amaranth, Plane of Love"
+                },
+                {
+                 "item": "Basic Sandpaper",
+                 "count": 2,
+                 "get": "buy",
+                 "from": "Sagacious Great Jade"
+                },
+                {
+                 "item": "Fossilized Kismet Lumber",
+                 "count": 3,
+                 "make": {
+                  "skill": "Fletching",
+                  "trivial": 423
+                 },
+                 "note": "Recipe in Demiplanar Delight: Modern Woodworking.",
+                 "parts": [
+                  {
+                   "item": "Fossilized Kismet Imbued Timber",
+                   "count": 3,
+                   "get": "drop",
+                   "where": "the Favors of Fortune planes",
+                   "note": "Dryads, treants, marionettes, forest giants and others."
+                  },
+                  {
+                   "item": "Planing Tool",
+                   "get": "buy",
+                   "tool": true,
+                   "from": "a melancholic merchandiser",
+                   "where": "Amaranth, Plane of Love"
+                  },
+                  {
+                   "item": "Basic Sandpaper",
+                   "count": 3,
+                   "get": "buy",
+                   "from": "Sagacious Great Jade",
+                   "where": "Stratos: Zephyr's Flight"
+                  }
+                 ]
+                },
+                {
+                 "item": "Fossilized Kismet Leather",
+                 "make": {
+                  "skill": "Tailoring",
+                  "trivial": 423,
+                  "in": "Sewing Kit"
+                 },
+                 "note": "Recipe in Demiplanar Delight: Tapestry of Life.",
+                 "parts": [
+                  {
+                   "item": "Tanning Chemicals",
+                   "get": "buy"
+                  },
+                  {
+                   "item": "Fossilized Kismet Imbued Hide",
+                   "get": "drop",
+                   "where": "the Favors of Fortune planes",
+                   "note": "Deer, sheep, minotaurs and centaurs."
+                  },
+                  {
+                   "item": "Elm Handled Shears",
+                   "make": {
+                    "skill": "Blacksmithing",
+                    "trivial": 142,
+                    "in": "Forge"
+                   },
+                   "tool": true,
+                   "parts": [
+                    {
+                     "item": "Elm Bowstave",
+                     "get": "buy"
+                    },
+                    {
+                     "item": "Metal Bits",
+                     "make": {
+                      "skill": "Smithing",
+                      "trivial": 18,
+                      "makes": 2
+                     },
+                     "parts": [
+                      {
+                       "item": "Small Piece of Ore",
+                       "count": 2,
+                       "get": "buy"
+                      },
+                      {
+                       "item": "Water Flask",
+                       "get": "buy"
+                      }
+                     ]
+                    },
+                    {
+                     "item": "Shears Mold",
+                     "get": "buy"
+                    },
+                    {
+                     "item": "Water Flask",
+                     "get": "buy"
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "item": "Prayer of Refined Grit"
+                }
+               ]
+              }
+             ],
+             "note": "Abrexis Belvent teaches the last recipe.",
+             "task": "A Casting of Bones: A Fletcher's Trials"
+            }
+           ]
+          }
+         ],
+         "note": "From Abrexis Belvent, Amaranth. Choosing one completes the other.",
+         "reward": "Unbowed Wooden Dice Box",
+         "later": [
+          "Purified Wooden Dice Set",
+          "Purified Dice Charm",
+          "Glinting Cloak of Fortune's Fool"
+         ]
+        }
+       ],
+       "note": "Click the Unbowed Wooden Dice Box with all six dice.",
+       "reward": "Purified Wooden Dice Set",
+       "later": [
+        "Purified Dice Charm",
+        "Glinting Cloak of Fortune's Fool"
+       ]
+      },
+      {
+       "kill": "Warden Vhaled",
+       "note": "Give Abrexis the dice set, say Willing, then Ready, to enter Luclors's Vault. A shadowknight, and no pushover: bring help."
+      }
+     ],
+     "note": "Hail Abrexis after the fight.",
+     "reward": "Purified Dice Charm",
+     "later": [
+      "Glinting Cloak of Fortune's Fool"
+     ]
+    },
+    {
+     "item": "Glinting Cloak of Fortune's Fool",
+     "make": {
+      "skill": "",
+      "in": "Purified Dice Charm"
+     },
+     "note": "Remove the cloak's augments first."
+    }
+   ],
+   "task": "A Casting of Bones",
+   "reward": "Glinting Cloak of Fortune's Fool",
+   "later": [],
+   "link": "https://www.bonzz.com/cloakoffortune.htm"
+  }
+ ]
+}

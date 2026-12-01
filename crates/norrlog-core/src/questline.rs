@@ -86,10 +86,15 @@ pub struct Node {
     /// the whole heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub achievement: Option<String>,
-    /// A heading finished when this item has been had: a supply task by its
-    /// seal.
+    /// A heading finished when this item has been had or made: a supply
+    /// task by its seal, a combine by what it makes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reward: Option<String>,
+    /// Items that exist only once this is done, any of which finishes it
+    /// too: an item that becomes the next one, such as a cloak replaced by
+    /// its next tier, is gone from the bags once the quest has moved on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub later: Vec<String>,
     /// The task window's name for it, shown as taken or not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<String>,
@@ -198,6 +203,7 @@ const SHIPPED: &[&str] = &[
     include_str!("../assets/questlines/fishermans-companion.json"),
     include_str!("../assets/questlines/hargar-fishing-pail.json"),
     include_str!("../assets/questlines/adventurers-stone.json"),
+    include_str!("../assets/questlines/cloak-of-fortune.json"),
 ];
 
 /// The quest lines that come with the app.
@@ -269,7 +275,7 @@ fn watched() -> &'static Watched {
             if let Some(k) = &n.kill {
                 w.kills.insert(kill_key(k));
             }
-            for i in [&n.item, &n.reward].into_iter().flatten() {
+            for i in [&n.item, &n.reward].into_iter().flatten().chain(&n.later) {
                 w.items.insert(item_key(i));
             }
             if let (true, Some(i)) = (n.tool, &n.item) {
@@ -806,22 +812,24 @@ impl Eval<'_> {
             .achievement
             .as_ref()
             .is_some_and(|a| self.ev.achievements.contains(&a.trim().to_lowercase()));
-        let rewarded = n.reward.as_ref().is_some_and(|r| {
+        let had = |r: &String| {
             let k = item_key(r);
             Self::of(&self.ev.got, &k) > 0
+                || Self::of(&self.ev.made, &k) > 0
                 || Self::of(&self.ev.gave, &k) > 0
                 || self
                     .extra
                     .held
                     .as_ref()
                     .is_some_and(|h| h.get(&k).is_some_and(|n| *n > 0))
-        });
+        };
+        let rewarded = n.reward.iter().chain(&n.later).find(|r| had(r));
         let heard = n.heard.as_ref().is_some_and(|h| {
             self.ev
                 .heard
                 .contains(&h.trim().replace('`', "'").to_lowercase())
         });
-        let finished = covered || ticked || earned || rewarded || heard;
+        let finished = covered || ticked || earned || rewarded.is_some() || heard;
         s.kind = if n.heard.is_some() && n.parts.is_empty() && n.include.is_none() {
             "heard".into()
         } else if n.title.is_some() || n.include.is_some() {
@@ -855,8 +863,8 @@ impl Eval<'_> {
             Some("ticked".into())
         } else if earned {
             Some("achievement earned".into())
-        } else if rewarded {
-            Some(format!("have {}", n.reward.as_deref().unwrap_or_default()))
+        } else if let Some(r) = rewarded {
+            Some(format!("have {r}"))
         } else if heard {
             Some("confirmed in the log".into())
         } else {
@@ -1280,6 +1288,36 @@ mod tests {
     }
 
     #[test]
+    fn a_later_cloak_finishes_every_stage_before_it() {
+        let all = shipped();
+        let cloak = all.iter().find(|q| q.id == "cloak-of-fortune").unwrap();
+        let extra = Extra {
+            held: Some([("smudged cloak of fortune's fool".to_string(), 1)].into()),
+            ..Default::default()
+        };
+        let r = evaluate(cloak, all, &Evidence::default(), &extra);
+        for s in [
+            "1. Beginner's Luck",
+            "2. Breaking Hearts",
+            "3. Reel Big Fish",
+            "4. If Wishes Were Fishes",
+        ] {
+            assert!(find(&r.parts, s).done, "{s}");
+        }
+        let five = find(&r.parts, "5. Voluntary Madness");
+        assert!(!five.done);
+        assert!(find(&five.parts, "Wear the Drained Smudged cloak to 100%").done);
+        assert!(!find(&five.parts, "Purified Stein Charm").done);
+
+        // The combine that makes a tier is enough on its own.
+        let mut ev = Evidence::default();
+        ev.on_made(0, "Drained Rusted Cloak of Fortune's Fool");
+        let r = evaluate(cloak, all, &ev, &Extra::default());
+        assert!(find(&r.parts, "1. Beginner's Luck").done);
+        assert!(!find(&r.parts, "2. Breaking Hearts").done);
+    }
+
+    #[test]
     fn a_trophy_in_the_bags_ticks_its_skill_at_any_stage() {
         let all = shipped();
         let prize = all.iter().find(|q| q.id == "artisans-prize").unwrap();
@@ -1349,7 +1387,7 @@ mod tests {
         let all = shipped();
         assert_eq!(
             roots(all).iter().map(|q| q.id.as_str()).collect::<Vec<_>>(),
-            ["artisans-prize"]
+            ["artisans-prize", "cloak-of-fortune"]
         );
         let mut ev = Evidence::default();
         ev.on_got(0, "Twitching Soot", 3);
