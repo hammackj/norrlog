@@ -15,6 +15,11 @@
   EverQuest has no Bottle of Alternate Adventure and awards several points at
   a time anyway. The Detected classes note on Character is gone too.
 - **The Procs tab is gone.**
+- **Build numbers.** A build between releases reports 0.X.N, where N counts
+  the commits since 0.X was set, so two local builds can be told apart (the
+  header shows the daemon's). Releases stay exactly 0.X.0. An app started
+  against an older build's daemon restarts it, as it already did for an
+  older release.
 - **Fixed:** the Loot tab's item list had no scroll bar.
 - **Fixed:** with its tray icon showing, the daemon stopped answering while it
   read the log the first time, so the app said it was not answering instead

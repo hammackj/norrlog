@@ -685,7 +685,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         .filter(|d| d.is_dir());
     let life = Arc::new(crate::server::Life::new(norrlog_api::Hello {
         identity: norrlog_api::IDENTITY.into(),
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: env!("NORRLOG_VERSION").into(),
         api_version: norrlog_api::API_VERSION,
         pid: std::process::id(),
         port: cfg.port,

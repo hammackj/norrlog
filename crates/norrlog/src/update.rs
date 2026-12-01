@@ -40,7 +40,7 @@ fn public_key() -> Option<&'static str> {
 }
 
 /// This build's version.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION: &str = env!("NORRLOG_VERSION");
 
 /// How this copy was installed, which decides whether it can replace itself
 /// and how.

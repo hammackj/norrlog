@@ -1,18 +1,18 @@
 // Included by the build scripts of norrlog and norrlogd (`include!`), so the
 // two Windows programs carry the same version resource: product "Norrlog" and
-// the workspace version, which code signing checks against (docs/code-signing.md).
+// the version build_number.rs works out, which for a release is the tag's and
+// which code signing checks against (docs/code-signing.md).
 //
 // The resource is written into OUT_DIR rather than kept as a .rc file because
-// the version comes from Cargo, and rc has no way to ask Cargo for it.
+// the version comes from Cargo and git, and rc has no way to ask Cargo for it.
 
 /// Embed a VERSIONINFO, and the icon when `icon` is given, into the program
 /// being built. Does nothing unless the target is Windows.
-fn embed_version_info(description: &str, original_name: &str, icon: Option<&str>) {
+fn embed_version_info(description: &str, original_name: &str, icon: Option<&str>, version: &str) {
     println!("cargo:rerun-if-changed=../../packaging/windows");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    let version = std::env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION");
     let mut parts = version
         .split(['.', '-', '+'])
         .take(3)

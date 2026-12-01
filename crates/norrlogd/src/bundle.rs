@@ -103,7 +103,7 @@ pub fn build(
     now: i64,
 ) -> anyhow::Result<Bundle> {
     let mut b = Bundle::new(contributor.trim(), now)
-        .generated_by(concat!("norrlogd ", env!("CARGO_PKG_VERSION")));
+        .generated_by(concat!("norrlogd ", env!("NORRLOG_VERSION")));
 
     // Only what was played: not the test server, not a fixture under /tmp.
     // Everything below reads through these views; see `Store::played_only`.

@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+# Ship the tagged version exactly: no build number (packaging/build_number.rs).
+env:
+  NORRLOG_BUILD_NUMBER: "0"
+
 jobs:
   appimage:
     name: Linux AppImage

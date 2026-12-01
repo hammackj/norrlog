@@ -38,7 +38,7 @@ fn client() -> &'static reqwest::Client {
             .connect_timeout(Duration::from_secs(15))
             // GitHub refuses a request with no agent. A generic one: nothing
             // about who runs this goes with it.
-            .user_agent(concat!("norrlog-updater/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("norrlog-updater/", env!("NORRLOG_VERSION")))
             .build()
             .unwrap_or_default()
     })
