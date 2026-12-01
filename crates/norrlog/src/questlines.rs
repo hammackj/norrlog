@@ -68,7 +68,7 @@ impl QuestlineView {
         let Some(api) = self.api.clone() else { return };
         self.last_load = Some(Instant::now());
         let path = match &self.chosen {
-            Some(id) => format!("/api/questlines{}", query(&[("id", id.clone())])),
+            Some(id) => format!("/api/questlines?{}", query(&[("id", id.clone())])),
             None => "/api/questlines".to_string(),
         };
         self.loading = Some(cx.spawn(async move |this, cx| {
