@@ -8,6 +8,14 @@
   Hunter line from the log.
 - **Quest lines:** the Cloak of Fortune's Fool, the Mask of the Vortex and the
   Earring of Rallos Zek.
+- **Live EverQuest items come from eqdb.hammackj.com**, as Legends items come
+  from eqldb: item cards show its stats, sources, vendors and uses.
+- **Experience** drops the AA earned box and the explanatory notes; the
+  experience-potion card and figures show for Legends only, since live
+  EverQuest has no Bottle of Alternate Adventure and awards several points at
+  a time anyway. The Detected classes note on Character is gone too.
+- **The Procs tab is gone.**
+- **Fixed:** the Loot tab's item list had no scroll bar.
 - **Fixed:** with its tray icon showing, the daemon stopped answering while it
   read the log the first time, so the app said it was not answering instead
   of showing the read's progress.

@@ -2,7 +2,7 @@
 //! loader of its own. Drawn as a section of the Character tab, which
 //! scrolls; this view does not.
 
-use crate::parts::{ROW, bar_row, card, dim, empty, figure, fill, note};
+use crate::parts::{ROW, bar_row, card, dim, empty, figure, fill};
 use crate::theme::px;
 use gpui::*;
 use gpui_component::{h_flex, v_flex};
@@ -10,14 +10,12 @@ use norrlog_api::ClassInfo;
 
 pub struct ClassesView {
     classes: Vec<ClassInfo>,
-    note_open: bool,
 }
 
 impl ClassesView {
     pub fn new() -> Self {
         ClassesView {
             classes: Vec::new(),
-            note_open: false,
         }
     }
 
@@ -38,16 +36,8 @@ impl ClassesView {
     }
 }
 
-const NOTE: &str = "A Legends character holds three classes at once and the combination changes over time; a live \
-    EverQuest character holds one at a time, and can switch. Where the game names the class — a /who row for your own \
-    character, or in live EverQuest the class chat channel it joins you to on every zone-in — that is the answer, and \
-    it is shown as stated rather than with a percentage: it is not a reading with a confidence. Otherwise classes are \
-    inferred from the spellbook (authoritative — the game's own spell data records which classes may cast each spell) \
-    and from class-defining skills, which is the only way pure-melee classes can be detected at all. In Legends, \
-    evidence is scoped to the last 24 hours of log time, so a class you have since dropped does not linger.";
-
 impl Render for ClassesView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let rows = if self.classes.is_empty() {
             empty("No class evidence yet — set the game directory in Settings.")
         } else {
@@ -80,20 +70,7 @@ impl Render for ClassesView {
                 )
             }))
         };
-        // The notes come before the rows, as in the renderer.
-        div().w_full().child(
-            card("Detected classes")
-                .child(note(
-                    "classes-note",
-                    self.note_open,
-                    NOTE,
-                    cx.listener(|v, _, _, cx| {
-                        v.note_open = !v.note_open;
-                        cx.notify();
-                    }),
-                ))
-                .child(rows),
-        )
+        div().w_full().child(card("Detected classes").child(rows))
     }
 }
 

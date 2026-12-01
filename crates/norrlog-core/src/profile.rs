@@ -38,9 +38,8 @@ pub struct Profile {
     pub lockouts: bool,
     /// Motes as loot (the Loot tab's Motes view).
     pub motes: bool,
-    /// The item and quest site that describes this game. Not used yet: the
-    /// daemon still asks eqldb for every game, because eqdb does not answer
-    /// eqldb's `/api/item` JSON (it serves an HTML page there).
+    /// The item and quest site that describes this game: eqldb for Legends,
+    /// eqdb for live EverQuest. The daemon asks it unless told otherwise.
     pub item_site: &'static str,
     /// How many times its spell-file duration a buff on you is kept, once
     /// that time has run out, before it is taken to have gone. `None` where
@@ -52,6 +51,11 @@ pub struct Profile {
     /// are seldom written. So the listed time is a floor there. A buff past
     /// it is shown with how long it has overrun, not dropped.
     pub buff_overrun: Option<u32>,
+    /// Legends' Bottle of Alternate Adventure: five doubled AA awards a
+    /// bottle, told apart by the award's size. Live EverQuest awards several
+    /// points at a time as a matter of course and has no such bottle, so
+    /// there a large award proves nothing.
+    pub aa_potions: bool,
 }
 
 const LEGENDS: Profile = Profile {
@@ -64,6 +68,7 @@ const LEGENDS: Profile = Profile {
     motes: true,
     item_site: "https://eqldb.hammackj.com",
     buff_overrun: None,
+    aa_potions: true,
 };
 
 const EVERQUEST: Profile = Profile {
@@ -76,6 +81,7 @@ const EVERQUEST: Profile = Profile {
     motes: false,
     item_site: "https://eqdb.hammackj.com",
     buff_overrun: Some(3),
+    aa_potions: false,
 };
 
 /// The rules for `game`.
@@ -101,6 +107,7 @@ impl Profile {
             ("lockouts", self.lockouts),
             ("motes", self.motes),
             ("questlines", questlines),
+            ("aa_potions", self.aa_potions),
         ]
         .into_iter()
         .filter_map(|(name, on)| on.then_some(name))
@@ -117,7 +124,7 @@ mod tests {
         let p = profile(Game::Unknown);
         assert_eq!(p.game, Game::Unknown);
         assert_eq!((p.level_cap, p.class_slots), (50, 3));
-        assert_eq!(p.features(), ["sky", "lockouts", "motes"]);
+        assert_eq!(p.features(), ["sky", "lockouts", "motes", "aa_potions"]);
     }
 
     #[test]

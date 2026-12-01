@@ -39,7 +39,6 @@ mod meter_export;
 mod overlay;
 mod overlay_settings;
 mod parts;
-mod procs;
 mod questlines;
 mod search;
 mod settings;

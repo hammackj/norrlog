@@ -83,6 +83,64 @@ pub use norrlog_core::drops::match_key;
 
 /// Percent-encode a query value. Small by hand rather than pulling a crate in
 /// for one call: spell names carry spaces, apostrophes and backticks.
+/// eqdb's item record, in the shape eqldb answers with: `count`, and the
+/// record as the one match.
+///
+/// The lists (sources, vendors, used in) are named alike on both sites.
+/// `stats` is not: eqdb sends the client's tooltip as labelled lines plus
+/// level, weight and flags, where eqldb sends a map of stat to value. eqdb
+/// sends no icon.
+pub fn from_eqdb(mut v: Value) -> Value {
+    let name = v.get("name").cloned().unwrap_or(Value::Null);
+    if let Some(st) = v.get("stats").cloned() {
+        let mut map = serde_json::Map::new();
+        let flags: Vec<String> = st
+            .get("flags")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_uppercase)
+            .collect();
+        if !flags.is_empty() {
+            map.insert("Flags".into(), Value::String(flags.join(" ")));
+        }
+        for line in st
+            .get("stats")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let (Some(label), Some(value)) =
+                (line.get("label").and_then(Value::as_str), line.get("value"))
+            else {
+                continue;
+            };
+            let shown = match line.get("heroic").and_then(Value::as_i64) {
+                Some(h) if h != 0 => Value::String(format!("{value}+{h}")),
+                _ => value.clone(),
+            };
+            map.insert(label.to_string(), shown);
+        }
+        for (key, label) in [
+            ("req_level", "Required level"),
+            ("rec_level", "Recommended level"),
+        ] {
+            if let Some(n) = st.get(key).and_then(Value::as_i64).filter(|n| *n > 0) {
+                map.insert(label.into(), n.into());
+            }
+        }
+        if let Some(w) = st.get("weight").and_then(Value::as_i64) {
+            map.insert(
+                "Weight".into(),
+                Value::String(format!("{:.1}", w as f64 / 10.0)),
+            );
+        }
+        v["stats"] = serde_json::json!({ "stats": map });
+    }
+    serde_json::json!({ "name": name, "count": 1, "matches": [v] })
+}
+
 fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for b in s.as_bytes() {
@@ -121,6 +179,10 @@ pub struct ItemDb {
     /// Kept out of `cache` because these are not item lookups and because they
     /// are deliberately allowed to go stale: see [`ItemDb::payload`].
     payloads: Mutex<HashMap<String, (Instant, Value)>>,
+    /// eqdb (live EverQuest) files an item at `/api/item/<slug>` and answers
+    /// with the one record; eqldb (Legends) answers `/api/item?name=` with
+    /// `matches`. See [`from_eqdb`].
+    by_path: bool,
 }
 
 impl ItemDb {
@@ -150,6 +212,15 @@ impl ItemDb {
             cache: Mutex::new(HashMap::new()),
             icons: Mutex::new(HashMap::new()),
             payloads: Mutex::new(HashMap::new()),
+            by_path: false,
+        }
+    }
+
+    /// The same, asking the way the site for `game` answers.
+    pub fn for_game(bases: Vec<String>, game: norrlog_core::game::Game) -> Self {
+        ItemDb {
+            by_path: game == norrlog_core::game::Game::EverQuest,
+            ..ItemDb::new(bases)
         }
     }
 
@@ -252,10 +323,28 @@ impl ItemDb {
         }
         let mut found = None;
         for base in self.origins() {
-            let url = format!("{base}/api/item?name={key}");
-            let got = match self.client.get(&url).send().await {
-                Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
-                _ => continue,
+            let got = if self.by_path {
+                // A miss is a 404 with a JSON body: still a live site.
+                match self
+                    .client
+                    .get(format!("{base}/api/item/{key}"))
+                    .send()
+                    .await
+                {
+                    Ok(r) if r.status().is_success() => r.json::<Value>().await.ok().map(from_eqdb),
+                    Ok(r) if r.status() == reqwest::StatusCode::NOT_FOUND => None,
+                    _ => continue,
+                }
+            } else {
+                match self
+                    .client
+                    .get(format!("{base}/api/item?name={key}"))
+                    .send()
+                    .await
+                {
+                    Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+                    _ => continue,
+                }
             };
             // The site answers 200 with `count: 0` for a name it does not
             // know. That is an answer from a reachable site, so the origin is
@@ -419,6 +508,28 @@ mod tests {
 
     /// The client's spelling and the site's slug have to meet without a table
     /// mapping one to the other.
+    #[test]
+    fn an_eqdb_record_reads_as_an_eqldb_match() {
+        let v = from_eqdb(serde_json::json!({
+            "name": "Cloth Cap",
+            "sources": [{"npc": "a gnoll"}],
+            "stats": {"name": "Cloth Cap", "id": 1001,
+                      "stats": [{"label": "AC", "value": 2, "heroic": null},
+                                {"label": "STR", "value": 5, "heroic": 3}],
+                      "flags": ["magic"], "req_level": 0, "rec_level": 65, "weight": 25}
+        }));
+        assert_eq!(v["count"], 1);
+        let m = &v["matches"][0];
+        assert_eq!(m["sources"][0]["npc"], "a gnoll");
+        let st = &m["stats"]["stats"];
+        assert_eq!(st["AC"], 2);
+        assert_eq!(st["STR"], "5+3");
+        assert_eq!(st["Flags"], "MAGIC");
+        assert_eq!(st["Recommended level"], 65);
+        assert_eq!(st["Weight"], "2.5");
+        assert!(st.get("Required level").is_none());
+    }
+
     #[test]
     fn slugs_match_the_sites_own_form() {
         assert_eq!(slug("Void-Touched Potential"), "void_touched_potential");

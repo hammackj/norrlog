@@ -9,7 +9,7 @@
 use crate::api::Api;
 use crate::format::{dur, when};
 use crate::parts::{
-    ROW, ROW_ENEMY, ROW_PET, ROW_YOU, bar_row, card, dim, empty, figure, fill, hint, note, split,
+    ROW, ROW_ENEMY, ROW_PET, ROW_YOU, bar_row, card, dim, empty, figure, fill, hint, split,
 };
 use crate::table::{self, Col, col, muted, tag};
 use crate::theme::px;
@@ -42,7 +42,6 @@ pub struct ExperienceView {
     /// One input per class, by abbreviation, kept across reloads so a value
     /// being typed is not replaced under the cursor.
     inputs: HashMap<String, Entity<InputState>>,
-    notes: [bool; 3],
     /// Where the player types what their experience bar shows; made when
     /// the tab first opens, since an input needs the window.
     bar_input: Option<Entity<InputState>>,
@@ -64,7 +63,6 @@ impl ExperienceView {
             aa: None,
             unfinished_only: true,
             inputs: HashMap::new(),
-            notes: [false; 3],
             bar_input: None,
             bar_error: None,
             bar_task: None,
@@ -267,11 +265,6 @@ impl ExperienceView {
         }));
     }
 
-    fn toggle_note(&mut self, i: usize, cx: &mut Context<Self>) {
-        self.notes[i] = !self.notes[i];
-        cx.notify();
-    }
-
     fn render_class_levels(&self, cx: &mut Context<Self>) -> Div {
         let r = self.levels.as_ref();
         let rows = match r.filter(|r| !r.classes.is_empty()) {
@@ -336,11 +329,7 @@ impl ExperienceView {
                 .trim_start()
                 .to_string()
             }
-            Some(_) => "Levels come from /who rows, class proficiency achievements, and level-ups attributed to the only \
-                        class that could have earned them. Type over any of them to correct it — what you enter is kept \
-                        and survives restarts."
-                .to_string(),
-            None => String::new(),
+            _ => String::new(),
         };
         let _ = cx;
         card("Class levels")
@@ -349,6 +338,7 @@ impl ExperienceView {
     }
 
     fn render_stats(&self) -> Div {
+        let potions = crate::features::has("aa_potions");
         let e = self.exp.as_ref();
         let dash = || "—".to_string();
         // "Current level": the report's, overwritten by the per-class answer.
@@ -399,37 +389,31 @@ impl ExperienceView {
                 "AA per hour",
                 e.map_or_else(dash, |e| format!("{:.2}", aa_rate(e))),
             ))
-            .child(stat_card(
-                "AA earned",
-                div()
-                    .text_xl()
-                    .font_weight(FontWeight::BOLD)
-                    .child(e.map_or_else(dash, aa_earned)),
-                e.and_then(unlogged),
-            ))
-            .child(big(
-                "Potion charges",
-                e.map_or_else(dash, |e| {
-                    if e.aa_potion_active {
-                        format!("{}/5", e.aa_potion_charges)
-                    } else {
-                        "none".into()
-                    }
-                }),
-            ))
-            .child(small(
-                "Doubled coverage",
-                e.map_or_else(dash, |e| {
-                    format!(
-                        "{:.0}% · {:.2}x",
-                        e.aa_doubled_share * 100.,
-                        e.aa_effective_multiplier
-                    )
-                }),
-            ))
+            .when(potions, |d| {
+                d.child(big(
+                    "Potion charges",
+                    e.map_or_else(dash, |e| {
+                        if e.aa_potion_active {
+                            format!("{}/5", e.aa_potion_charges)
+                        } else {
+                            "none".into()
+                        }
+                    }),
+                ))
+                .child(small(
+                    "Doubled coverage",
+                    e.map_or_else(dash, |e| {
+                        format!(
+                            "{:.0}% · {:.2}x",
+                            e.aa_doubled_share * 100.,
+                            e.aa_effective_multiplier
+                        )
+                    }),
+                ))
+            })
     }
 
-    fn render_potions(&self, cx: &mut Context<Self>) -> Div {
+    fn render_potions(&self) -> Div {
         let mut rows = v_flex().gap_1();
         if let Some(e) = &self.exp {
             let awards = e.aa_gains_doubled + e.aa_gains_normal;
@@ -479,15 +463,7 @@ impl ExperienceView {
                     ))
                 });
         }
-        card("Experience potions").child(rows).child(note(
-            "x-note-potions",
-            self.notes[0],
-            "Experience potions are charge-based, not timed: each grants five doubled AA awards, and charges stack if \
-             you drink another before the first is spent. The client logs no duration or expiry, so charges are \
-             counted from potions consumed and spent against doubled awards — a normal (undoubled) award proves the \
-             potion has lapsed and clears any remainder.",
-            cx.listener(|v, _, _, cx| v.toggle_note(0, cx)),
-        ))
+        card("Experience potions").child(rows)
     }
 
     fn render_bar(&self, cx: &mut Context<Self>) -> Div {
@@ -539,19 +515,11 @@ impl ExperienceView {
                 "From your bar, plus what the log has counted since. The log alone counts {counted:.2}%."
             ))
         } else {
-            dim("Counted from the log, which prints gains but never the bar: a level begun before the log, or a gain it does not print, leaves it short. Type what the bar shows to correct it until your next level.".to_string())
+            div()
         };
         card("Progress through this level")
             .children(row)
             .child(v_flex().gap_1().child(set).child(status))
-            .child(note(
-            "x-note-bar",
-            self.notes[1],
-            "EverQuest reports experience only as a percentage of the level you are in, so everything here is in \
-             \"% of a level\". That stays meaningful at any level, but the underlying amounts are not comparable \
-             across levels — 1% at 50 is far more raw experience than 1% at 10.",
-            cx.listener(|v, _, _, cx| v.toggle_note(1, cx)),
-        ))
     }
 
     fn render_lists(&self) -> Div {
@@ -733,16 +701,6 @@ impl ExperienceView {
             .child(title)
             .child(toolbar)
             .child(rows)
-            .child(note(
-                "x-note-aa",
-                self.notes[2],
-                "Read from /alt list in game — run it to populate or refresh this. Repeated entries in that dump are \
-                 successive ranks, so the per-rank costs here are the game's own. Every dump observed stops at exactly \
-                 100 entries, so the catalogue is a prefix of the real one: abilities marked ladder cut short are ones \
-                 you already own past what the dump listed, and no \"cost to finish\" is claimed for them. Running \
-                 /alt list again merges in anything new rather than replacing what we have.",
-                cx.listener(|v, _, _, cx| v.toggle_note(2, cx)),
-            ))
     }
 }
 
@@ -752,7 +710,9 @@ impl Render for ExperienceView {
             .gap_3()
             .child(self.render_class_levels(cx))
             .child(self.render_stats())
-            .child(self.render_potions(cx))
+            .when(crate::features::has("aa_potions"), |d| {
+                d.child(self.render_potions())
+            })
             .child(self.render_bar(cx))
             .child(self.render_lists())
             .child(self.render_levels())
@@ -986,39 +946,6 @@ fn aa_rate(e: &ExperienceReport) -> f64 {
     } else {
         e.aa_lifetime_per_hour
     }
-}
-
-fn aa_earned(e: &ExperienceReport) -> String {
-    format!(
-        "{} · {} unspent · {} spent in log",
-        e.aa_earned, e.aa_unspent, e.aa_spent
-    )
-}
-
-/// The ranks held but never seen bought, which the log can name exactly.
-fn unlogged(e: &ExperienceReport) -> Option<String> {
-    if e.aa_unlogged.is_empty() {
-        return None;
-    }
-    let list = e
-        .aa_unlogged
-        .iter()
-        .map(|a| {
-            let ranks: Vec<String> = a.unlogged_ranks.iter().map(|r| r.to_string()).collect();
-            format!(
-                "{} rank {} (holds {}, at most {})",
-                a.ability,
-                ranks.join(", "),
-                a.rank,
-                a.unlogged_cost_max
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("; ");
-    Some(format!(
-        "Bought before this log: {list}. At most {} points unaccounted.",
-        e.aa_unlogged_cost_max
-    ))
 }
 
 fn xp_rate(z: &ExpSource) -> f64 {

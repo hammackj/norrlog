@@ -21,7 +21,6 @@ pub const TABS: &[(&str, &str)] = &[
     ("encounters", "Encounters"),
     ("loot", "Loot"),
     ("experience", "Experience"),
-    ("procs", "Procs"),
     ("tradeskills", "Tradeskills"),
     ("forage", "Forage"),
     ("bestiary", "Bestiary"),
@@ -63,7 +62,6 @@ pub struct Shell {
     link: Link,
     rt: tokio::runtime::Handle,
     encounters: Entity<crate::encounters::EncountersView>,
-    procs: Entity<crate::procs::ProcsView>,
     loot: Entity<crate::loot::LootView>,
     classes: Entity<crate::classes::ClassesView>,
     character: Entity<crate::character::CharacterView>,
@@ -134,7 +132,6 @@ impl Shell {
             .map(|t| t.0)
             .unwrap_or("dashboard");
         let encounters = cx.new(|cx| crate::encounters::EncountersView::new(window, cx));
-        let procs = cx.new(|_| crate::procs::ProcsView::new());
         let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));
@@ -189,7 +186,6 @@ impl Shell {
             link: Link::Attaching,
             rt,
             encounters,
-            procs,
             loot,
             classes,
             character,
@@ -254,12 +250,6 @@ impl Shell {
                     v.set_api(Some(api.clone()), cx);
                     if open == "encounters" {
                         v.load(false, cx);
-                    }
-                });
-                self.procs.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "procs" {
-                        v.load(cx);
                     }
                 });
                 self.character
@@ -342,8 +332,6 @@ impl Shell {
                 let visible = self.tab == "encounters";
                 self.encounters
                     .update(cx, |v, cx| v.newest_closed(newest, visible, cx));
-                let procs_open = self.tab == "procs";
-                self.procs.update(cx, |v, cx| v.on_snapshot(procs_open, cx));
                 let totals = s.get("totals");
                 let played = totals
                     .and_then(|t| t.get("played_seconds"))
@@ -443,7 +431,6 @@ impl Shell {
                     o.update(cx, |v, cx| v.set_api(None, cx));
                 }
                 self.encounters.update(cx, |v, cx| v.set_api(None, cx));
-                self.procs.update(cx, |v, cx| v.set_api(None, cx));
                 self.loot.update(cx, |v, cx| v.set_api(None, cx));
                 self.character.update(cx, |v, cx| v.set_api(None, cx));
                 self.experience.update(cx, |v, cx| v.set_api(None, cx));
@@ -489,9 +476,6 @@ impl Shell {
         // As the renderer does: opening a tab fetches it afresh.
         if tab == "encounters" {
             self.encounters.update(cx, |v, cx| v.load(false, cx));
-        }
-        if tab == "procs" {
-            self.procs.update(cx, |v, cx| v.load(cx));
         }
         // All, whichever subtab is showing.
         if tab == "loot" {
@@ -862,11 +846,6 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "procs" => self
-                .procs
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
             "loot" => self
                 .loot
                 .clone()
@@ -945,7 +924,6 @@ impl Render for Shell {
                 if matches!(
                     self.tab,
                     "encounters"
-                        | "procs"
                         | "loot"
                         | "character"
                         | "experience"

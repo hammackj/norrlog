@@ -17,7 +17,7 @@ use crate::theme::*;
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::scroll::ScrollableElement as _;
+use gpui_component::scroll::{ScrollableElement as _, Scrollbar};
 use gpui_component::{Sizable, h_flex, v_flex};
 use norrlog_api::{LootDetail, LootList, LootTally};
 use std::time::{Duration, Instant};
@@ -53,6 +53,8 @@ enum Sub {
 
 pub struct LootView {
     api: Option<Api>,
+    /// The All table's place, for the scroll bar drawn beside it.
+    all_scroll: UniformListScrollHandle,
     sub: Sub,
     all: Vec<LootTally>,
     all_error: Option<String>,
@@ -85,6 +87,7 @@ impl LootView {
         })];
         LootView {
             api: None,
+            all_scroll: UniformListScrollHandle::new(),
             sub: Sub::All,
             all: Vec::new(),
             all_error: None,
@@ -315,20 +318,28 @@ impl LootView {
             card.child(table::empty_row("No matching items"))
         } else {
             let n = shown.len();
+            let list = uniform_list(
+                "loot-all",
+                n,
+                cx.processor(move |v: &mut Self, range: std::ops::Range<usize>, _, cx| {
+                    // Only the All table carries item cards, as in the renderer.
+                    range
+                        .filter_map(|k| shown.get(k).and_then(|&n| v.all.get(n)).cloned())
+                        .map(|i| v.row("la", &i, true, cx))
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .size_full()
+            .own_axis()
+            .track_scroll(&self.all_scroll);
+            // A virtual list draws no bar of its own.
             card.flex_1().min_h_0().child(
-                uniform_list(
-                    "loot-all",
-                    n,
-                    cx.processor(move |v: &mut Self, range: std::ops::Range<usize>, _, cx| {
-                        // Only the All table carries item cards, as in the renderer.
-                        range
-                            .filter_map(|k| shown.get(k).and_then(|&n| v.all.get(n)).cloned())
-                            .map(|i| v.row("la", &i, true, cx))
-                            .collect::<Vec<_>>()
-                    }),
-                )
-                .flex_1()
-                .own_axis(),
+                div().relative().flex_1().min_h_0().child(list).child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .child(Scrollbar::vertical(&self.all_scroll).viewport_from_layout()),
+                ),
             )
         };
         (count, card)

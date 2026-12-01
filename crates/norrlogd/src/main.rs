@@ -648,7 +648,13 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    let itemdb = std::sync::Arc::new(crate::itemdb::ItemDb::new(cfg.eqdb.clone()));
+    // The site that describes this game, unless one was asked for.
+    let sites = if cfg.eqdb == DEFAULT_EQDB {
+        vec![norrlog_core::profile::profile(game).item_site.to_string()]
+    } else {
+        cfg.eqdb.clone()
+    };
+    let itemdb = std::sync::Arc::new(crate::itemdb::ItemDb::for_game(sites, game));
 
     if let Some(ids) = &ids {
         spawn_id_sweep(Arc::clone(ids), events.clone());
