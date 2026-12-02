@@ -1082,6 +1082,17 @@ pub struct EncounterDetail {
     pub your_damage_with_pets: u64,
 }
 
+/// `GET /api/encounters/session`: every fight of this session as one, shaped
+/// like a fight's detail. Rates are per second of combat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionDetail {
+    #[serde(flatten)]
+    pub detail: EncounterDetail,
+    pub fights: usize,
+    pub combat_seconds: i64,
+    pub session_start: i64,
+}
+
 /// One row of a live damage meter.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MeterRow {

@@ -74,6 +74,7 @@ pub fn router(state: AppState) -> Router {
             axum::routing::put(panel_put).delete(panel_delete),
         )
         .route("/api/encounters", get(encounters))
+        .route("/api/encounters/session", get(session_detail))
         .route("/api/encounters/{id}", get(encounter_detail))
         .route("/api/mobs", get(mobs))
         .route("/api/loot", get(loot))
@@ -1069,6 +1070,24 @@ async fn encounter_detail(State(s): State<AppState>, AxPath(id): AxPath<u64>) ->
         .into_response(),
         None => (StatusCode::NOT_FOUND, "no such encounter").into_response(),
     }
+}
+
+/// Every fight of this session merged into one, in the shape of
+/// [`encounter_detail`], so the Encounters tab can open it like a fight. Rates
+/// are per second of combat; `fights` and `combat_seconds` say what went in.
+async fn session_detail(State(s): State<AppState>) -> Json<serde_json::Value> {
+    let engine = s.engine.locked("engine");
+    let (e, summary, fights, combat) = engine.session_merged(false);
+    Json(serde_json::json!({
+        "summary": summary,
+        "charmed_pets": e.charmed_pets(),
+        "your_pets": e.your_pets(),
+        "your_damage_with_pets": e.your_damage_with_pets(),
+        "encounter": e,
+        "fights": fights,
+        "combat_seconds": combat,
+        "session_start": engine.session_start(),
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -4028,6 +4047,31 @@ mod tests {
         assert_eq!(d.summary.id, 1);
         assert!(d.encounter.actors.contains_key("you"));
         assert!(!d.summary.meter.is_empty(), "the detail carries the meter");
+    }
+
+    /// The session opens like a fight: the same type, every fight in it.
+    #[tokio::test]
+    async fn session_detail_reads_as_an_encounter() {
+        let s = state_with(SAMPLE);
+        let Json(v) = session_detail(State(s)).await;
+        let d: norrlog_api::SessionDetail =
+            serde_json::from_value(v).expect("session matches the API type");
+        assert_eq!(d.detail.summary.id, 0, "no fight's id");
+        assert_eq!(d.detail.summary.title, "This session");
+        assert_eq!(d.fights, 1);
+        assert!(d.detail.encounter.actors.contains_key("you"));
+        assert!(!d.detail.summary.meter.is_empty());
+        assert_eq!(d.combat_seconds, d.detail.summary.duration);
+        // Every rate is over combat, the groups and their abilities too.
+        let per_combat = |dmg: u64| dmg as f64 / d.combat_seconds as f64;
+        let s = &d.detail.summary;
+        assert!((s.your_dps - per_combat(s.your_damage)).abs() < 1.0);
+        for g in &s.outgoing_groups {
+            assert!((g.dps - per_combat(g.damage)).abs() < 1.0, "{}", g.group);
+            for a in &g.abilities {
+                assert!((a.dps - per_combat(a.damage)).abs() < 1.0, "{}", a.name);
+            }
+        }
     }
 
     #[tokio::test]

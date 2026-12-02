@@ -114,20 +114,32 @@ impl EncountersView {
         let e = &d.encounter;
         let you = e.actors.get("you");
 
-        let mut sub = h_flex()
-            .gap_2()
-            .text_color(hex(MUTED))
-            .child(s.zone.clone().unwrap_or_else(|| "unknown zone".into()));
-        if s.difficulty > 0 {
-            sub = sub.child(tag(format!("d{}", s.difficulty), PET));
-        }
-        sub = sub.child(format!(
-            "· {} · {}",
-            when(Some(s.start)),
-            dur(s.duration as f64)
-        ));
-        if !s.build.is_empty() {
-            sub = sub.child("·").child(tag(s.build.clone(), ACCENT));
+        let session = self
+            .session_open
+            .filter(|_| s.id == crate::encounters::SESSION);
+        let mut sub = h_flex().gap_2().text_color(hex(MUTED));
+        if let Some((fights, combat, began)) = session {
+            // A session spans zones and builds; what it is made of is the
+            // fights and the time spent in them, which every rate is over.
+            sub = sub.child(format!(
+                "{fights} fight{} since {} · {} in combat · rates are per second of combat",
+                if fights == 1 { "" } else { "s" },
+                when(Some(began)),
+                dur(combat as f64)
+            ));
+        } else {
+            sub = sub.child(s.zone.clone().unwrap_or_else(|| "unknown zone".into()));
+            if s.difficulty > 0 {
+                sub = sub.child(tag(format!("d{}", s.difficulty), PET));
+            }
+            sub = sub.child(format!(
+                "· {} · {}",
+                when(Some(s.start)),
+                dur(s.duration as f64)
+            ));
+            if !s.build.is_empty() {
+                sub = sub.child("·").child(tag(s.build.clone(), ACCENT));
+            }
         }
 
         let mut meter_card = card("Damage meter").child(self.meter(&s.meter, &e.actors, cx));
@@ -229,7 +241,13 @@ impl EncountersView {
                     None,
                 )),
             ))
-            .child(crate::charts::timeline_card(e, s));
+            // A merged session keeps no timeline: each span belongs to the
+            // fight it was cast in.
+            .children(
+                session
+                    .is_none()
+                    .then(|| crate::charts::timeline_card(e, s)),
+            );
 
         if s.mobs.len() >= 2 {
             out = out.child(mobs_card(&s.mobs));

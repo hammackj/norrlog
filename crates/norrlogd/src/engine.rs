@@ -3532,6 +3532,13 @@ impl Engine {
     /// of fights and the combat time come back alongside so the UI can say
     /// what the denominator was.
     pub fn session_summary(&self, zone_only: bool) -> (EncounterSummary, usize, i64) {
+        let (_, summary, fights, combat) = self.session_merged(zone_only);
+        (summary, fights, combat)
+    }
+
+    /// [`Self::session_summary`] with the merged encounter it was taken from,
+    /// for the Encounters tab, which opens the session like one fight.
+    pub fn session_merged(&self, zone_only: bool) -> (Encounter, EncounterSummary, usize, i64) {
         let zone = self.tracker.current_zone();
         let in_session = |e: &&Encounter| {
             e.start >= self.session_start && (!zone_only || e.zone.as_deref() == zone)
@@ -3589,12 +3596,18 @@ impl Engine {
             row.dps *= scale;
             row.hps *= scale;
         }
+        for g in &mut summary.outgoing_groups {
+            g.dps *= scale;
+            for a in &mut g.abilities {
+                a.dps *= scale;
+            }
+        }
         summary.title = match (zone_only, zone) {
             (true, Some(z)) => z.to_string(),
             (true, None) => "this zone".to_string(),
             _ => "This session".to_string(),
         };
-        (summary, fights, combat)
+        (merged, summary, fights, combat)
     }
 
     /// Every coin this log has moved, by day, zone and kind.

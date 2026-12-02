@@ -20,6 +20,12 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **This session on the Encounters tab:** a row at the head of the fight
+  list opens every fight since the session began as one, with the same
+  meters, ability breakdowns, healing, damage taken, creatures, deaths and
+  loot as a single fight. Its time is time in combat, and every rate is per
+  second of combat; the Dashboard's Session meter now rates the ability
+  breakdown that way too.
 - **Rogue class panel:** the alliance (Poisonous Alliance through Poisonous
   Pact, timer 21) is timed as one row.
 - **Fixed:** quest lines missed items the game hands over rather than drops

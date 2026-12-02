@@ -19,12 +19,17 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{Sizable, h_flex, v_flex};
-use norrlog_api::{EncounterBrief, EncounterDetail, EncounterPage, MobPage, MobRow};
+use norrlog_api::{
+    EncounterBrief, EncounterDetail, EncounterPage, MobPage, MobRow, SessionDetail, SessionReply,
+};
 use std::time::Duration;
 
 /// Rows per page: the renderer's, and as much as is worth drawing at once.
 const PAGE: usize = 300;
 const DEBOUNCE: Duration = Duration::from_millis(220);
+/// The id the daemon gives the session merged into one fight; real fights
+/// count from 1.
+pub(crate) const SESSION: u64 = 0;
 
 const FIGHT_COLS: &[Col] = &[
     col("Encounter", None, false),
@@ -98,6 +103,11 @@ pub struct EncountersView {
     new_waiting: bool,
     scroll: ScrollHandle,
     detail: Option<Detail>,
+    /// This session as one row at the head of the fight list.
+    session: Option<SessionReply>,
+    /// What the open session was made of: fights, seconds of combat, and
+    /// when it began. Set only while the session is the one open.
+    pub(crate) session_open: Option<(usize, i64, i64)>,
     /// The open fight's subtab and drilled-open meter rows.
     pub(crate) fight: FightUi,
     /// Spell hover cards, each name asked about once.
@@ -143,6 +153,8 @@ impl EncountersView {
             new_waiting: false,
             scroll: ScrollHandle::new(),
             detail: None,
+            session: None,
+            session_open: None,
             fight: FightUi::default(),
             spells: cx.new(|_| crate::spell_tip::SpellCards::new()),
             items: cx.new(|_| crate::item_tip::ItemCards::new()),
@@ -204,6 +216,17 @@ impl EncountersView {
             if append { self.rows.len() } else { 0 }.to_string(),
         ));
         let by_mob = self.by_mob;
+        if !append && !by_mob {
+            let api = api.clone();
+            cx.spawn(async move |this, cx| {
+                let got = api.get::<SessionReply>("/api/session".into()).await;
+                let _ = this.update(cx, |v, cx| {
+                    v.session = got.ok().filter(|s| s.fights > 0);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
         let path = format!(
             "{}?{}",
             if by_mob {
@@ -280,17 +303,19 @@ impl EncountersView {
     fn open(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
         self.detail = Some(Detail::Loading(id));
+        self.session_open = None;
         self.fight = FightUi::default();
         self.detail_scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let got = api
-                .get::<EncounterDetail>(format!("/api/encounters/{id}"))
-                .await;
+            let got = fetch(&api, id).await;
             let _ = this.update(cx, |v, cx| {
                 if matches!(v.detail, Some(Detail::Loading(want)) if want == id) {
                     v.detail = Some(match got {
-                        Ok(d) => Detail::Shown(Box::new(d)),
+                        Ok((d, session)) => {
+                            v.session_open = session;
+                            Detail::Shown(Box::new(d))
+                        }
                         Err(e) => Detail::Failed(format!("Could not load encounter: {e}")),
                     });
                     cx.notify();
@@ -332,13 +357,12 @@ impl EncountersView {
                 eprintln!("[norrlog] could not mark {name}: {e}");
                 return;
             }
-            let got = api
-                .get::<EncounterDetail>(format!("/api/encounters/{id}"))
-                .await;
+            let got = fetch(&api, id).await;
             let _ = this.update(cx, |v, cx| {
-                if let (Ok(d), Some(Detail::Shown(cur))) = (got, &v.detail)
+                if let (Ok((d, session)), Some(Detail::Shown(cur))) = (got, &v.detail)
                     && cur.summary.id == id
                 {
+                    v.session_open = session;
                     v.detail = Some(Detail::Shown(Box::new(d)));
                     cx.notify();
                 }
@@ -481,6 +505,9 @@ impl EncountersView {
                 "No matching encounters"
             }));
         } else {
+            if let (Rows::Fights(_), Some(sess)) = (&self.rows, &self.session) {
+                t = t.child(self.session_row(sess, cx));
+            }
             t = t.children(body);
         }
         let mut out = v_flex().gap_3().child(t);
@@ -551,6 +578,54 @@ impl EncountersView {
         )
         .cursor_pointer()
         .on_click(cx.listener(move |v, _, _, cx| v.open(id, cx)))
+    }
+
+    /// Every fight since the session began, as one row that opens like a
+    /// fight. Its time is time in combat, and its DPS is per second of it.
+    fn session_row(&self, sess: &SessionReply, cx: &mut Context<Self>) -> Stateful<Div> {
+        let s = &sess.summary;
+        let fights = sess.fights;
+        table::row(
+            "enc-session",
+            FIGHT_COLS,
+            vec![
+                h_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(hex(ACCENT))
+                            .child("This session"),
+                    )
+                    .child(muted(format!(
+                        "· {fights} fight{}",
+                        if fights == 1 { "" } else { "s" }
+                    )))
+                    .into_any_element(),
+                muted("—").into_any_element(),
+                muted("—").into_any_element(),
+                muted(when(Some(sess.session_start))).into_any_element(),
+                div()
+                    .child(dur(sess.combat_seconds as f64))
+                    .into_any_element(),
+                div().child(num(Some(s.your_dps))).into_any_element(),
+                div()
+                    .child(num(Some(s.your_damage as f64)))
+                    .into_any_element(),
+                muted(num(Some(s.total_damage as f64))).into_any_element(),
+                muted(blank_zero(s.loot_count as u64)).into_any_element(),
+            ],
+        )
+        .bg(hex(PANEL_2))
+        .cursor_pointer()
+        .tooltip(|window, cx| {
+            Tooltip::new(
+                "Every fight since the session began, opened like one fight. Time is time in combat; \
+                 rates are per second of it.",
+            )
+            .build(window, cx)
+        })
+        .on_click(cx.listener(|v, _, _, cx| v.open(SESSION, cx)))
     }
 
     fn mob_row(&self, m: &MobRow, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -655,6 +730,23 @@ impl Render for EncountersView {
             )
             .into_any_element()
     }
+}
+
+/// A fight's detail, or the session's with what it was made of.
+async fn fetch(api: &Api, id: u64) -> Result<(EncounterDetail, Option<(usize, i64, i64)>), String> {
+    if id == SESSION {
+        let d = api
+            .get::<SessionDetail>("/api/encounters/session".into())
+            .await?;
+        return Ok((
+            d.detail,
+            Some((d.fights, d.combat_seconds, d.session_start)),
+        ));
+    }
+    let d = api
+        .get::<EncounterDetail>(format!("/api/encounters/{id}"))
+        .await?;
+    Ok((d, None))
 }
 
 fn zone_cell(zone: &Option<String>, difficulty: u8) -> Div {
