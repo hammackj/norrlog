@@ -1756,3 +1756,142 @@ pub struct QuestlineHere {
     pub zone: Option<String>,
     pub items: Vec<Need>,
 }
+
+/// `GET /api/collect`: what the packet reader is doing and what it has read
+/// this session. Only a daemon built with the `collect` feature serves it.
+///
+/// The game's traffic is read by a separate capture helper, `norrlog-sniff`,
+/// and decoded here: the items, tradeskill recipes, tasks and NPC locations
+/// the server sends. With [`save`](Self::save) on, each sighting is kept in a
+/// local store that eqdb and eqldb import from; nothing is sent anywhere.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectState {
+    /// The helper is running and its traffic is being read.
+    pub running: bool,
+    /// What it is doing, or why it is not, in a sentence for the player.
+    pub why: String,
+    /// The capture helper in use, when one was found.
+    pub helper: Option<String>,
+    /// The game whose layout items are read with and whose records they
+    /// become: `eq` or `eql`, as the store names them. `None` until the log
+    /// being followed says, and until then nothing is saved.
+    pub game: Option<String>,
+    /// Keep what is read in the local store. Remembered across restarts.
+    pub save: bool,
+    /// Write the game's own traffic to a capture file, to read again later.
+    /// Remembered across restarts. The file holds guild chat and other
+    /// players' names, so it stays on this machine.
+    pub record: bool,
+    /// UDP datagrams seen this session, the game's or not.
+    pub datagrams: u64,
+    /// Connections that carried the game's protocol, and of those, the ones
+    /// seen from their start, whose checksums can be checked. Fewer of the
+    /// second means a connection was open before reading began; zoning
+    /// fixes it.
+    pub game_connections: usize,
+    pub keyed_connections: usize,
+    pub crc_failures: u64,
+    /// Distinct items this session, and every sighting of them.
+    pub items: usize,
+    pub item_sightings: u64,
+    /// Distinct recipes and tasks this session.
+    pub recipes: usize,
+    pub tasks: usize,
+    /// What has been read, newest first, a few hundred of each at most.
+    pub recent_items: Vec<CollectSeen>,
+    pub recent_recipes: Vec<CollectSeen>,
+    pub recent_tasks: Vec<CollectSeen>,
+    /// The same, only what no site has yet ([`CollectSeen::new`]).
+    pub new_items: Vec<CollectSeen>,
+    pub new_recipes: Vec<CollectSeen>,
+    pub new_tasks: Vec<CollectSeen>,
+    /// How many of this session's are new altogether, beyond the lists' cap.
+    pub new_item_count: usize,
+    pub new_recipe_count: usize,
+    pub new_task_count: usize,
+    /// NPC locations read this session (EverQuest only), and in how many
+    /// zones.
+    pub npcs: usize,
+    pub npc_zones: usize,
+    pub saving: CollectSaving,
+    pub recording: CollectRecording,
+}
+
+/// One item, recipe or task read this session.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectSeen {
+    /// The game's id for it.
+    pub id: u32,
+    pub name: String,
+    /// What else is worth a glance: a recipe's skill and trivial, a task's
+    /// levels and steps.
+    pub detail: String,
+    /// An item's icon number, 0 for anything else. The sites serve the
+    /// sheets the icons are cut from.
+    pub icon: u32,
+    /// An item's main stats in short lines; a recipe's components; a task's
+    /// steps.
+    pub lines: Vec<String>,
+    /// Sightings this session.
+    pub times: u32,
+    /// The last sighting, Unix seconds.
+    pub last: f64,
+    /// No site has it yet: not in the local store, or changed since a site
+    /// took it. Rechecked every few seconds, so what a site imports drops
+    /// out while the game is played. Always true while the game is unknown.
+    pub new: bool,
+}
+
+/// Where keeping what is read stands.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectSaving {
+    /// The store file, once opened.
+    pub path: Option<String>,
+    /// This session: records added, and records a sighting changed.
+    pub new: usize,
+    pub changed: usize,
+    /// What the store holds altogether.
+    pub totals: Vec<CollectTotal>,
+    /// Why nothing is being kept, when saving is on but cannot happen.
+    pub error: Option<String>,
+}
+
+/// Records of one kind for one game in the store.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectTotal {
+    /// `eq` or `eql`.
+    pub game: String,
+    /// `item`, `recipe`, `task`, `npc` or `zone`.
+    pub kind: String,
+    pub records: i64,
+    /// Not taken by a site yet.
+    pub pending: i64,
+}
+
+/// Where recording the game's traffic stands.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectRecording {
+    /// The file being written, or last written.
+    pub path: Option<String>,
+    /// Datagrams written, from how many of the game's connections, and the
+    /// file's size.
+    pub datagrams: u64,
+    pub connections: usize,
+    pub bytes: u64,
+    /// Why recording stopped; switching it off and on again retries.
+    pub error: Option<String>,
+}
+
+/// `PUT /api/collect/settings`: switch keeping or recording on or off. A
+/// field left out is left as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectSettings {
+    pub save: Option<bool>,
+    pub record: Option<bool>,
+}

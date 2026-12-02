@@ -12,9 +12,12 @@
 // release runs clean without it: `cargo clippy -p norrlogd`.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
-// Packet collection is linked in but not used yet; the live reader comes next.
+// Packet collection: the live packet reader. Not called by the server yet;
+// the routes, the hello flag and the idle check come next, and take this
+// allow away.
 #[cfg(feature = "collect")]
-use {norrlog_store as _, norrlog_wire as _};
+#[allow(dead_code)]
+mod collect;
 
 mod bundle;
 mod catchup;
