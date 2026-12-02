@@ -153,7 +153,18 @@ const KNOWN_FLAGS: &[&str] = &[
     "Flurry",
 ];
 
+/// Flags that mark a killing blow from one class's finisher: a rogue's
+/// backstab that assassinates, a ranger's headshot, a berserker's decapitate.
+/// They ride on an ordinary hit ("(Critical Assassinate)"), are neither a
+/// crit cause nor an extra attack, and are worth counting with their damage.
+pub const FINISHERS: &[&str] = &["Assassinate", "Headshot", "Decapitate"];
+
 impl Flags {
+    /// The finisher this hit was, if any; see [`FINISHERS`].
+    pub fn finisher(&self) -> Option<&'static str> {
+        FINISHERS.iter().copied().find(|f| self.has(f))
+    }
+
     pub fn parse(raw: Option<&str>) -> Flags {
         match raw {
             None => Flags::default(),

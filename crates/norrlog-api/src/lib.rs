@@ -1124,6 +1124,11 @@ pub struct MeterRow {
     /// misses alike; see `ActorStats::swings_by_flag`.
     #[serde(default)]
     pub swings_by_flag: Vec<(String, u64)>,
+    /// Killing-blow finishers — Assassinate, Headshot, Decapitate — as (flag,
+    /// hits, damage), most damage first. Kept out of `swings_by_flag`: they
+    /// are not extra attacks.
+    #[serde(default)]
+    pub finishers: Vec<(String, u64, u64)>,
     /// Melee swings, the denominator those flags are a rate against.
     #[serde(default)]
     pub melee_swings: u64,
@@ -1481,6 +1486,10 @@ pub struct AbilityShare {
     /// Whether the fight is still going.
     #[serde(default)]
     pub live: bool,
+    /// Of these hits, the finishers (a rogue's Assassinate): (flag, hits,
+    /// damage).
+    #[serde(default)]
+    pub finishers: Vec<(String, u64, u64)>,
 }
 pub use norrlog_core::tradeskill::{
     ComponentUse, CostBasis, CostComponent, CraftRecord, ItemPrice, LearnedRecipe, RecipeCost,

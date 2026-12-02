@@ -2344,6 +2344,15 @@ impl Engine {
                 0.0
             },
             live,
+            finishers: {
+                let mut v: Vec<_> = a
+                    .finishers
+                    .iter()
+                    .map(|(f, (n, d))| (f.clone(), *n, *d))
+                    .collect();
+                v.sort_by_key(|a| std::cmp::Reverse(a.2));
+                v
+            },
         })
     }
 
@@ -4106,6 +4115,7 @@ impl Engine {
                             .filter(|(f, _)| {
                                 !["Critical", "Crippling Blow", "Deadly Strike", "Slay Undead"]
                                     .iter()
+                                    .chain(norrlog_core::event::FINISHERS)
                                     .any(|k| f.eq_ignore_ascii_case(k))
                             })
                             .map(|(f, n)| (f.clone(), *n))
@@ -4149,6 +4159,7 @@ impl Engine {
                         .map(|(k, h, c, r)| (k.to_string(), h, c, r))
                         .collect(),
                     crit_by_flag: s.crit_causes(),
+                    finishers: s.finishers(),
                     heals: s.heals,
                     heal_crits: s.heal_crits,
                     heal_crit_rate: s.heal_crit_rate(),
@@ -5313,6 +5324,42 @@ mod tests {
             m.insert(id, mk(id, name));
         }
         SpellDb::from_spells(m)
+    }
+
+    /// A backstab that assassinates is counted with its damage, on the rogue
+    /// panel and on the meter, and is not listed as an extra attack.
+    #[test]
+    fn assassinates_are_counted_with_their_damage() {
+        let mut e = Engine::new("Tharn".to_string(), SpellDb::empty());
+        feed(
+            &mut e,
+            &[
+                "[Tue Dec 01 17:20:00 2026] You have entered The Plane of Knowledge.",
+                "[Tue Dec 01 17:20:01 2026] [130 Rogue] Tharn (Wood Elf)",
+                "[Tue Dec 01 17:20:10 2026] You backstab a chance consortium member for 1000 points of damage.",
+                "[Tue Dec 01 17:20:11 2026] You backstab a chance consortium member for 5000 points of damage. (Lucky Critical Assassinate)",
+                "[Tue Dec 01 17:20:12 2026] You backstab a chance consortium member for 3000 points of damage. (Assassinate)",
+                "[Tue Dec 01 17:20:13 2026] You pierce a chance consortium member for 500 points of damage. (Flurry)",
+            ],
+        );
+        let panel = e.snapshot(5).class_panel.expect("the rogue panel");
+        let b = panel.backstab.expect("backstab's share");
+        assert_eq!(b.hits, 3);
+        assert_eq!(b.finishers, vec![("Assassinate".to_string(), 2, 8000)]);
+        let enc = e.tracker.current().expect("the fight");
+        let row = e
+            .summarise(enc, true)
+            .meter
+            .into_iter()
+            .find(|r| r.is_you)
+            .unwrap();
+        assert_eq!(row.finishers, vec![("Assassinate".to_string(), 2, 8000)]);
+        assert!(
+            row.swings_by_flag.iter().all(|(f, _)| f != "Assassinate"),
+            "{:?}",
+            row.swings_by_flag
+        );
+        assert!(row.swings_by_flag.iter().any(|(f, _)| f == "Flurry"));
     }
 
     /// The bard epic, as the spell file has it.

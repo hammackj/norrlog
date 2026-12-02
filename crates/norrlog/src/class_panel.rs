@@ -139,6 +139,19 @@ pub fn render(p: &ClassPanel, elapsed: f64) -> Div {
                 } else {
                     String::new()
                 };
+                // "3 assassinates, 4.10M": the backstabs that were.
+                let finish: Vec<String> = b
+                    .finishers
+                    .iter()
+                    .map(|(f, n, d)| {
+                        format!(
+                            "{n} {}{}, {}",
+                            f.to_lowercase(),
+                            if *n == 1 { "" } else { "s" },
+                            num(Some(*d as f64))
+                        )
+                    })
+                    .collect();
                 body = body.child(
                     h_flex()
                         .gap_2()
@@ -154,7 +167,10 @@ pub fn render(p: &ClassPanel, elapsed: f64) -> Div {
                             num(Some(b.damage as f64)),
                             b.hits,
                             if b.hits == 1 { "" } else { "s" },
-                        ))),
+                        )))
+                        .when(!finish.is_empty(), |d| {
+                            d.child(div().text_color(hex(OK)).child(finish.join(" · ")))
+                        }),
                 );
             }
         }

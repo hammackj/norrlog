@@ -83,6 +83,10 @@ pub struct AbilityStats {
     /// rather than damage aimed at anything.
     #[serde(default)]
     pub self_inflicted: bool,
+    /// Hits that were a finisher ([`crate::event::FINISHERS`]), by flag: how
+    /// many, and the damage they did.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub finishers: HashMap<String, (u64, u64)>,
 }
 
 /// Which of the three groups a mechanism belongs to.
@@ -356,6 +360,11 @@ impl AbilityStats {
         self.hits += o.hits;
         self.misses += o.misses;
         self.crits += o.crits;
+        for (f, (n, d)) in &o.finishers {
+            let e = self.finishers.entry(f.clone()).or_default();
+            e.0 += n;
+            e.1 += d;
+        }
         // `min` starts at zero on a record that has never landed anything, so
         // taking the smaller of the two would lock it there forever.
         self.min = match (self.min, o.min) {
@@ -512,6 +521,25 @@ impl ActorStats {
         } else {
             self.heal_crits as f64 / self.heals as f64
         }
+    }
+
+    /// Finishers ([`crate::event::FINISHERS`]) across every ability, as
+    /// (flag, hits, damage), most damage first.
+    pub fn finishers(&self) -> Vec<(String, u64, u64)> {
+        let mut by: HashMap<&str, (u64, u64)> = HashMap::new();
+        for a in self.by_ability.values() {
+            for (f, (n, d)) in &a.finishers {
+                let e = by.entry(f).or_default();
+                e.0 += n;
+                e.1 += d;
+            }
+        }
+        let mut v: Vec<_> = by
+            .into_iter()
+            .map(|(f, (n, d))| (f.to_string(), n, d))
+            .collect();
+        v.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        v
     }
 
     /// Crits by the mechanism that caused them, biggest first.
@@ -2090,6 +2118,11 @@ impl EncounterTracker {
                     }
                     s.last_action = entry.timestamp;
                     a.record_hit(*amount, crit);
+                    if let Some(f) = flags.finisher() {
+                        let e = a.finishers.entry(f.to_string()).or_default();
+                        e.0 += 1;
+                        e.1 += *amount;
+                    }
                     if hit_yourself {
                         s.self_damage += *amount;
                     }

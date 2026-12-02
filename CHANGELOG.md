@@ -20,6 +20,11 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **Assassinates.** A rogue's backstabs that assassinate are counted with
+  their damage: on the rogue panel's Backstab line ("3 assassinates,
+  12.1M") and as a Finishers line under a fight's crit table. A ranger's
+  Headshot and a berserker's Decapitate are counted the same way. They no
+  longer appear among the extra attacks.
 - **Bard and shaman epics on every class panel.** A From others row shows
   Spirit of Vesagran and Prophet's Gift of the Ruchu while they are on you,
   with time left and who cast them, and once they wear off when that caster

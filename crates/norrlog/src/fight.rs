@@ -2118,6 +2118,26 @@ fn crit_hints(you: &MeterRow, duration: i64) -> Vec<String> {
             causes.iter().map(|(f, n)| format!("**{f}** {}×", int(*n))).collect::<Vec<_>>().join(" · ")
         ));
     }
+    if !you.finishers.is_empty() {
+        out.push(format!(
+            "Finishers: {}.",
+            you.finishers
+                .iter()
+                .map(|(f, n, d)| {
+                    let share = if you.damage > 0 {
+                        format!(
+                            ", {:.0}% of your damage",
+                            *d as f64 / you.damage as f64 * 100.
+                        )
+                    } else {
+                        String::new()
+                    };
+                    format!("**{f}** {}× for {}{share}", int(*n), num(Some(*d as f64)))
+                })
+                .collect::<Vec<_>>()
+                .join(" · ")
+        ));
+    }
     let extras: Vec<_> = you.swings_by_flag.iter().filter(|c| c.1 > 0).collect();
     if !extras.is_empty() {
         let swings = you.melee_swings;
