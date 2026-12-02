@@ -463,6 +463,8 @@ pub struct Engine {
     /// was last saved.
     xp_bar_moved: bool,
     resolver: SpellResolver,
+    /// The last bard and shaman epic casts seen: when the next is due.
+    externals: norrlog_core::class_module::ExternalCasts,
     /// Who is a player and who a mercenary, as the log shows it.
     roster: norrlog_core::roster::Roster,
     /// The user's word on what a name is, and whose: it outranks `roster`.
@@ -681,6 +683,7 @@ impl Engine {
             melody: Default::default(),
             class_modules: norrlog_core::class_module::all(),
             class_modules_off: Default::default(),
+            externals: Default::default(),
             resolver: {
                 let mut r = SpellResolver::new(spell_db, 1);
                 r.set_overrun(norrlog_core::profile::profile(game).buff_overrun);
@@ -1092,6 +1095,8 @@ impl Engine {
         match &entry.event {
             Event::CastStart { source, spell, .. } if !source.is_you() => {
                 self.resolver.note_cast_by_other(entry.timestamp, spell);
+                self.externals
+                    .on_cast(entry.timestamp, &source.display(&self.player), spell);
                 // A creature's announced cast reaches the bestiary through
                 // `combat`.
             }
@@ -2164,12 +2169,27 @@ impl Engine {
         auras: &[BuffInfo],
     ) -> Option<norrlog_api::ClassPanel> {
         use norrlog_core::class_module::buff_matches;
-        let m = self.class_module()?;
         let up = |name: &str| {
             buffs
                 .iter()
                 .chain(auras)
                 .find(|b| buff_matches(name, &b.name))
+        };
+        let external = self.external_timers(now, &up);
+        let Some(m) = self.class_module() else {
+            // No module for this class, or it is off: the epics alone, once
+            // one has been seen, under the class's name.
+            if external.iter().all(|x| !x.up && x.next_in.is_none()) {
+                return None;
+            }
+            return Some(norrlog_api::ClassPanel {
+                class: self
+                    .active_class()
+                    .map_or("From others".to_string(), |c| c.name().to_string()),
+                about: "What other classes put on you.".into(),
+                external,
+                ..Default::default()
+            });
         };
         let watched = m
             .buffs
@@ -2249,6 +2269,7 @@ impl Engine {
             slots,
             cooldowns,
             panel: panel.clone(),
+            external,
             ..Default::default()
         };
         match panel.as_deref() {
@@ -2265,6 +2286,42 @@ impl Engine {
             _ => {}
         }
         Some(out)
+    }
+
+    /// The bard and shaman epics: on you now, and when the next is due by
+    /// the last caster's recast. A cast lands on the group at once, so when
+    /// it was only seen landing, the landing stands in for the cast.
+    fn external_timers<'a>(
+        &self,
+        now: i64,
+        up: &impl Fn(&str) -> Option<&'a BuffInfo>,
+    ) -> Vec<norrlog_api::ExternalTimer> {
+        use norrlog_core::class_module::{EXTERNALS, EXTERNAL_STALE};
+        EXTERNALS
+            .iter()
+            .map(|x| {
+                let on = up(x.name);
+                let landed = on.and_then(|b| Some(now - (b.total? - b.remaining?)));
+                let cast = self.externals.last(x.name);
+                // The landing follows its cast by the cast time; a landing
+                // well after the last cast seen is someone else's click.
+                let at = match (cast.map(|c| c.0), landed) {
+                    (Some(c), Some(l)) if l - c <= 15 => Some(c),
+                    (Some(c), Some(l)) => Some(c.max(l)),
+                    (c, l) => c.or(l),
+                };
+                norrlog_api::ExternalTimer {
+                    name: x.name.to_string(),
+                    label: x.label.to_string(),
+                    up: on.is_some(),
+                    remaining: on.and_then(|b| b.remaining),
+                    caster: cast.map(|c| c.1.to_string()),
+                    next_in: at
+                        .filter(|t| now - t <= EXTERNAL_STALE)
+                        .map(|t| (t + x.recast - now).max(0)),
+                }
+            })
+            .collect()
     }
 
     /// One ability's part of your damage in the fight going on, or failing
@@ -5256,6 +5313,94 @@ mod tests {
             m.insert(id, mk(id, name));
         }
         SpellDb::from_spells(m)
+    }
+
+    /// The bard epic, as the spell file has it.
+    fn epic_db() -> SpellDb {
+        use norrlog_core::class::{CLASS_CANNOT_CAST, CLASS_COUNT};
+        use norrlog_core::spell::Spell;
+        let vesagran = Spell {
+            id: 6271,
+            name: "Spirit of Vesagran".into(),
+            cast_time_ms: 0,
+            recovery_ms: 0,
+            recast_ms: 0,
+            duration_formula: 8,
+            duration_cap: 10,
+            mana: 0,
+            landed_on_you: Some("You are filled with the spirit of Vesagran.".into()),
+            landed_on_other: Some(" is filled with the spirit of Vesagran.".into()),
+            fades: Some("The draconic spirit fades.".into()),
+            class_levels: [CLASS_CANNOT_CAST; CLASS_COUNT],
+            good_effect: 1,
+            category_id: 0,
+            timer: 0,
+            is_charm: false,
+            restricted_to: None,
+            linked: Vec::new(),
+            procs: Vec::new(),
+        };
+        SpellDb::from_spells([(6271, vesagran)].into())
+    }
+
+    /// A bard's epic on you is timed on every class panel, and when it has
+    /// worn off the panel says when that bard can click it again.
+    #[test]
+    fn the_bard_epic_is_timed_and_its_next_click_foreseen() {
+        let mut e = Engine::new("Tharn".to_string(), epic_db());
+        feed(
+            &mut e,
+            &[
+                "[Thu Nov 26 18:27:00 2026] You have entered The Plane of Knowledge.",
+                "[Thu Nov 26 18:27:01 2026] [130 Rogue] Tharn (Wood Elf)",
+                "[Thu Nov 26 18:27:48 2026] Orrin begins casting Spirit of Vesagran.",
+                "[Thu Nov 26 18:27:50 2026] You are filled with the spirit of Vesagran.",
+            ],
+        );
+        let panel = e.snapshot(5).class_panel.expect("the rogue panel");
+        let bard = &panel.external[0];
+        assert_eq!(bard.label, "Bard epic");
+        assert!(bard.up);
+        assert_eq!(bard.caster.as_deref(), Some("Orrin"));
+        assert_eq!(bard.next_in, Some(178));
+        assert!(!panel.external[1].up, "no shaman");
+        assert_eq!(panel.external[1].next_in, None);
+
+        feed(
+            &mut e,
+            &[
+                "[Thu Nov 26 18:29:53 2026] The draconic spirit fades.",
+                "[Thu Nov 26 18:30:00 2026] You have entered The Plane of Knowledge.",
+            ],
+        );
+        let bard = &e.snapshot(5).class_panel.unwrap().external[0];
+        assert!(!bard.up);
+        assert_eq!(bard.next_in, Some(48), "180 s after the cast");
+    }
+
+    /// A class with no module of its own still gets the epics, once one has
+    /// been seen; until then there is no panel at all.
+    #[test]
+    fn a_class_without_a_module_gets_the_epics_alone() {
+        let mut e = Engine::new("Tharn".to_string(), epic_db());
+        feed(
+            &mut e,
+            &[
+                "[Thu Nov 26 18:27:00 2026] You have entered The Plane of Knowledge.",
+                "[Thu Nov 26 18:27:01 2026] [130 Warrior] Tharn (Ogre)",
+            ],
+        );
+        assert!(e.snapshot(5).class_panel.is_none());
+        feed(
+            &mut e,
+            &["[Thu Nov 26 18:27:50 2026] You are filled with the spirit of Vesagran."],
+        );
+        let panel = e.snapshot(5).class_panel.expect("the epics alone");
+        assert_eq!(panel.class, "Warrior");
+        assert!(panel.cooldowns.is_empty());
+        assert!(panel.external[0].up);
+        assert_eq!(panel.external[0].caster, None);
+        assert_eq!(panel.external[0].next_in, Some(180));
     }
 
     fn thief_buffs(who: &str, ability: &str) -> Vec<String> {

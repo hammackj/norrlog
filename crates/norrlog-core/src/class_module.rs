@@ -123,6 +123,59 @@ pub fn for_class(class: Class) -> Option<ClassModule> {
     all().into_iter().find(|m| m.class == class)
 }
 
+/// An effect another class puts on you that is worth timing whatever your
+/// own class: a bard's epic, a shaman's. Each is an item click with a recast
+/// the spell file does not hold (it is the item's), so it is written here:
+/// in the logs, one caster's casts of either come 180 seconds apart.
+#[derive(Debug, Clone, Copy)]
+pub struct External {
+    /// The spell, as it is cast and as it lands.
+    pub name: &'static str,
+    /// What it is called at the table.
+    pub label: &'static str,
+    /// Seconds until the caster can click it again.
+    pub recast: i64,
+}
+
+pub const EXTERNALS: &[External] = &[
+    External {
+        name: "Spirit of Vesagran",
+        label: "Bard epic",
+        recast: 180,
+    },
+    External {
+        name: "Prophet's Gift of the Ruchu",
+        label: "Shaman epic",
+        recast: 180,
+    },
+];
+
+/// How long after a cast its caster is still counted on: past this, a bard
+/// who has not clicked again has probably gone, and "next in" would be a
+/// promise nobody is keeping.
+pub const EXTERNAL_STALE: i64 = 600;
+
+/// The last cast of each [`EXTERNALS`] effect seen, and by whom.
+#[derive(Debug, Clone, Default)]
+pub struct ExternalCasts {
+    last: HashMap<&'static str, (i64, String)>,
+}
+
+impl ExternalCasts {
+    /// "Orrin begins casting Spirit of Vesagran."
+    pub fn on_cast(&mut self, at: i64, caster: &str, spell: &str) {
+        let key = ability_key(spell);
+        if let Some(x) = EXTERNALS.iter().find(|x| ability_key(x.name) == key) {
+            self.last.insert(x.name, (at, caster.to_string()));
+        }
+    }
+
+    /// The last cast of `name`, and its caster.
+    pub fn last(&self, name: &str) -> Option<(i64, &str)> {
+        self.last.get(name).map(|(t, c)| (*t, c.as_str()))
+    }
+}
+
 /// An ability's name with its rank taken off, lowercased: "Wheel of Fists
 /// XII", "Uncia's Fang Rk. II" and "Wind of Malaise" become "wheel of fists",
 /// "uncia's fang" and "wind of malaise".

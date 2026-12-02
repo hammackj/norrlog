@@ -1405,6 +1405,29 @@ pub struct ClassPanel {
     pub on_targets: Vec<OnOther>,
     #[serde(default)]
     pub backstab: Option<AbilityShare>,
+    /// What other classes put on you, whatever yours: the bard and shaman
+    /// epics.
+    #[serde(default)]
+    pub external: Vec<ExternalTimer>,
+}
+
+/// An effect another class's click puts on you, and when it comes next.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExternalTimer {
+    /// The spell.
+    pub name: String,
+    /// "Bard epic".
+    pub label: String,
+    /// On you now.
+    pub up: bool,
+    /// Seconds left on you, when it is up and its length is known.
+    pub remaining: Option<i64>,
+    /// Who cast it last.
+    pub caster: Option<String>,
+    /// Seconds until that caster can click it again, by its recast; 0 when
+    /// it is due. None when no cast has been seen lately.
+    pub next_in: Option<i64>,
 }
 
 /// A buff the module keeps up, and whether it is.

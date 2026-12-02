@@ -20,6 +20,11 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **Bard and shaman epics on every class panel.** A From others row shows
+  Spirit of Vesagran and Prophet's Gift of the Ruchu while they are on you,
+  with time left and who cast them, and once they wear off when that caster
+  can click again (a 3-minute recast). Classes without a module of their own
+  get the row alone, once an epic has been seen.
 - **This session on the Encounters tab:** a row at the head of the fight
   list opens every fight since the session began as one, with the same
   meters, ability breakdowns, healing, damage taken, creatures, deaths and

@@ -63,6 +63,44 @@ pub fn render(p: &ClassPanel, elapsed: f64) -> Div {
         );
     }
 
+    // What other classes put on you: on you now, or when it comes next.
+    if !p.external.is_empty() {
+        let chips = p.external.iter().map(|x| {
+            let by = x
+                .caster
+                .as_ref()
+                .map(|c| format!(" · {c}"))
+                .unwrap_or_default();
+            let c = match (x.up, left(x.remaining), left(x.next_in)) {
+                (true, Some(l), _) if l > 0. => chip(
+                    &x.label,
+                    &format!("{}{by}", dur(l)),
+                    if l <= LOW { WARN } else { OK },
+                ),
+                (true, _, _) => chip(&x.label, &format!("up{by}"), OK),
+                (false, _, Some(n)) if n > 0. => {
+                    chip(&x.label, &format!("next in {}{by}", dur(n)), ACCENT)
+                }
+                (false, _, Some(_)) => chip(&x.label, &format!("due{by}"), WARN),
+                (false, _, None) => chip(&x.label, "not seen lately", MUTED),
+            };
+            c.id(SharedString::from(format!("ext-{}", x.name)))
+                .tooltip({
+                    let name = x.name.clone();
+                    move |window, cx| {
+                        gpui_component::tooltip::Tooltip::new(name.clone()).build(window, cx)
+                    }
+                })
+                .into_any_element()
+        });
+        body = body.child(
+            v_flex()
+                .gap_1()
+                .child(div().text_xs().text_color(hex(MUTED)).child("FROM OTHERS"))
+                .child(h_flex().flex_wrap().gap_2().children(chips)),
+        );
+    }
+
     // The timers, by group, in the module's order.
     let mut groups: Vec<(&str, Vec<&CooldownRow>)> = Vec::new();
     for c in &p.cooldowns {
