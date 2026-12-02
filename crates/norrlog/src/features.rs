@@ -18,8 +18,21 @@ pub fn set(features: Option<Vec<String>>) {
     }
 }
 
-/// Whether the followed game has `name` (`sky`, `lockouts`, `motes`).
+/// The daemon was built with packet collection (the hello's `collect`).
+/// Off until a daemon says so: unlike the game's features, an older daemon
+/// does not have it.
+static COLLECT: AtomicBool = AtomicBool::new(false);
+
+pub fn set_collect(on: bool) {
+    COLLECT.store(on, Ordering::Relaxed);
+}
+
+/// Whether the followed game has `name` (`sky`, `lockouts`, `motes`), or
+/// the daemon has `collect`.
 pub fn has(name: &str) -> bool {
+    if name == "collect" {
+        return COLLECT.load(Ordering::Relaxed);
+    }
     FEATURES.read().map_or(true, |f| {
         f.as_ref().is_none_or(|f| f.iter().any(|x| x == name))
     })
@@ -58,14 +71,26 @@ pub fn panel_shown(panel: &str) -> bool {
     of_panel(panel).is_none_or(has) && (panel != "sky" || sky_wanted())
 }
 
-/// The feature a tab needs, if any. None does now: the Quest Tracker has
-/// quest lines in live EverQuest, and Plane of Sky in Legends.
-pub fn of_tab(_tab: &str) -> Option<&'static str> {
-    None
+/// The feature a tab needs, if any: Packets, a daemon that collects. (The
+/// Quest Tracker has quest lines in live EverQuest, and Plane of Sky in
+/// Legends, so every game has it.)
+pub fn of_tab(tab: &str) -> Option<&'static str> {
+    (tab == "packets").then_some("collect")
 }
 
 #[cfg(test)]
 mod tests {
+    /// Packets needs a daemon that says it collects; one that says nothing
+    /// (older, or a release build) does not, unlike the game's features.
+    #[test]
+    fn packets_only_with_a_collecting_daemon() {
+        super::set_collect(false);
+        assert!(super::of_tab("packets").is_some_and(|f| !super::has(f)));
+        super::set_collect(true);
+        assert!(super::of_tab("packets").is_some_and(super::has));
+        super::set_collect(false);
+    }
+
     #[test]
     fn unknown_reads_as_all_and_a_list_hides_the_rest() {
         super::set(None);

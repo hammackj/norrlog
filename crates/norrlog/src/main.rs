@@ -38,6 +38,7 @@ mod loot;
 mod meter_export;
 mod overlay;
 mod overlay_settings;
+mod packets;
 mod parts;
 mod questlines;
 mod search;

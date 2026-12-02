@@ -390,6 +390,23 @@ impl Client {
         Self::status_only(resp).await
     }
 
+    /// PUT a JSON body and decode the answer as `T`.
+    pub async fn put_for<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &serde_json::Value,
+    ) -> Result<T> {
+        let url = format!("http://127.0.0.1:{}{path}", self.port);
+        let resp = self
+            .http
+            .put(&url)
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| Error::Http(e.to_string()))?;
+        Self::decoded(path, resp).await
+    }
+
     /// POST a JSON body and decode the answer as `T`.
     pub async fn post_for<T: DeserializeOwned>(
         &self,
@@ -404,6 +421,11 @@ impl Client {
             .send()
             .await
             .map_err(|e| Error::Http(e.to_string()))?;
+        Self::decoded(path, resp).await
+    }
+
+    /// A response as `T`, or the daemon's error.
+    async fn decoded<T: DeserializeOwned>(path: &str, resp: reqwest::Response) -> Result<T> {
         let status = resp.status();
         let bytes = resp.bytes().await.map_err(|e| Error::Http(e.to_string()))?;
         if !status.is_success() {

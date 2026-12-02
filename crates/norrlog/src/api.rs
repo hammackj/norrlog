@@ -69,6 +69,25 @@ impl Api {
         async move { task.await.map_err(|e| e.to_string())? }
     }
 
+    /// A PUT of a JSON body, with the answer decoded.
+    pub fn put_for<T: DeserializeOwned + Send + 'static>(
+        &self,
+        path: String,
+        body: serde_json::Value,
+    ) -> impl Future<Output = Result<T, String>> + use<T> {
+        let client = self.client.clone();
+        let task = self.rt.spawn(async move {
+            client
+                .put_for::<T>(&path, &body)
+                .await
+                .map_err(|e| match e {
+                    norrlog_client::Error::Api { error, .. } => error,
+                    e => e.to_string(),
+                })
+        });
+        async move { task.await.map_err(|e| e.to_string())? }
+    }
+
     /// The daemon's origin, for a URL handed to the browser.
     pub fn base(&self) -> String {
         format!("http://127.0.0.1:{}", self.client.port())
