@@ -116,7 +116,9 @@ impl CreatureKind {
 }
 
 /// What identifies one creature in one place.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct NpcKey {
     pub zone: String,
     pub mode: Mode,
@@ -357,26 +359,30 @@ pub struct BestiaryReport {
 }
 
 /// Accumulates creature profiles.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct Bestiary {
     game: Game,
     player: String,
     level: u32,
     stance: String,
     zone: Option<Zone>,
+    #[serde(with = "crate::statics::pairs")]
     npcs: HashMap<NpcKey, NpcProfile>,
     /// Damage dealt into a creature since the last time one of that name died
     /// here. Becomes a health sample when it dies.
+    #[serde(with = "crate::statics::pairs")]
     in_flight: HashMap<NpcKey, u64>,
     /// Every health sample per creature, so the report can show a spread
     /// rather than a single number that hides how noisy it is. Timestamped
     /// because these outlive the log they came from — a row in a database
     /// nobody can date back to a kill is a row nobody can check.
+    #[serde(with = "crate::statics::pairs")]
     health: HashMap<NpcKey, Vec<(i64, u64)>>,
     /// The article the client wrote in front of each creature, where it wrote
     /// one at all. Kept beside the profiles rather than on them because it is
     /// learned from whichever line happens to carry it, which may not be the
     /// line that created the profile.
+    #[serde(with = "crate::statics::pairs")]
     articles: HashMap<NpcKey, String>,
     /// How each creature's name is spelled, article off, keyed on the
     /// lowercased name the profiles are filed under.
@@ -390,6 +396,7 @@ pub struct Bestiary {
     /// one: that is how the game spells the name mid-line, where a capital
     /// is the name's own. A proper name is never written small, so "Lord
     /// Nagafen" keeps its capitals.
+    #[serde(with = "crate::statics::pairs")]
     spellings: HashMap<NpcKey, String>,
 }
 

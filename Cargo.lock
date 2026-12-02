@@ -4276,6 +4276,7 @@ dependencies = [
  "anyhow",
  "axum",
  "embed-resource",
+ "flate2",
  "futures-util",
  "image",
  "ksni",

@@ -40,6 +40,27 @@ pub struct CharmFailure {
     pub spell: String,
 }
 
+/// Read back from a checkpoint with `kind` owned, then interned: a derived
+/// `Deserialize` would tie a `&'static str` to the deserializer's lifetime.
+impl<'de> serde::Deserialize<'de> for CharmFailure {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(serde::Deserialize)]
+        struct Read {
+            at: i64,
+            target: String,
+            kind: String,
+            spell: String,
+        }
+        let r = Read::deserialize(d)?;
+        Ok(CharmFailure {
+            at: r.at,
+            target: r.target,
+            kind: norrlog_core::statics::intern(&r.kind),
+            spell: r.spell,
+        })
+    }
+}
+
 /// What the charm overlay shows.
 #[derive(Debug, Clone, Serialize)]
 pub struct CharmReport {
@@ -91,7 +112,7 @@ pub use norrlog_api::{ClassInfo, ExperienceReport, LootDetail, LootSource, LootT
 /// No quantity: the client does not say how many were lying there, only that
 /// the item was. Counting one would be inventing a number, and a stack left
 /// behind is one sighting either way.
-#[derive(Debug, Clone, Serialize)]
+#[derive(serde::Deserialize, Debug, Clone, Serialize)]
 pub struct LeftRecord {
     pub timestamp: i64,
     pub item: String,
@@ -207,7 +228,7 @@ pub type HistoryRows = (
 /// when the log had counted `counted` of that level. The log never prints
 /// the bar, only gains, so a level begun before the log, or a gain it does
 /// not print, leaves the count short; this is the correction.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq)]
 pub struct XpBar {
     pub level: u32,
     pub stated: f64,
@@ -447,6 +468,7 @@ pub struct ActorMark {
     pub merc_type: Option<String>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Engine {
     parser: Parser,
     tracker: EncounterTracker,
@@ -629,6 +651,9 @@ pub struct Engine {
     /// cheaper than teaching six collectors which spelling this one is.
     feed_zone: Option<String>,
     /// Alert rules and what they have fired.
+    /// The rules come from config and are set after start, and what fired
+    /// is live only: a checkpoint starts it afresh.
+    #[serde(skip, default = "AlertBook::new")]
     alerts: AlertBook,
     /// The last lines to arrive, so the alerts view can offer "tell me when
     /// this happens" against something the player just watched scroll past.
@@ -778,6 +803,20 @@ impl Engine {
     /// Whether the log being followed is still waiting to be created.
     pub fn set_log_missing(&mut self, missing: bool) {
         self.log_missing = missing;
+    }
+
+    /// Become `saved`, an engine read back from a checkpoint, keeping from
+    /// this one (built now, with the settings loaded now) what a checkpoint
+    /// leaves out: the spell database and the alert rules. As after a read
+    /// of the backlog, it is not live yet, and nothing it queued while live
+    /// is sent again.
+    pub fn adopt(&mut self, saved: Engine) {
+        let mut fresh = std::mem::replace(self, saved);
+        self.resolver.swap_db(&mut fresh.resolver);
+        self.alerts = fresh.alerts;
+        self.log_missing = fresh.log_missing;
+        self.events.clear();
+        self.set_live(false);
     }
 
     /// Mark the backlog as consumed; subsequent lines are live.
@@ -4135,7 +4174,15 @@ impl Engine {
                             ("landed".to_string(), s.hits),
                             ("missed".to_string(), s.misses.saturating_sub(stopped)),
                         ];
-                        v.extend(s.swings_stopped_by.iter().map(|(k, n)| (k.clone(), *n)));
+                        // By name after the first two: a map's order differs
+                        // from run to run.
+                        let mut by: Vec<(String, u64)> = s
+                            .swings_stopped_by
+                            .iter()
+                            .map(|(k, n)| (k.clone(), *n))
+                            .collect();
+                        by.sort();
+                        v.extend(by);
                         v.retain(|(_, n)| *n > 0);
                         v
                     },
@@ -4148,7 +4195,12 @@ impl Engine {
                                 s.attacks_missed.saturating_sub(avoided),
                             ),
                         ];
-                        v.extend(s.avoided_by.iter().map(|(k, n)| (k.clone(), *n)));
+                        // By name after the first two: a map's order differs
+                        // from run to run.
+                        let mut by: Vec<(String, u64)> =
+                            s.avoided_by.iter().map(|(k, n)| (k.clone(), *n)).collect();
+                        by.sort();
+                        v.extend(by);
                         v.retain(|(_, n)| *n > 0);
                         v
                     },

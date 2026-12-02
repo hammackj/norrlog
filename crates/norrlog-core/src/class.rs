@@ -312,7 +312,7 @@ struct ClassTally {
 }
 
 /// Accumulates class evidence over time and answers "what are they now?".
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct ClassDetector {
     evidence: Vec<ClassEvidence>,
     /// Spell sets loaded, with the classes each names.

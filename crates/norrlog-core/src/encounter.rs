@@ -1245,7 +1245,9 @@ impl Encounter {
             .filter(|(_, s)| s.is_active())
             .map(|(k, s)| (k.as_str(), s))
             .collect();
-        v.sort_by_key(|(_, s)| std::cmp::Reverse(s.damage_done));
+        // Ties by key: healers and tanks often deal nothing, and among them
+        // the map's order, which differs from run to run, set the rows'.
+        v.sort_by(|a, b| b.1.damage_done.cmp(&a.1.damage_done).then(a.0.cmp(b.0)));
         v
     }
 
@@ -1492,6 +1494,7 @@ impl Encounter {
 ///
 /// Feed it parsed entries in timestamp order; it yields each encounter as soon
 /// as the following activity proves the fight is over.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct EncounterTracker {
     player: String,
     idle_timeout: i64,

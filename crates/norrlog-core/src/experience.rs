@@ -218,7 +218,7 @@ pub struct AaPurchase {
 /// appears in the tally: on the second kill of a mob type the entry already
 /// exists, so presence would wrongly imply the kill was counted and the count
 /// would stall at one.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct LastKill {
     at: i64,
     mob: String,
@@ -226,7 +226,7 @@ struct LastKill {
 }
 
 /// What a class switch closed, in case it turns out not to have been one.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct Parked {
     record: LevelRecord,
     /// Whether the switch filed it among the completed records.
@@ -238,6 +238,7 @@ struct Parked {
 }
 
 /// Accumulates experience events and derives progression statistics.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct ExpTracker {
     current_level: Option<u32>,
     completed: Vec<LevelRecord>,
@@ -393,10 +394,13 @@ impl ExpTracker {
                 percent: *p,
             })
             .collect();
+        // Ties by name: a map's order differs from run to run, and zones
+        // with the same share swapped places between two reads of one log.
         v.sort_by(|a, b| {
             b.percent
                 .partial_cmp(&a.percent)
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.zone.cmp(&b.zone))
         });
         v
     }
@@ -667,7 +671,11 @@ impl ExpTracker {
             .into_iter()
             .filter(|p| !p.unlogged_ranks.is_empty())
             .collect();
-        v.sort_by_key(|p| std::cmp::Reverse(p.unlogged_cost_max));
+        v.sort_by(|a, b| {
+            b.unlogged_cost_max
+                .cmp(&a.unlogged_cost_max)
+                .then_with(|| a.ability.cmp(&b.ability))
+        });
         let bound = v.iter().map(|p| p.unlogged_cost_max).sum();
         (v, bound)
     }
@@ -711,7 +719,13 @@ impl ExpTracker {
                 }
             })
             .collect();
-        v.sort_by(|a, b| b.spent.cmp(&a.spent).then(b.last_seen.cmp(&a.last_seen)));
+        // Ties by name: the map's order differs from run to run.
+        v.sort_by(|a, b| {
+            b.spent
+                .cmp(&a.spent)
+                .then(b.last_seen.cmp(&a.last_seen))
+                .then_with(|| a.ability.cmp(&b.ability))
+        });
         v
     }
 
@@ -759,6 +773,7 @@ impl ExpTracker {
             b.aa_per_hour()
                 .partial_cmp(&a.aa_per_hour())
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.name.cmp(&b.name))
         });
         v
     }
@@ -1044,6 +1059,7 @@ impl ExpTracker {
             b.percent_per_hour()
                 .partial_cmp(&a.percent_per_hour())
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.name.cmp(&b.name))
         });
         v
     }
@@ -1061,6 +1077,7 @@ impl ExpTracker {
             b.percent_per_kill()
                 .partial_cmp(&a.percent_per_kill())
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.name.cmp(&b.name))
         });
         v
     }

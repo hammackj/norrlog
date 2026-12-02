@@ -1059,6 +1059,7 @@ fn melee_verb_alternation() -> String {
 
 /// Parses raw log lines. Holds the logging character's name so `You` can be
 /// resolved for display, and so self-referential lines are attributed correctly.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Parser {
     player: String,
 }

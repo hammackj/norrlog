@@ -9,12 +9,13 @@ authors.workspace = true
 norrlog-core = { path = "../norrlog-core" }
 norrlog-api = { path = "../norrlog-api" }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 anyhow = { workspace = true }
 time = { workspace = true }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "fs", "time", "sync", "signal", "process"] }
 axum = { version = "0.8.9", features = ["ws"] }
 sha2 = { workspace = true }
+flate2 = { workspace = true }
 libc = "0.2"
 memchr = "2"
 regex = { workspace = true }

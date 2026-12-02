@@ -405,7 +405,7 @@ pub struct CostComponent {
 }
 
 /// A combine awaiting the skill-up that would name its tradeskill.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct PendingCraft {
     at: i64,
     item: String,
@@ -494,7 +494,7 @@ pub struct ConsumedBy {
 ///
 /// The mirror of `PendingCraft`, for the success ordering: the point is
 /// announced first, so it has to wait for the combine line to name the item.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct PendingUp {
     at: i64,
     skill: String,
@@ -503,7 +503,7 @@ struct PendingUp {
 }
 
 /// Accumulates tradeskill activity.
-#[derive(Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct TradeskillTracker {
     skills: HashMap<String, SkillProgress>,
     crafts: HashMap<String, CraftRecord>,
@@ -521,6 +521,7 @@ pub struct TradeskillTracker {
     prices: HashMap<String, ItemPrice>,
     /// (item key, merchant key) -> that merchant's price, so "where do I buy
     /// this" survives alongside "what does it cost".
+    #[serde(with = "crate::statics::pairs")]
     vendors: HashMap<(String, String), VendorPrice>,
     /// Counts combines, so one combine's several `Consumed` lines are one.
     craft_seq: u64,
@@ -536,7 +537,9 @@ pub struct TradeskillTracker {
     /// Components announced before the combine that ate them — the success
     /// ordering — waiting for it to be named: (second, component key, qty).
     pending_components: Vec<(i64, String, u64)>,
-    /// Recipes known independently of the log.
+    /// Recipes known independently of the log. Built in, so a checkpoint
+    /// leaves it out and takes the embedded one back.
+    #[serde(skip, default = "RecipeBook::embedded")]
     book: &'static RecipeBook,
 }
 

@@ -18,6 +18,7 @@ mod collect;
 
 mod bundle;
 mod catchup;
+mod checkpoint;
 mod dumps;
 mod engine;
 mod itemdb;
@@ -399,6 +400,8 @@ fn main() -> anyhow::Result<()> {
     // Before the runtime exists, so that nothing closed here is one of its.
     #[cfg(unix)]
     close_inherited_fds();
+    // Which build this is, before a rebuild can land on the executable.
+    checkpoint::note_build();
     // Arguments first: `--help` or a bad one exits before anything below
     // resolves a path, and with it moves an old config directory.
     let cfg = parse_args();
@@ -732,6 +735,12 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         events.clone(),
         history.clone(),
         Arc::clone(&life),
+        Some(checkpoint::Reading {
+            log: log_path.clone(),
+            player: player.clone(),
+            game,
+            game_dir: cfg.game_dir.clone(),
+        }),
     );
     if let Some(secs) = cfg.idle_exit {
         crate::server::spawn_idle_exit(Arc::clone(&life), secs);
@@ -1417,6 +1426,7 @@ fn spawn_follower_since(
     events: broadcast::Sender<norrlog_api::Event>,
     store: Option<Arc<Mutex<store::Store>>>,
     life: Arc<crate::server::Life>,
+    reading: Option<checkpoint::Reading>,
 ) {
     std::thread::spawn(move || {
         // EverQuest creates the log at `/log on`, so a chosen log that is not
@@ -1443,9 +1453,17 @@ fn spawn_follower_since(
         });
         // Only a log read from its start may replace what is stored for it.
         let whole = cutoff.is_none();
+        // A checkpoint stands for the whole log, so a window never uses or
+        // writes one.
+        let saving = reading
+            .filter(|_| whole)
+            .and_then(|r| Some((checkpoint::path_for(&path)?, r)));
         let opened = match cutoff {
             Some(c) => tail::Follower::open_since(&path, c),
-            None => tail::Follower::open(&path),
+            None => saving
+                .as_ref()
+                .and_then(|(at, r)| resume(&engine, at, r, &path))
+                .map_or_else(|| tail::Follower::open(&path), Ok),
         };
         let mut follower = match opened {
             Ok(f) => f,
@@ -1487,9 +1505,17 @@ fn spawn_follower_since(
         if let Some(st) = &store {
             let _ = flush_history(&engine, st, &path, whole.then(|| follower.mark()));
         }
+        let mut saved_at = None;
+        if let Some((at, r)) = &saving {
+            if backlog > 0 {
+                save_checkpoint(&engine, at, r, follower.mark());
+            }
+            saved_at = Some(follower.position());
+        }
 
         // Follow.
         let mut last_flush = std::time::Instant::now();
+        let mut last_checkpoint = std::time::Instant::now();
         loop {
             std::thread::sleep(tail::POLL_INTERVAL);
             {
@@ -1515,7 +1541,102 @@ fn spawn_follower_since(
                     let _ = flush_history(&engine, st, &path, whole.then(|| follower.mark()));
                 }
             }
+            if let Some((at, r)) = &saving {
+                if last_checkpoint.elapsed() >= CHECKPOINT_INTERVAL {
+                    last_checkpoint = std::time::Instant::now();
+                    if saved_at != Some(follower.position()) {
+                        save_checkpoint(&engine, at, r, follower.mark());
+                        saved_at = Some(follower.position());
+                    }
+                }
+            }
         }
+    });
+}
+
+/// How often a log being followed is checkpointed, when anything has been
+/// read since: a start after a crash reads at most this much again.
+const CHECKPOINT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Load the checkpoint for `log` into `engine` and open the log where it
+/// stopped, when there is one that still holds; `None` reads the log whole.
+fn resume(
+    engine: &Arc<Mutex<Engine>>,
+    at: &Path,
+    reading: &checkpoint::Reading,
+    log: &Path,
+) -> Option<tail::Follower> {
+    let started = std::time::Instant::now();
+    let (mark, saved) = match checkpoint::load(at, &reading.key(), log) {
+        Ok(v) => v,
+        Err(why) => {
+            eprintln!("[norrlogd] checkpoint: not used ({why}); reading the whole log");
+            return None;
+        }
+    };
+    match tail::Follower::open_at(log, &mark) {
+        Ok(Some(f)) => {
+            engine.locked("engine").adopt(saved);
+            eprintln!(
+                "[norrlogd] checkpoint: resumed {:.1} MB into the log in {:.2}s; reading on from there",
+                mark.bytes as f64 / 1e6,
+                started.elapsed().as_secs_f64()
+            );
+            Some(f)
+        }
+        Ok(None) => {
+            eprintln!(
+                "[norrlogd] checkpoint: the log changed while it loaded; reading the whole log"
+            );
+            None
+        }
+        Err(e) => {
+            eprintln!("[norrlogd] checkpoint: could not open the log at its mark ({e}); reading the whole log");
+            None
+        }
+    }
+}
+
+/// Checkpoint `engine` as read to `mark`. The state is taken under the lock,
+/// which is the short part; compressing and writing happen on a thread of
+/// their own. One write at a time: a save asked for while one is still
+/// going is skipped, and the next interval catches up.
+fn save_checkpoint(
+    engine: &Arc<Mutex<Engine>>,
+    at: &Path,
+    reading: &checkpoint::Reading,
+    mark: tail::Mark,
+) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static WRITING: AtomicBool = AtomicBool::new(false);
+    if WRITING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let started = std::time::Instant::now();
+    let encoded = checkpoint::encode(&engine.locked("engine"));
+    let held = started.elapsed();
+    let encoded = match encoded {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[norrlogd] checkpoint: could not save ({e})");
+            WRITING.store(false, Ordering::Release);
+            return;
+        }
+    };
+    let key = reading.key();
+    let at = at.to_path_buf();
+    std::thread::spawn(move || {
+        match checkpoint::write(&at, &key, mark, &encoded) {
+            Ok(bytes) => eprintln!(
+                "[norrlogd] checkpoint: saved {:.1} MB at {:.1} MB into the log (engine held {:.2}s, {:.2}s in all)",
+                bytes as f64 / 1e6,
+                mark.bytes as f64 / 1e6,
+                held.as_secs_f64(),
+                started.elapsed().as_secs_f64()
+            ),
+            Err(e) => eprintln!("[norrlogd] checkpoint: could not save ({e})"),
+        }
+        WRITING.store(false, Ordering::Release);
     });
 }
 

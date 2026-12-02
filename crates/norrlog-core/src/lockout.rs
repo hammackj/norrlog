@@ -287,7 +287,7 @@ pub fn week_start(now: i64) -> i64 {
 }
 
 /// Accumulates boss kills and answers lockout questions.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct LockoutTracker {
     kills: Vec<BossKill>,
     /// When each [`VOID_CURRENCY`] grant arrived.

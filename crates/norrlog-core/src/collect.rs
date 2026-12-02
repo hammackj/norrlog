@@ -11,7 +11,7 @@ use crate::event::{Actor, Event, LogEntry};
 use crate::feed::{Context, Observer};
 
 /// What consider lines say about one creature, folded across a log.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct Considered {
     /// As first printed, article and all.
     pub name: String,
@@ -50,7 +50,7 @@ impl Considered {
 /// the client stamps both in the same second. A raid line arriving with
 /// anything in between, or a second later, is left unattributed and counted,
 /// because guessing here means marking the wrong creature a raid target.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ConsiderCollector {
     /// Keyed on the lower-cased name, article stripped, which is the filing
     /// convention everything else here uses.
@@ -227,7 +227,7 @@ mod tests {
 }
 
 /// What a faction adjustment was for: a creature killed, or something handed in.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FactionCause {
     /// Killed in a place. The zone is part of the key, not decoration: an orc
     /// centurion in West Commonlands moves Freeport's factions and one in
@@ -245,7 +245,7 @@ pub enum FactionCause {
 }
 
 /// One faction moved by one cause, and by how much.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct FactionMoves {
     /// Every distinct adjustment seen, and how often.
     ///
@@ -298,14 +298,17 @@ impl FactionMoves {
 /// keeps the two apart: a hand-in made in the middle of a fight would
 /// otherwise collect the fight's faction, and did — the Wind Rune turn-ins
 /// sit among Crushbone kills.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct FactionCollector {
+    #[serde(with = "crate::statics::pairs")]
     moves: BTreeMap<(FactionCause, String), FactionMoves>,
     /// Names as first printed, for keys that are lower-cased.
     display: BTreeMap<String, String>,
     zone_display: BTreeMap<String, String>,
     /// Hand-ins seen, and how many items went across, keyed as the cause is.
+    #[serde(with = "crate::statics::pairs")]
     pub offered: BTreeMap<(String, String), u64>,
+    #[serde(with = "crate::statics::pairs")]
     pub handins: BTreeMap<(String, String), u64>,
     /// The burst being read right now.
     burst: Vec<(String, i64)>,
@@ -324,7 +327,7 @@ pub struct FactionCollector {
     pub unattributed: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct Pending {
     lines: Vec<(String, i64)>,
     /// Entries seen since the burst closed.
@@ -750,7 +753,7 @@ mod faction_capped_tests {
 }
 
 /// One player character named by `/who`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct Player {
     pub name: String,
     /// 0 when not stated, which is what `[ANONYMOUS]` means.
@@ -801,7 +804,7 @@ pub fn file_npc_damage(
 ///
 /// Anonymous entries count. Somebody hiding their level is exactly as much a
 /// person as somebody who is not, and it is personhood the roster is for.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct PlayerCollector {
     seen: BTreeMap<String, Player>,
     pub rows: u64,
@@ -868,7 +871,7 @@ impl Observer for PlayerCollector {
 /// `You have become better at Baking! (21)` is the client stating a number it
 /// otherwise only shows in a window. The highest is kept because a skill only
 /// goes up: a lower reading is an older one, not a disagreement.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct SkillCollector {
     best: BTreeMap<String, u32>,
     pub rises: u64,
@@ -991,7 +994,7 @@ mod skill_tests {
 }
 
 /// What kind of thing a marker stands on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkerKind {
     /// Something you can hail. Recorded from `You say, 'Hail, X'`.
     Npc,
@@ -1040,7 +1043,7 @@ impl MarkerKind {
 }
 
 /// One position somebody walked to and wrote down.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq)]
 pub struct Marker {
     pub name: String,
     pub kind: MarkerKind,
@@ -1128,7 +1131,7 @@ pub struct Marker {
 /// That line is worth more than the markers, and is collected separately: a
 /// shortname is what a map file is called, a zone name is what a player calls
 /// the place, and nothing in the client states the pairing.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct MarkerCollector {
     markers: Vec<Marker>,
     /// Zone name to shortname, learned from `/who`.
@@ -1138,7 +1141,7 @@ pub struct MarkerCollector {
     pub blocks_without_a_position: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct Open {
     role: String,
     seen: usize,
@@ -1685,6 +1688,7 @@ mod marker_tests {
 /// before dying. It is keyed on where you were, so a zone change ends every
 /// fight in the old zone — anything still accumulating there was left alive
 /// and its partial damage is a floor for nothing.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct CombatCollector {
     player: String,
     drops: crate::drops::DropTracker,
@@ -1901,6 +1905,7 @@ impl Observer for CombatCollector {
 /// A merchant does not say where they are. The zone comes from the feed's
 /// context, which is what the daemon does with `current_zone` — where you are
 /// standing is where the merchant is.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct TradeCollector {
     trades: crate::tradeskill::TradeskillTracker,
     game: crate::game::Game,
@@ -2009,6 +2014,7 @@ impl Observer for TradeCollector {
 ///
 /// Chat on any other channel is player conversation and would be noise —
 /// only `say` is read.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct QuestCollector {
     tasks: crate::task::TaskTracker,
     sky: crate::skyquest::SkyTracker,
@@ -2370,7 +2376,7 @@ pub const SPOT_WINDOW: i64 = 10;
 ///
 /// See [`CreatureSpot`]. The rule is one line long and the reason it is not
 /// shorter is [`SPOT_WINDOW`].
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct SpotCollector {
     spots: Vec<CreatureSpot>,
     /// The last death, waiting for a `/loc` to describe it.
@@ -2564,7 +2570,7 @@ mod spot_tests {
 /// Keyed on the zone's display name, which is what [`crate::zone::Zone`]
 /// settles — a zone announced as `Everfrost Peaks` and as
 /// `Everfrost Peaks - Group` is one place to forage in.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct ZoneForage {
     /// As the client printed it, and how many times.
     pub found: BTreeMap<String, u64>,
@@ -2606,7 +2612,7 @@ impl ZoneForage {
 /// [`Self::homeless`] rather than filed under a guess. That happens when a
 /// log begins mid-session, which is routine — the client announces the zone
 /// on arrival, not on `/log on`.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ForageCollector {
     zones: BTreeMap<String, ZoneForage>,
     /// Attempts that arrived before any zone was announced.
@@ -2903,7 +2909,9 @@ mod combat_tests {
 /// the parser files both as [`Event::CoinLoot`], and either way it is coin
 /// off something you killed. `Spent` is merchant purchases, kept apart so
 /// the income figures are what came in, not a net.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub enum CoinKind {
     Corpse,
     AutoSold,
@@ -2939,7 +2947,7 @@ impl CoinKind {
 }
 
 /// One day's coin of one kind in one zone.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CoinTotal {
     pub copper: u64,
     pub times: u64,
@@ -2960,8 +2968,9 @@ pub fn log_day(ts: i64) -> i64 {
 ///
 /// Coin arriving before any zone was announced is filed under an empty zone
 /// rather than dropped: it is still coin you made.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct CoinCollector {
+    #[serde(with = "crate::statics::pairs")]
     totals: BTreeMap<(i64, String, CoinKind), CoinTotal>,
     /// Every coin moved, oldest first: what a session's split and a
     /// per-hour rate over any window are computed from.

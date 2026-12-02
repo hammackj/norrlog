@@ -157,7 +157,7 @@ pub struct ClassLevelReport {
 }
 
 /// Tracks each class's level independently.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct ClassLevelTracker {
     levels: HashMap<Class, (u32, LevelSource, i64)>,
     /// The most recent level-up, whichever class earned it.

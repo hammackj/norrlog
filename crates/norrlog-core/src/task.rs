@@ -203,7 +203,7 @@ pub fn seed_definitions() -> Vec<TaskDef> {
 }
 
 /// Accumulates task activity, dialogue and achievements.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct TaskTracker {
     tasks: HashMap<String, TaskRecord>,
     achievements: Vec<Achievement>,

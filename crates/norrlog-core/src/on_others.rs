@@ -53,7 +53,7 @@ pub const SAMPLES: usize = 5;
 /// How long a worn-off row stays on screen, unless recast first.
 pub const WORN_SHOW: i64 = 10;
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct Span {
     target: String,
     spell: String,
@@ -110,7 +110,7 @@ pub struct OnOther {
     pub samples: u32,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone)]
 pub struct OnOthers {
     spans: Vec<Span>,
     /// How long each spell (by base name, lowercased) ran from landing to

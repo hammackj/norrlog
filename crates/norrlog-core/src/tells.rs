@@ -62,7 +62,7 @@ pub struct TellReport {
 }
 
 /// Threads tells by correspondent.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct TellTracker {
     /// Lowercased name to the conversation with them.
     threads: HashMap<String, Conversation>,

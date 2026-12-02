@@ -156,8 +156,9 @@ pub const EXTERNALS: &[External] = &[
 pub const EXTERNAL_STALE: i64 = 600;
 
 /// The last cast of each [`EXTERNALS`] effect seen, and by whom.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ExternalCasts {
+    #[serde(deserialize_with = "crate::statics::key_map")]
     last: HashMap<&'static str, (i64, String)>,
 }
 
@@ -237,7 +238,7 @@ pub fn buff_matches(name: &str, buff: &str) -> bool {
 }
 
 /// When a timer comes back.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 struct Track {
     /// The ability last used on it, as written, rank and all.
     name: String,
@@ -268,7 +269,7 @@ pub struct CooldownState {
 }
 
 /// Your abilities' timers, keyed by [`ability_key`].
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct Cooldowns {
     /// Keyed by [`Cooldowns::key`]: the timer, or the ability's line.
     tracks: HashMap<String, Track>,
@@ -439,7 +440,7 @@ pub struct SongState {
 }
 
 /// The songs you have sung, newest use of each.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct Melody {
     sung: Vec<(String, i64, Option<i64>)>,
 }

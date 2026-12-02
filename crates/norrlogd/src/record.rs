@@ -108,6 +108,7 @@ pub fn kind_of(word: &str) -> &'static str {
 }
 
 /// The seven collectors the engine drives alongside its own trackers.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Record {
     consider: ConsiderCollector,
     forage: ForageCollector,

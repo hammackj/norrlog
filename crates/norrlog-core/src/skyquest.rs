@@ -215,7 +215,7 @@ pub struct GiverLine {
 }
 
 /// Tracks Sky quest progress from loot and say-channel chat.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct SkyTracker {
     defs: Vec<SkyQuestDef>,
     /// Lowercased item name to times looted.

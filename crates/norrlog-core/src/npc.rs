@@ -90,7 +90,7 @@ pub struct NpcReport {
 }
 
 /// Records interactions with quest-giving NPCs.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct NpcTracker {
     npcs: HashMap<String, NpcRecord>,
     /// The NPC most recently hailed or spoken to, so your own keywords and a

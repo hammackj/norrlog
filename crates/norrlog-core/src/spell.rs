@@ -839,7 +839,7 @@ impl SpellDb {
 
 /// A cast we have seen recently, used to disambiguate the landing text that
 /// follows it.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct RecentCast {
     timestamp: i64,
     spell_name: String,
@@ -861,7 +861,7 @@ pub enum BuffMark {
 }
 
 /// A buff currently believed to be active.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct ActiveBuff {
     pub spell_id: u32,
     pub name: String,
@@ -972,7 +972,11 @@ const AURA_MAX_INTERVAL: i64 = 45;
 /// 4. **Shared name** — all candidates are ranks of one spell, so the name is
 ///    certain even though the rank is not.
 /// 5. **Fallback** — lowest spell id, reported with low confidence.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct SpellResolver {
+    /// The spell files, read at start; a checkpoint leaves them out and the
+    /// restored resolver is handed the database loaded now.
+    #[serde(skip, default = "SpellDb::empty")]
     db: SpellDb,
     /// Casts started by the logging character, newest last.
     recent_casts: Vec<RecentCast>,
@@ -1009,6 +1013,12 @@ pub struct SpellResolver {
 }
 
 impl SpellResolver {
+    /// Trade spell databases with `other`: a resolver read back from a
+    /// checkpoint has none, and takes the one loaded at start.
+    pub fn swap_db(&mut self, other: &mut SpellResolver) {
+        std::mem::swap(&mut self.db, &mut other.db);
+    }
+
     pub fn new(db: SpellDb, level: u32) -> Self {
         SpellResolver {
             db,

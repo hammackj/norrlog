@@ -130,7 +130,7 @@ pub struct AaReport {
 }
 
 /// Accumulates `/alt list` dumps and matches them against purchases.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct AaCatalog {
     /// Ability id to (name, ranks).
     known: HashMap<u32, (String, Vec<AaRank>)>,

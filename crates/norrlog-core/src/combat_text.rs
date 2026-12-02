@@ -42,7 +42,7 @@ pub struct CombatText {
 }
 
 /// The newest numbers, oldest first.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct CombatTexts {
     seq: u64,
     recent: VecDeque<CombatText>,

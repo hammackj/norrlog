@@ -150,7 +150,7 @@ pub struct DropPlace {
 }
 
 /// A creature-and-item in one place: what a count now belongs to.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(serde::Serialize, Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct PlaceKey {
     npc: String,
     zone: String,
@@ -158,12 +158,36 @@ struct PlaceKey {
     difficulty: u8,
 }
 
-#[derive(Debug, Clone, Default)]
+/// A [`PlaceKey`] as a checkpoint holds it, with `mode` owned: read through
+/// this so the key keeps its `'static` mode without the deserializer having
+/// to outlive the program.
+#[derive(serde::Deserialize)]
+struct PlaceKeyRead {
+    npc: String,
+    zone: String,
+    mode: String,
+    difficulty: u8,
+}
+
+impl<'de> serde::Deserialize<'de> for PlaceKey {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let k = PlaceKeyRead::deserialize(d)?;
+        Ok(PlaceKey {
+            npc: k.npc,
+            zone: k.zone,
+            mode: crate::statics::intern(&k.mode),
+            difficulty: k.difficulty,
+        })
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 struct Sighting {
     npc: String,
     zones: std::collections::BTreeSet<String>,
     /// Per place, keyed the way `PlaceKey` is: counts that add up to
     /// `looted` and `quantity` rather than sitting beside them.
+    #[serde(with = "crate::statics::pairs")]
     places: std::collections::BTreeMap<PlaceKey, (u64, u64)>,
     looted: u64,
     left: u64,
@@ -174,7 +198,7 @@ struct Sighting {
 }
 
 /// Accumulates drop observations.
-#[derive(Debug, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
 pub struct DropTracker {
     game: Game,
     /// ungraded item key -> npc key -> sighting.

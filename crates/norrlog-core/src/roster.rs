@@ -54,7 +54,7 @@ impl Role {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Seen {
     who: bool,
     mercenary: bool,
@@ -62,7 +62,7 @@ struct Seen {
 }
 
 /// Every name the log has said something about, keyed lowercase.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct Roster {
     seen: HashMap<String, Seen>,
 }

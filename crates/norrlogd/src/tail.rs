@@ -73,7 +73,7 @@ fn at_path(path: &Path) -> Option<(u64, Ident)> {
 /// count is what was actually consumed, and it carries the file's identity
 /// and a fingerprint of what was read: a log counts as read only when all
 /// three still hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Mark {
     pub bytes: u64,
     pub ident: Ident,
@@ -126,6 +126,22 @@ impl Mark {
             ident,
             print,
         }
+    }
+
+    /// Whether the file at `path` is the one this mark was taken of, with
+    /// the part read unchanged: the same file, at least as long, the same
+    /// contents at the ends of what was read. A log that has only grown.
+    pub fn is_start_of(&self, path: &Path) -> bool {
+        let Ok(mut file) = File::open(path) else {
+            return false;
+        };
+        let Ok(len) = file.metadata().map(|m| m.len()) else {
+            return false;
+        };
+        self.print.is_some()
+            && len >= self.bytes
+            && ident(&file) == self.ident
+            && fingerprint(&mut file, self.bytes).ok() == self.print
     }
 
     /// Whether `file`, `len` bytes long, is exactly what this mark says was
@@ -182,6 +198,28 @@ impl Follower {
             position: 0,
             ident,
         })
+    }
+
+    /// Open where `mark` says reading stopped, for a log read that far
+    /// before. `None` when the file there is no longer the one the mark was
+    /// taken of, or is shorter: checked on the handle that will be read, so
+    /// a file swapped in between the check and the open is not mistaken for
+    /// the old one.
+    pub fn open_at(path: impl Into<PathBuf>, mark: &Mark) -> anyhow::Result<Option<Follower>> {
+        let mut f = Follower::open(path)?;
+        let len = f.reader.get_ref().metadata()?.len();
+        let file = f.reader.get_mut();
+        let same = mark.print.is_some()
+            && len >= mark.bytes
+            && ident(file) == mark.ident
+            && fingerprint(file, mark.bytes).ok() == mark.print;
+        if !same {
+            return Ok(None);
+        }
+        f.reader.get_mut().seek(SeekFrom::Start(mark.bytes))?;
+        f.reader = BufReader::with_capacity(1 << 20, f.reader.into_inner());
+        f.position = mark.bytes;
+        Ok(Some(f))
     }
 
     /// Open, skipping everything written before `cutoff`.

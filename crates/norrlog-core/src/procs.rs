@@ -48,7 +48,7 @@ pub enum ProcKind {
 }
 
 /// One proc the spell file knows about, before anything has been seen of it.
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct Known {
     /// The name as the client writes it, rank stripped.
     name: String,
@@ -65,7 +65,7 @@ struct Known {
 }
 
 /// Which spells are procs, and what grants them.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ProcRegistry {
     /// Keyed by lowercased base name, which is what the log can be matched on:
     /// the cast line carries the rank ("Puma Maw II") and the effect table
@@ -143,7 +143,7 @@ impl ProcRegistry {
 }
 
 /// What has actually been seen of one proc.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Seen {
     count: u64,
     damage: u64,
@@ -163,7 +163,7 @@ impl Seen {
 }
 
 /// Counts procs as they fire.
-#[derive(Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ProcTracker {
     registry: ProcRegistry,
     /// Keyed by lowercased base proc name.

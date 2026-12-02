@@ -39,6 +39,7 @@ pub mod recipe;
 pub mod roster;
 pub mod skyquest;
 pub mod spell;
+pub mod statics;
 pub mod task;
 pub mod tells;
 pub mod tradeskill;

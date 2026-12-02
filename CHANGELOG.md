@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Startup reads only what is new.** The daemon checkpoints what it has
+  read of the followed log (after the first read, then every 10 minutes
+  while following) and the next start loads it and reads on from there:
+  a 12-million-line log that took 100 s to start on now loads in under a
+  second. A checkpoint is used only by the build that wrote it, for the
+  same log grown (not rotated, cut or rewritten), and with the same spell
+  files and marks, classes, modules and quest settings; otherwise the log
+  is read whole as before and a new one is written. They live in
+  `checkpoints/` in the data directory, about 12 MB each, and are safe to
+  delete. A read limited by `--since` neither uses nor writes one.
+- Lists that tied used to come out in a different order from one start
+  to the next (zones in a level's experience, AA purchases, the best
+  zones and creatures, the meter's rows, avoided and stopped swings);
+  ties now sort by name.
 - **Settings opens from File → Settings…** in the header instead of the
   tab bar, and is split into sections: General, Display, Overlay, Classes,
   Export and Daemon log. Close goes back to the tab it was opened from.
