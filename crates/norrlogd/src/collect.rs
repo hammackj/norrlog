@@ -3,8 +3,8 @@
 //! store that eqdb and eqldb import from.
 //!
 //! The helper holds the privilege to see traffic, not the daemon (see
-//! `norrlog_wire::live`). It is looked for at `$NORRLOG_SNIFF`, then where the
-//! collector's `install-sniffer.sh` puts it
+//! `norrlog_wire::live`). It is looked for at `$NORRLOG_SNIFF`, then where
+//! `packaging/install-sniffer.sh` puts it
 //! (`~/.local/libexec/norrlog-collector/norrlog-sniff`), then beside this
 //! program. Until one runs, the state says why and this tries again every 15
 //! seconds, so installing it takes effect without a restart. Live capture is
@@ -25,8 +25,8 @@
 //! the store it holds guild chat and other players' names: it stays on this
 //! machine.
 //!
-//! The store, the captures and the two switches are where the standalone
-//! collector app keeps them, so the two agree while both exist. A panic while
+//! The store, the captures and the two switches stay where the standalone
+//! collector app, which this replaced, kept them, so nothing moved. A panic while
 //! decoding one packet (a layout the game changed under us) is caught, logged
 //! once, and the packet skipped: collection must never take the parser down.
 
@@ -236,7 +236,7 @@ impl Collector {
 
 // ---- the switches -------------------------------------------------------
 
-/// The standalone collector's `settings.json`, which holds the switches.
+/// The switches' `settings.json`, where the standalone collector kept them.
 fn settings_path() -> Option<PathBuf> {
     let abs = |k: &str| {
         std::env::var_os(k)
@@ -526,7 +526,7 @@ fn run(c: &Collector, game: &impl Fn() -> Option<Game>, s: &mut Session) -> Coll
     use std::process::{Command, Stdio};
     let mut base = CollectState::default();
     let Some(helper) = find_helper() else {
-        base.why = "The capture helper, norrlog-sniff, is not installed. Run the collector's \
+        base.why = "The capture helper, norrlog-sniff, is not installed. Run Norrlog's \
                     packaging/install-sniffer.sh once (it asks for sudo to let the helper see \
                     traffic); it is picked up by itself."
             .into();

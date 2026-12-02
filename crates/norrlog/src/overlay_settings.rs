@@ -34,7 +34,7 @@ pub const PANELS: &[(&str, &str)] = &[
     ("motes", "Motes this session"),
     ("sky", "Plane of Sky turn-ins"),
     ("collect", "Quest items in this zone (quest lines)"),
-    ("apps", "Other apps (the eqldb collector's prompt)"),
+    ("apps", "Other apps' panels"),
     ("charm", "Charm"),
 ];
 

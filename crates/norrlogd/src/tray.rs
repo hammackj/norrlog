@@ -27,7 +27,6 @@ struct DaemonTray {
     here: Option<String>,
     clients: usize,
     parser: Option<Launch>,
-    collector: Option<PathBuf>,
 }
 
 /// How to start the parser app: its desktop entry, by id.
@@ -156,20 +155,6 @@ impl ksni::Tray for DaemonTray {
                 .into(),
             );
         }
-        if let Some(c) = &self.collector {
-            let c = c.clone();
-            let port = self.port().to_string();
-            m.push(
-                StandardItem {
-                    label: "Open the collector".into(),
-                    activate: Box::new(move |_: &mut Self| {
-                        run(&c.to_string_lossy(), &["--port", &port]);
-                    }),
-                    ..Default::default()
-                }
-                .into(),
-            );
-        }
         let url = self.overlay_url();
         m.push(
             StandardItem {
@@ -277,40 +262,10 @@ fn desktop_entry(id: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// The program a desktop entry runs: the first word of its `Exec=`, with
-/// field codes and quotes dropped. Enough for the entries the install scripts
-/// write, which name one launcher by its full path.
-fn exec_of(entry: &str) -> Option<PathBuf> {
-    let line = entry.lines().find_map(|l| l.strip_prefix("Exec="))?;
-    let first = line.split_whitespace().next()?.trim_matches('"');
-    (!first.is_empty() && !first.starts_with('%')).then(|| PathBuf::from(first))
-}
-
 /// The parser's desktop entry, if one is installed.
 fn find_parser() -> Option<Launch> {
     let id = "eqlparser";
     desktop_entry(id).map(|_| Launch { id: id.into() })
-}
-
-/// The collector: `EQLDB_COLLECTOR`, else `eqldb-collector` on the PATH,
-/// else whatever its installed desktop entry runs. Run as a program rather
-/// than through `gtk-launch` so it can be told which port this daemon is on.
-fn find_collector() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("EQLDB_COLLECTOR")
-        .map(PathBuf::from)
-        .filter(|p| p.is_file())
-    {
-        return Some(p);
-    }
-    let on_path = std::env::var_os("PATH").and_then(|path| {
-        std::env::split_paths(&path)
-            .map(|d| d.join("eqldb-collector"))
-            .find(|p| p.is_file())
-    });
-    on_path.or_else(|| {
-        let entry = std::fs::read_to_string(desktop_entry("eqldb-collector")?).ok()?;
-        exec_of(&entry).filter(|p| p.is_file())
-    })
 }
 
 /// The Norrlog icon at the sizes trays draw, built in: a tray host uses
@@ -353,7 +308,6 @@ pub fn spawn(life: Arc<Life>, zone: Zone) {
         here: zone(),
         life: Arc::clone(&life),
         parser: find_parser(),
-        collector: find_collector(),
     };
     tokio::spawn(async move {
         use ksni::TrayMethods;
@@ -384,17 +338,6 @@ pub fn spawn(life: Arc<Life>, zone: Zone) {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn the_program_a_desktop_entry_runs() {
-        let e = "[Desktop Entry]\nName=x\nExec=/opt/x/launch.sh %U\nIcon=x\n";
-        assert_eq!(super::exec_of(e), Some("/opt/x/launch.sh".into()));
-        assert_eq!(
-            super::exec_of("Exec=\"/opt/y/run\" --flag"),
-            Some("/opt/y/run".into())
-        );
-        assert_eq!(super::exec_of("Name=nothing to run"), None);
-    }
-
     #[test]
     fn the_built_in_icons_decode_at_every_size() {
         let icons = super::icons();

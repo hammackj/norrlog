@@ -158,7 +158,7 @@ OPTIONS:
                        encounters, not a lifetime of them. Durable history in
                        the database is unaffected.
     --shots <dir>      The client's Screenshots folder, reported in /api/hello
-                       for the eqldb collector. Defaults to $NORRLOG_SHOTS_DIR,
+                       for other apps. Defaults to $NORRLOG_SHOTS_DIR,
                        else <game-dir>/Screenshots. This daemon reads none of
                        it: --no-shots, --ocr, --no-archive, --archive-dry-run
                        and --backlog are accepted and ignored.
@@ -175,8 +175,8 @@ OPTIONS:
     --bundle-out <file>
                        Parse, build the contribution bundle, print what
                        sending it would do to the site, write it here and
-                       exit. Follows nothing and opens no port. Sending is
-                       the eqldb collector's job.
+                       exit. Follows nothing and opens no port. This daemon
+                       never sends it.
 
                        Reads *every* log it is given, not the newest: pass
                        --log more than once, or --logs-dir on its own to read
@@ -222,7 +222,7 @@ ENDPOINTS:
     /api/pickups       What you picked up since ?since= (log clock; default an hour)
     /api/bags          What the followed character's inventory dumps hold
     /api/panels        Panels other apps put up for the overlay
-    /api/bundle        The contribution bundle itself, for the collector to send
+    /api/bundle        The contribution bundle itself, as --bundle-out writes it
     /overlay           The overlay (add to OBS as a Browser Source)
     /api/snapshot      Current state
     /api/encounters    Historical encounters (filter, search, paginate)
@@ -336,23 +336,21 @@ fn parse_args() -> Config {
                     }
                 }
             }
-            // Gone: screenshots are read and sent by the eqldb collector
-            // now. Still swallowed, with any argument, so a saved command
+            // Gone: nothing in Norrlog reads screenshots any more. Still
+            // swallowed, with any argument, so a saved command
             // line or launcher carrying one keeps working rather than dying
             // on an unknown flag.
             "--ocr" => {
                 let _ = args.next();
-                eprintln!("[norrlogd] --ocr is ignored: the eqldb collector reads screenshots");
+                eprintln!("[norrlogd] --ocr is ignored: Norrlog does not read screenshots");
             }
             "--no-shots" => {}
             "--no-archive" | "--archive-dry-run" | "--backlog" => {
-                eprintln!(
-                    "[norrlogd] {a} is ignored: the eqldb collector reads and files screenshots"
-                );
+                eprintln!("[norrlogd] {a} is ignored: Norrlog does not read or file screenshots");
             }
             "--send" => {
                 eprintln!(
-                    "[norrlogd] --send is gone: the eqldb collector sends bundles. \
+                    "[norrlogd] --send is gone: norrlogd does not send bundles. \
                      --bundle-out <file> still writes one."
                 );
                 std::process::exit(2);
@@ -811,8 +809,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 /// game installed.
 ///
 /// So this parses what you have, says what sending it would do, and writes
-/// it. Sending is the eqldb collector's job; a written bundle can be handed
-/// to somebody who runs one.
+/// it. This daemon never sends it; a written bundle can be handed to
+/// whoever files it with the site.
 ///
 /// # Every log, not the newest one
 ///

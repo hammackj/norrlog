@@ -31,6 +31,11 @@
   their icons. The tab is hidden unless the daemon says it collects. A list
   longer than it draws says it shows the newest 60 of how many, and the
   status reads "Reading the game's traffic" once anything has arrived.
+- **The standalone collector app is retired.** Norrlog's Collector tab and
+  norrlogd do its job; `packaging/install-sniffer.sh` moved here and
+  installs the capture helper where it always went. The tray's "Open the
+  collector" is gone, and the daemon's help and messages no longer say a
+  collector reads screenshots or sends bundles.
 - **Packet collection in the daemon** (`collect` builds only). The live
   packet reader moved from the collector app into norrlogd: it runs the
   norrlog-sniff helper, reads items, recipes, tasks and NPC locations as
