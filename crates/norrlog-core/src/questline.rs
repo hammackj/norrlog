@@ -323,6 +323,22 @@ pub fn kill_key(name: &str) -> String {
     n
 }
 
+/// What advanced loot hands you when someone else shares it out: "3
+/// Fossilized Kismet Imbued Silk were given to you." or "A Fallen Vah Shir
+/// Skull was given to you."
+fn given_to_you(msg: &str) -> Option<(&str, u64)> {
+    if let Some(rest) = msg.strip_suffix(" were given to you.") {
+        let (n, item) = rest.split_once(' ')?;
+        return Some((item, n.parse().ok()?));
+    }
+    let rest = msg.strip_suffix(" was given to you.")?;
+    let item = rest
+        .strip_prefix("A ")
+        .or_else(|| rest.strip_prefix("An "))
+        .unwrap_or(rest);
+    Some((item, 1))
+}
+
 /// An item's name as counted: lowercased, without a `+N` grade.
 pub fn item_key(name: &str) -> String {
     crate::drops::split_grade(name).0.trim().to_lowercase()
@@ -456,6 +472,10 @@ impl Evidence {
                 .or_else(|| fish.strip_prefix("an "))
                 .unwrap_or(fish);
             self.on_got(at, fish, 1);
+            return;
+        }
+        if let Some((item, n)) = given_to_you(msg) {
+            self.on_got(at, item, n);
             return;
         }
         let w = watched();
@@ -713,10 +733,17 @@ impl Eval<'_> {
             s.kind = "item".into();
             let k = item_key(item);
             let need = n.count as u64;
+            let heard = n.heard.as_ref().is_some_and(|h| {
+                self.ev
+                    .heard
+                    .contains(&h.trim().replace('`', "'").to_lowercase())
+            });
             let (have, why) = if covered {
                 (need, Some("used in what it makes".to_string()))
             } else if ticked {
                 (need, Some("ticked".to_string()))
+            } else if heard {
+                (need, Some("confirmed in the log".to_string()))
             } else if Self::of(&self.ev.gave, &k) >= need {
                 (need, Some("turned in".to_string()))
             } else {

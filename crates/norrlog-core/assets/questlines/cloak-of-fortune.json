@@ -40,7 +40,8 @@
    "title": "1. Beginner's Luck",
    "parts": [
     {
-     "title": "Say Interested to Abrexis Belvent, on the logs by the river in northwest Amaranth (1205, -570, -20)"
+     "title": "Say Interested to Abrexis Belvent, on the logs by the river in northwest Amaranth (1205, -570, -20)",
+     "heard": "You have been assigned the task 'Beginner's Luck'."
     },
     {
      "title": "Purified Clover Charm",
@@ -54,7 +55,7 @@
        "item": "Crumpled Hand-Scrawled Note",
        "get": "drop",
        "where": "Amaranth, Plane of Love",
-       "note": "The eighth member. Give it to Abrexis later."
+       "note": "Handed to you on the eighth member. Give it to Abrexis once the officers are dead, before going to Susannah."
       },
       {
        "kill": "a chance consortium officer",
@@ -84,7 +85,7 @@
              "where": "Amaranth, Plane of Love"
             },
             {
-             "item": "Fossilized Kismet Imbued Silks",
+             "item": "Fossilized Kismet Imbued Silk",
              "count": 32,
              "get": "drop",
              "where": "Amaranth, Plane of Love",
@@ -93,7 +94,9 @@
             {
              "item": "Spool of Gilded Thread",
              "get": "buy",
-             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+             "note": "The pricey one; sold only while you have this task.",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
             }
            ],
            "note": "Hand everything to Susannah Weinidle.",
@@ -107,7 +110,8 @@
              "get": "quest",
              "from": "Susannah Weinidle",
              "where": "Amaranth, Plane of Love",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Gilded Prayer Cloth!"
             },
             {
              "item": "Gilded Prayer Cloth",
@@ -150,7 +154,7 @@
                  "get": "buy"
                 },
                 {
-                 "item": "Fossilized Kismet Imbued Silks",
+                 "item": "Fossilized Kismet Imbued Silk",
                  "count": 16,
                  "get": "drop",
                  "where": "Amaranth, Plane of Love"
@@ -158,7 +162,8 @@
                ]
               },
               {
-               "item": "Prayer of Gilded Needle"
+               "item": "Prayer of Gilded Needle",
+               "heard": "You have learned the recipe Gilded Prayer Cloth!"
               }
              ]
             }
@@ -216,7 +221,7 @@
      "get": "quest",
      "from": "Abrexis Belvent",
      "where": "Amaranth, Plane of Love",
-     "note": "Hand him the note."
+     "note": "Hail him once the Purified Clover Charm is made."
     },
     {
      "item": "Drained Rusted Cloak of Fortune's Fool",
@@ -300,7 +305,8 @@
      ]
     },
     {
-     "title": "Say Wishbone to Susannah Weinidle"
+     "title": "Say Wishbone to Susannah Weinidle",
+     "heard": "You have been assigned the task 'Breaking Hearts'."
     },
     {
      "title": "Purified Wishbone Charm",
@@ -391,7 +397,9 @@
             {
              "item": "Sanctified Bouillon Cube",
              "get": "buy",
-             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+             "note": "The pricey one; sold only while you have this task.",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
             }
            ],
            "note": "Hand everything to Bracken Debrahd.",
@@ -405,7 +413,8 @@
              "get": "quest",
              "from": "Bracken Debrahd",
              "where": "Emberheart, Plane of Desire",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Sanctified Gravy!"
             },
             {
              "item": "Sanctified Gravy",
@@ -474,7 +483,8 @@
                "note": "Or from monkeys, rabbits, plants, brownies and red pandas."
               },
               {
-               "item": "Prayer of Broken Beads"
+               "item": "Prayer of Broken Beads",
+               "heard": "You have learned the recipe Sanctified Gravy!"
               }
              ]
             }
@@ -601,7 +611,8 @@
      ]
     },
     {
-     "title": "Say Investigate to Bracken Debrahd"
+     "title": "Say Investigate to Bracken Debrahd",
+     "heard": "You have been assigned the task 'Reel Big Fish'."
     },
     {
      "title": "Purified Lure Charm",
@@ -682,7 +693,9 @@
             {
              "item": "Bolt of Sunset Batting",
              "get": "buy",
-             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+             "note": "The pricey one; sold only while you have this task.",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
             }
            ],
            "note": "Hand everything to Zack Leboix.",
@@ -696,7 +709,8 @@
              "get": "quest",
              "from": "Zack Leboix",
              "where": "Avarice, Plane of Greed",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Crimson Cleaning Cloth!"
             },
             {
              "item": "Crimson Cleaning Cloth",
@@ -706,7 +720,8 @@
              },
              "parts": [
               {
-               "item": "Prayer of Crimson Nights"
+               "item": "Prayer of Crimson Nights",
+               "heard": "You have learned the recipe Crimson Cleaning Cloth!"
               },
               {
                "item": "Fossilized Kismet Fish Scale Sheet",
@@ -764,8 +779,30 @@
                ]
               },
               {
+               "item": "Fossilized Kismet Powder",
+               "make": {
+                "skill": "Blacksmithing",
+                "trivial": 135,
+                "in": "Forge",
+                "makes": 2
+               },
+               "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
+               "parts": [
+                {
+                 "item": "Smithy Hammer",
+                 "get": "buy",
+                 "tool": true
+                },
+                {
+                 "item": "Fossilized Kismet Ore",
+                 "get": "drop",
+                 "where": "the Favors of Fortune planes",
+                 "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
+                }
+               ]
+              },
+              {
                "item": "Purified Detergent",
-               "count": 2,
                "get": "buy",
                "from": "a melancholic merchandiser",
                "where": "Amaranth, Plane of Love"
@@ -777,29 +814,6 @@
                "where": "Amaranth, Plane of Love"
               }
              ]
-            },
-            {
-             "item": "Fossilized Kismet Powder",
-             "make": {
-              "skill": "Blacksmithing",
-              "trivial": 135,
-              "in": "Forge",
-              "makes": 2
-             },
-             "note": "Recipe in Demiplanar Delight: Mastering Metallurgy.",
-             "parts": [
-              {
-               "item": "Smithy Hammer",
-               "get": "buy",
-               "tool": true
-              },
-              {
-               "item": "Fossilized Kismet Ore",
-               "get": "drop",
-               "where": "the Favors of Fortune planes",
-               "note": "Drops from Scorn, Lovelorn and other humanoids. Recipes call it Kismet Fossilized Ore."
-              }
-             ]
             }
            ],
            "note": "Zack Leboix teaches the last recipe.",
@@ -808,7 +822,7 @@
          ]
         }
        ],
-       "note": "From Zack Leboix, a shanty northeast of the castle in Avarice. Choosing one completes the other. The guide lists one Fossilized Kismet Powder for the Trials without saying where it goes.",
+       "note": "From Zack Leboix, a shanty northeast of the castle in Avarice. Choosing one completes the other.",
        "reward": "Crimson Cleaning Cloth",
        "later": [
         "Purified Lure Charm",
@@ -916,7 +930,8 @@
      ]
     },
     {
-     "title": "Say Finer Things to Zack Leboix"
+     "title": "Say Finer Things to Zack Leboix",
+     "heard": "You have been assigned the task 'If Wishes Were Fishes'."
     },
     {
      "title": "Purified Lamp Charm",
@@ -1004,7 +1019,9 @@
               {
                "item": "Crystalline Lethe Glaze",
                "get": "buy",
-               "note": "The pricey merchant in Amaranth; sold only while you have this task."
+               "note": "The pricey one; sold only while you have this task.",
+               "from": "a melancholic merchandiser",
+               "where": "Amaranth, Plane of Love"
               }
              ],
              "note": "Hand everything to Zullie Sweigh.",
@@ -1018,7 +1035,8 @@
                "get": "quest",
                "from": "Zullie Sweigh",
                "where": "Bedlam, Plane of Madness",
-               "note": "Given when you choose the Trials."
+               "note": "Given when you choose the Trials.",
+               "heard": "You have learned the recipe Sodden Ceramic Effigy!"
               },
               {
                "item": "Sodden Ceramic Effigy",
@@ -1103,7 +1121,8 @@
                    ]
                   },
                   {
-                   "item": "Prayer of Forgetful Clay"
+                   "item": "Prayer of Forgetful Clay",
+                   "heard": "You have learned the recipe Sodden Ceramic Effigy!"
                   }
                  ]
                 },
@@ -1243,7 +1262,8 @@
      ]
     },
     {
-     "title": "Say Tormented to Zullie Sweigh"
+     "title": "Say Tormented to Zullie Sweigh",
+     "heard": "You have been assigned the task 'Voluntary Madness'."
     },
     {
      "title": "Purified Stein Charm",
@@ -1322,7 +1342,9 @@
             {
              "item": "Milled Divine Hops",
              "get": "buy",
-             "note": "The pricey merchant in Amaranth; sold only while you have this task."
+             "note": "The pricey one; sold only while you have this task.",
+             "from": "a melancholic merchandiser",
+             "where": "Amaranth, Plane of Love"
             }
            ],
            "note": "Hand everything to Anna Tarrond.",
@@ -1336,7 +1358,8 @@
              "get": "quest",
              "from": "Anna Tarrond",
              "where": "Serendyl, Plane of Luck",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Draught of Divine Spirits!"
             },
             {
              "item": "Draught of Divine Spirits",
@@ -1358,7 +1381,8 @@
                "note": "Or buy from players."
               },
               {
-               "item": "Prayer of Bonded Brew"
+               "item": "Prayer of Bonded Brew",
+               "heard": "You have learned the recipe Draught of Divine Spirits!"
               },
               {
                "item": "Glinting Pear Juice Spritzer",
@@ -1664,7 +1688,8 @@
      ]
     },
     {
-     "title": "Say Well to Anna Tarrond"
+     "title": "Say Well to Anna Tarrond",
+     "heard": "You have been assigned the task 'Well Well Well'."
     },
     {
      "title": "Purified Coin Charm",
@@ -1737,7 +1762,8 @@
              "get": "quest",
              "from": "Shima Rhing",
              "where": "Averness, Plane of Guile",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Intricate Coin Necklace!"
             },
             {
              "item": "Intricate Coin Necklace",
@@ -1748,7 +1774,8 @@
              },
              "parts": [
               {
-               "item": "Prayer of Good Intentions"
+               "item": "Prayer of Good Intentions",
+               "heard": "You have learned the recipe Intricate Coin Necklace!"
               },
               {
                "item": "Fossilized Kismet Crystal",
@@ -1917,7 +1944,8 @@
      ]
     },
     {
-     "title": "Say Hama to Shima Rhing"
+     "title": "Say Hama to Shima Rhing",
+     "heard": "You have been assigned the task 'Foal's Gold'."
     },
     {
      "title": "Purified Horseshoe Charm",
@@ -1961,7 +1989,8 @@
              "get": "quest",
              "from": "Hama Rhing",
              "where": "Averness, Plane of Guile",
-             "note": "Given when you choose the Trials."
+             "note": "Given when you choose the Trials.",
+             "heard": "You have learned the recipe Sanctified Horseshoe Mold!"
             },
             {
              "item": "Sanctified Horseshoe Mold",
@@ -2000,7 +2029,8 @@
                ]
               },
               {
-               "item": "Prayer of the Ringing Anvil"
+               "item": "Prayer of the Ringing Anvil",
+               "heard": "You have learned the recipe Sanctified Horseshoe Mold!"
               },
               {
                "item": "Fossilized Kismet Sheet",
@@ -2170,7 +2200,8 @@
      ]
     },
     {
-     "title": "Say Tracking to Hama Rhing"
+     "title": "Say Tracking to Hama Rhing",
+     "heard": "You have been assigned the task 'A Casting of Bones'."
     },
     {
      "title": "Purified Dice Charm",
@@ -2287,7 +2318,8 @@
                "get": "quest",
                "from": "Abrexis Belvent",
                "where": "Amaranth, Plane of Love",
-               "note": "Given when you choose the Trials."
+               "note": "Given when you choose the Trials.",
+               "heard": "You have learned the recipe Unbowed Wooden Dice Box!"
               },
               {
                "item": "Unbowed Wooden Dice Box",
@@ -2405,7 +2437,8 @@
                  ]
                 },
                 {
-                 "item": "Prayer of Refined Grit"
+                 "item": "Prayer of Refined Grit",
+                 "heard": "You have learned the recipe Unbowed Wooden Dice Box!"
                 }
                ]
               }

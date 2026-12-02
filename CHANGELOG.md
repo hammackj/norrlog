@@ -20,6 +20,15 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **Rogue class panel:** the alliance (Poisonous Alliance through Poisonous
+  Pact, timer 21) is timed as one row.
+- **Fixed:** quest lines missed items the game hands over rather than drops
+  (the Cloak of Fortune's coat and note) and items shared out by advanced
+  loot ("3 ... were given to you"). The Cloak of Fortune's opening hails now
+  tick from the task being assigned, and each Trials prayer from the recipe
+  it teaches. Corrected against EQResource: the Coat (not Cloak) of Creeping
+  Clover, Fossilized Kismet Imbued Silk, and the Crimson Cleaning Cloth's
+  recipe.
 - **Fixed:** the Loot tab's item list had no scroll bar.
 - **Fixed:** with its tray icon showing, the daemon stopped answering while it
   read the log the first time, so the app said it was not answering instead

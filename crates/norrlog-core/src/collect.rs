@@ -2119,7 +2119,16 @@ impl Observer for QuestCollector {
             Event::TaskAssigned { task } => {
                 self.tasks.on_assigned(at, task);
                 self.lines.on_task_assigned(task);
+                // A quest line can name the assignment as the sign that its
+                // opening conversation happened.
+                self.lines.on_line(at, &entry.raw);
             }
+            // Quest items handed over by the game rather than looted: the
+            // Cloak of Fortune's coat and note arrive this way.
+            Event::ItemGranted { item } => self.lines.on_got(at, item, 1),
+            // A Trials task's prayer is handed over without a line of its
+            // own; the recipe it teaches is the only sign.
+            Event::RecipeLearned { .. } => self.lines.on_line(at, &entry.raw),
             Event::TaskUpdated { task } => {
                 self.tasks.on_updated(at, task);
                 self.lines.on_task_updated(task);
@@ -2785,6 +2794,69 @@ mod combat_tests {
                 .any(|n| n.name == "Dorrak"),
             "nor is a person a creature"
         );
+    }
+
+    /// Beginner's Luck as the log tells it: the coat and the note are
+    /// handed over, silk arrives shared out by advanced loot, and the prayer
+    /// comes with no line but the recipe it teaches.
+    #[test]
+    fn beginners_luck_from_the_log() {
+        let mut c = QuestCollector::default();
+        let mut feed = Feed::new("Tharn", Game::EverQuest);
+        {
+            let mut subs: Vec<&mut dyn Observer> = vec![&mut c];
+            feed.read(
+                std::io::Cursor::new(
+                    "\
+[Tue Dec 01 17:06:36 2026] You have been assigned the task 'Beginner's Luck'.
+[Tue Dec 01 17:28:00 2026] You have been given: Crumpled Hand-Scrawled Note
+[Tue Dec 01 17:37:48 2026] You have been given: Coat of Creeping Clover
+[Tue Dec 01 17:40:26 2026] You have been assigned the task 'Beginner's Luck: A Tailor's Trials'.
+[Tue Dec 01 17:40:26 2026] You have learned the recipe Gilded Prayer Cloth!
+[Tue Dec 01 18:39:25 2026] 3 Fossilized Kismet Imbued Silk were given to you.
+[Tue Dec 01 18:42:40 2026] A Fossilized Kismet Imbued Silk was given to you.
+",
+                ),
+                &mut subs,
+            )
+            .unwrap();
+        }
+        let all = crate::questline::shipped();
+        let cloak = all.iter().find(|q| q.id == "cloak-of-fortune").unwrap();
+        let r = crate::questline::evaluate(
+            cloak,
+            all,
+            c.questline_evidence(),
+            &crate::questline::Extra::default(),
+        );
+        fn find<'a>(
+            s: &'a [crate::questline::LineState],
+            label: &str,
+        ) -> Option<&'a crate::questline::LineState> {
+            s.iter().find_map(|l| {
+                if l.label.starts_with(label) {
+                    Some(l)
+                } else {
+                    find(&l.parts, label)
+                }
+            })
+        }
+        let one = find(&r.parts, "1. Beginner's Luck").unwrap();
+        for done in [
+            "Say Interested to Abrexis Belvent",
+            "Crumpled Hand-Scrawled Note",
+            "Coat of Creeping Clover",
+            "Prayer of Gilded Needle",
+        ] {
+            assert!(find(&one.parts, done).unwrap().done, "{done}");
+        }
+        assert_eq!(
+            find(&one.parts, "Fossilized Kismet Imbued Silk")
+                .unwrap()
+                .have,
+            4
+        );
+        assert!(!find(&one.parts, "Binding Charm Cloak").unwrap().done);
     }
 
     /// A spell that can be cast at only one body type settles what it hit.
