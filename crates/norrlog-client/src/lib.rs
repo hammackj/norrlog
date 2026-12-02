@@ -741,6 +741,7 @@ mod tests {
             zone: None,
             features: None,
             parsing: None,
+            collect: false,
         }
     }
 

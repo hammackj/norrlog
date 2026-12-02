@@ -88,6 +88,11 @@ pub struct Hello {
     /// waits for the parse.
     #[serde(default)]
     pub parsing: Option<ParseProgress>,
+    /// The daemon was built with packet collection, so `/api/collect`
+    /// answers. Release builds leave it out; `false` from daemons older than
+    /// the field.
+    #[serde(default)]
+    pub collect: bool,
 }
 
 /// Bytes of the log the initial parse has read, of how many.
@@ -154,6 +159,10 @@ pub enum Event {
     ZoneChanged { zone: Option<String>, raw: String },
     /// An inventory dump was folded in, so `/api/bags` has changed.
     BagsChanged,
+    /// What packet collection has read or keeps changed, so
+    /// `/api/collect` has: at most once a second. Only from a daemon built
+    /// with collection (see [`Hello::collect`]).
+    CollectChanged,
 }
 
 /// A pickup, as `/api/pickups` lists them and [`Event::Pickup`] announces them.

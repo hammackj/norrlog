@@ -20,6 +20,15 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **Packet collection in the daemon** (`collect` builds only). The live
+  packet reader moved from the collector app into norrlogd: it runs the
+  norrlog-sniff helper, reads items, recipes, tasks and NPC locations as
+  they arrive, and with the switches on keeps them in the collector's store
+  and records captures, in the same places as before. `GET /api/collect`
+  shows it, `PUT /api/collect/settings` sets the switches, `/api/events`
+  says `collect_changed`, and the hello says `collect: true`. While the game
+  is sending, the daemon stays up with no window open. A packet that fails
+  to decode is skipped and logged once.
 - **Packet collection crates.** norrlog-wire (EverQuest's session layer and
   its item, recipe, task and spawn decoders) and norrlog-store (what was
   collected, kept until it is pushed) moved here from norrlog-collector.

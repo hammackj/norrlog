@@ -102,8 +102,27 @@ impl Collector {
                     // Sightings persist across helper restarts: it is one session.
                     let mut s = Session::new(reader.store.clone());
                     loop {
-                        let state = run(&reader, &game, &mut s);
-                        reader.publish(state);
+                        // Packets are guarded one by one inside; this is for
+                        // anything else, which would otherwise end the thread
+                        // silently (the panic hook mutes this thread) and
+                        // leave the state saying it is listening.
+                        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            run(&reader, &game, &mut s)
+                        }));
+                        match ran {
+                            Ok(state) => reader.publish(state),
+                            Err(p) => {
+                                let msg = p
+                                    .downcast_ref::<&str>()
+                                    .map(|s| s.to_string())
+                                    .or_else(|| p.downcast_ref::<String>().cloned())
+                                    .unwrap_or_else(|| "a panic".into());
+                                eprintln!("[norrlogd] collect: the reader panicked: {msg}");
+                                reader.why(format!(
+                                    "The packet reader failed ({msg}). Trying again shortly."
+                                ));
+                            }
+                        }
                         std::thread::sleep(RETRY);
                     }
                 });

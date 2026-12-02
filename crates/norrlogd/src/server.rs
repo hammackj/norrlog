@@ -10,6 +10,8 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxPath, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
+#[cfg(feature = "collect")]
+use axum::routing::put;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -46,6 +48,9 @@ pub struct AppState {
     /// Panels other apps have put up for the overlay: id -> (panel, put at,
     /// expires at). See [`norrlog_api::Panel`].
     pub panels: Arc<Mutex<Panels>>,
+    /// The packet reader (`/api/collect`).
+    #[cfg(feature = "collect")]
+    pub collect: Option<Arc<crate::collect::Collector>>,
 }
 
 /// Overlay panels by id: the panel, when it was put up, when it expires.
@@ -59,7 +64,7 @@ type MyDumps = (
 );
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let router = Router::new()
         .route("/", get(index))
         .route("/overlay", get(overlay_page))
         .route("/api/logs/status", get(logs_status))
@@ -133,7 +138,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/events", get(events_upgrade))
         .route("/api/pickups", get(api_pickups))
         .route("/api/bags", get(api_bags))
-        .route("/api/bundle", get(api_bundle))
+        .route("/api/bundle", get(api_bundle));
+    #[cfg(feature = "collect")]
+    let router = router
+        .route("/api/collect", get(collect_state))
+        .route("/api/collect/settings", put(collect_settings));
+    router
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state.life),
             while_reading,
@@ -178,6 +188,9 @@ pub struct Life {
     /// How far that parse has read, in bytes, of how many.
     parse_read: std::sync::atomic::AtomicU64,
     parse_total: std::sync::atomic::AtomicU64,
+    /// Something besides a client that needs the daemon up: packet
+    /// collection while the game is talking, which no window has to watch.
+    busy: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>>,
 }
 
 impl Life {
@@ -190,7 +203,18 @@ impl Life {
             parsing: Default::default(),
             parse_read: Default::default(),
             parse_total: Default::default(),
+            busy: Default::default(),
         }
+    }
+
+    /// Keep the daemon up while `busy` says so, client or not. Set once.
+    #[cfg_attr(not(feature = "collect"), allow(dead_code))]
+    pub fn keep_up_while(&self, busy: impl Fn() -> bool + Send + Sync + 'static) {
+        let _ = self.busy.set(Box::new(busy));
+    }
+
+    fn is_busy(&self) -> bool {
+        self.busy.get().is_some_and(|f| f())
     }
 
     pub fn is_parsing(&self) -> bool {
@@ -250,6 +274,11 @@ impl Life {
     /// Seconds since anybody needed this daemon, or `None` while a client is
     /// connected or it has been told to stay.
     pub fn idle_for(&self, now: i64) -> Option<i64> {
+        if self.is_busy() {
+            // Busy counts as activity: the wait starts when it stops.
+            self.touch();
+            return None;
+        }
         (self.clients() == 0
             && !self.stays()
             && !self.parsing.load(std::sync::atomic::Ordering::SeqCst))
@@ -423,6 +452,32 @@ async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
         zone,
         ..s.life.hello()
     })
+}
+
+/// `GET /api/collect`: what the packet reader has read this session and
+/// keeps. 404 when collection is off for this daemon.
+#[cfg(feature = "collect")]
+async fn collect_state(
+    State(s): State<AppState>,
+) -> Result<Json<norrlog_api::CollectState>, StatusCode> {
+    let c = s.collect.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(c.state()))
+}
+
+/// `PUT /api/collect/settings`: switch keeping or recording on or off; a
+/// switch left out is left as it is. Answers with the state after.
+#[cfg(feature = "collect")]
+async fn collect_settings(
+    State(s): State<AppState>,
+    Json(body): Json<norrlog_api::CollectSettings>,
+) -> Result<Json<norrlog_api::CollectState>, (StatusCode, String)> {
+    let c = s
+        .collect
+        .as_ref()
+        .ok_or((StatusCode::NOT_FOUND, "collection is off".into()))?;
+    c.set(body.save, body.record)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")))
 }
 
 // ---------------------------------------------------------------------------
@@ -3585,6 +3640,19 @@ mod tests {
         assert!(life.idle_for(unix_now()).is_some_and(|i| i < 5));
     }
 
+    /// Collecting while the game talks keeps the daemon up with no client,
+    /// and the idle wait starts when it stops, not from the last request.
+    #[test]
+    fn busy_holds_off_the_idle_exit() {
+        let life = Life::new(test_hello());
+        let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let flag = Arc::clone(&on);
+        life.keep_up_while(move || flag.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(life.idle_for(unix_now() + 3600), None);
+        on.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert!(life.idle_for(unix_now()).is_some_and(|i| i < 5));
+    }
+
     fn test_hello() -> norrlog_api::Hello {
         norrlog_api::Hello {
             identity: norrlog_api::IDENTITY.into(),
@@ -3605,6 +3673,7 @@ mod tests {
             zone: None,
             features: None,
             parsing: None,
+            collect: false,
         }
     }
 
@@ -3703,6 +3772,8 @@ mod tests {
             ])),
             ids: None,
             panels: Default::default(),
+            #[cfg(feature = "collect")]
+            collect: None,
         }
     }
 
