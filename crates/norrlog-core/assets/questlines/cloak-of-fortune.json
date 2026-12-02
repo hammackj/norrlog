@@ -61,7 +61,7 @@
        "count": 3
       },
       {
-       "item": "Cloak of Creeping Clover",
+       "item": "Coat of Creeping Clover",
        "get": "drop",
        "where": "Amaranth, Plane of Love",
        "note": "The third officer."
@@ -191,7 +191,7 @@
        ]
       }
      ],
-     "note": "Click the Gilded Prayer Cloth with the Cloak of Creeping Clover in your bags.",
+     "note": "Click the Gilded Prayer Cloth with the Coat of Creeping Clover in your bags.",
      "reward": "Purified Clover Charm",
      "later": [
       "Drained Rusted Cloak of Fortune's Fool",
