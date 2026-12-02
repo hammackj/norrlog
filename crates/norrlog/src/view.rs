@@ -26,11 +26,10 @@ pub const TABS: &[(&str, &str)] = &[
     ("bestiary", "Bestiary"),
     ("quests", "Quest Tracker"),
     ("tells", "Tells"),
-    ("packets", "Packets"),
+    ("packets", "Collector"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
-    ("settings", "Settings"),
 ];
 
 enum Link {
@@ -84,6 +83,9 @@ pub struct Shell {
     /// A newer release, when there is one; see `update`.
     update: Entity<crate::update::UpdateBar>,
     tab: &'static str,
+    /// The tab Settings closes back to; Settings opens from the File menu,
+    /// not the nav.
+    back: &'static str,
     snapshot: Option<Arc<Value>>,
     /// The daemon, once attached, for an overlay opened later.
     api: Option<crate::api::Api>,
@@ -200,6 +202,7 @@ impl Shell {
             questlines,
             achievements,
             quest_section: "lines",
+            back: "dashboard",
             tells,
             packets,
             search,
@@ -482,6 +485,9 @@ impl Shell {
     }
 
     fn select(&mut self, tab: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if tab == "settings" && self.tab != "settings" {
+            self.back = self.tab;
+        }
         self.tab = tab;
         // As the renderer does: opening a tab fetches it afresh.
         if tab == "encounters" {
@@ -519,8 +525,11 @@ impl Shell {
                 _ => self.questlines.update(cx, |v, cx| v.load(cx)),
             }
         }
-        self.state.tab = tab.to_string();
-        self.state.save();
+        // Settings is not a place to come back to on the next start.
+        if tab != "settings" {
+            self.state.tab = tab.to_string();
+            self.state.save();
+        }
         cx.notify();
     }
 
@@ -663,6 +672,7 @@ impl Shell {
             .bg(hex(PANEL))
             .border_b_1()
             .border_color(hex(BORDER))
+            .child(self.render_file_menu(cx))
             .child(
                 div()
                     .flex()
@@ -686,6 +696,70 @@ impl Shell {
                     ),
             )
             .child(pills)
+    }
+
+    /// File: Settings and Quit. GPUI's native menu bar is macOS-only, so
+    /// this is drawn in the header on every platform.
+    fn render_file_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui_component::Sizable as _;
+        use gpui_component::button::{Button, ButtonVariants as _};
+        use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
+        let this = cx.entity().downgrade();
+        Button::new("file-menu")
+            .label("File")
+            .small()
+            .ghost()
+            .dropdown_menu(move |menu, _, _| {
+                let w = this.clone();
+                menu.item(
+                    PopupMenuItem::new("Settings…").on_click(move |_, window, cx| {
+                        let _ = w.update(cx, |v, cx| v.select("settings", window, cx));
+                    }),
+                )
+                .separator()
+                .item(PopupMenuItem::new("Quit").on_click(|_, _, cx| cx.quit()))
+            })
+    }
+
+    /// Settings, with a way back to the tab it was opened from.
+    fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_component::button::{Button, ButtonVariants as _};
+        use gpui_component::{Sizable as _, h_flex};
+        v_flex()
+            .size_full()
+            .gap_3()
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(FontWeight::BOLD)
+                            .child("Settings"),
+                    )
+                    .child(div().flex_1())
+                    // Nothing to go back to before a log is chosen.
+                    .when(!matches!(self.link, Link::Unset), |d| {
+                        d.child(
+                            Button::new("settings-close")
+                                .label("Close")
+                                .small()
+                                .ghost()
+                                .on_click(
+                                    cx.listener(|v, _, window, cx| v.select(v.back, window, cx)),
+                                ),
+                        )
+                    }),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    self.settings
+                        .clone()
+                        .cached(StyleRefinement::default().size_full()),
+                ),
+            )
+            .into_any_element()
     }
 
     fn render_nav(&self, cx: &mut Context<Self>) -> Div {
@@ -909,11 +983,7 @@ impl Shell {
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
             "quests" => self.render_quests(cx),
-            "settings" => self
-                .settings
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
+            "settings" => self.render_settings(cx),
             id => {
                 let (_, label) = TABS.iter().find(|t| t.0 == id).copied().unwrap_or(TABS[0]);
                 notice(

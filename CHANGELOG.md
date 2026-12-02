@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Settings opens from File → Settings…** in the header instead of the
+  tab bar, and is split into sections: General, Display, Overlay, Classes,
+  Export and Daemon log. Close goes back to the tab it was opened from.
 - **Achievements** in the Quest Tracker, from `/outputfile achievements`:
   every heading with counts, quick filters (Events, Hunter, Hero's Journey,
   Slayer and more) and a search. A named killed since the dump ticks its
@@ -20,7 +23,7 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
-- **Packets tab** (`collect` builds only). What the daemon reads from the
+- **Collector tab** (`collect` builds only). What the daemon reads from the
   game's traffic: whether the helper is running and why not, the two
   switches (keep what is read; record the traffic), what the store holds
   and how much no site has taken yet, and the items, recipes and tasks

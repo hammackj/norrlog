@@ -415,7 +415,7 @@ impl Render for PacketsView {
                 v_flex()
                     .gap_3()
                     .child(
-                        card("Packets")
+                        card("Collector")
                             .child(status)
                             .when(s.running || s.datagrams > 0, |d| {
                                 d.child(dim(traffic).text_sm())

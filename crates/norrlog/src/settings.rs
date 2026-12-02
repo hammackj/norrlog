@@ -17,7 +17,7 @@
 use crate::api::{Api, query};
 use crate::config::{self, ParserConfig};
 use crate::daemon::Setup;
-use crate::parts::{card, hint, split};
+use crate::parts::{card, hint};
 use crate::theme::*;
 use crate::theme::{self, px};
 use gpui::prelude::FluentBuilder;
@@ -77,6 +77,8 @@ struct Inputs {
 
 pub struct SettingsView {
     api: Option<Api>,
+    /// Which of `SECTIONS` is showing.
+    section: &'static str,
     /// No log chosen and no daemon: the first run. Nothing is waiting on a
     /// daemon then, so nothing should say it is.
     unset: bool,
@@ -194,6 +196,7 @@ impl SettingsView {
             } else {
                 cfg.since
             },
+            section: "general",
             logs: None,
             pick: None,
             status: None,
@@ -950,29 +953,56 @@ fn field(label: &str) -> Div {
     )
 }
 
+/// Settings' sections: (id, label).
+pub const SECTIONS: &[(&str, &str)] = &[
+    ("general", "General"),
+    ("display", "Display"),
+    ("overlay", "Overlay"),
+    ("classes", "Classes"),
+    ("export", "Export"),
+    ("log", "Daemon log"),
+];
+
 impl Render for SettingsView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .id("settings-scroll")
-            .size_full()
-            .overflow_y_scrollbar()
-            .child(
-                v_flex()
-                    .gap_3()
-                    .child(split(
-                        self.render_paths(cx),
-                        v_flex()
-                            .gap_3()
-                            .child(self.render_display(cx))
-                            .children(self.render_quests(cx))
-                            .child(self.render_updates(cx))
-                            .child(self.render_modules(cx))
-                            .child(self.render_marks(cx))
-                            .child(self.render_export(cx))
-                            .child(self.overlay.clone()),
-                    ))
-                    .child(self.render_daemon_log(cx)),
-            )
+        let section = self.section;
+        let mut picks = h_flex().gap_2().flex_wrap();
+        for &(id, label) in SECTIONS {
+            picks = picks.child(
+                Button::new(SharedString::from(format!("settings-{id}")))
+                    .label(label)
+                    .small()
+                    .when(section == id, |b| b.primary())
+                    .when(section != id, |b| b.ghost())
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        v.section = id;
+                        cx.notify();
+                    })),
+            );
+        }
+        let body = match section {
+            "display" => v_flex()
+                .gap_3()
+                .child(self.render_display(cx))
+                .children(self.render_quests(cx))
+                .child(self.render_updates(cx)),
+            "overlay" => v_flex().child(self.overlay.clone()),
+            "classes" => v_flex()
+                .gap_3()
+                .child(self.render_modules(cx))
+                .child(self.render_marks(cx)),
+            "export" => v_flex().child(self.render_export(cx)),
+            "log" => v_flex().child(self.render_daemon_log(cx)),
+            _ => v_flex().child(self.render_paths(cx)),
+        };
+        v_flex().size_full().gap_3().child(picks).child(
+            div()
+                .id("settings-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .child(body),
+        )
     }
 }
 
@@ -1627,7 +1657,7 @@ impl SettingsView {
             div()
                 .id("set-daemon-log")
                 .track_scroll(&self.log_scroll)
-                .max_h(px(260.))
+                .max_h(px(560.))
                 .overflow_y_scroll()
                 .p(px(8.))
                 .rounded(px(5.))
