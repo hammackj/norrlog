@@ -551,7 +551,7 @@ fn run(c: &Collector, game: &impl Fn() -> Option<Game>, s: &mut Session) -> Coll
     let mut packets = Vec::new();
     let mut last_tick = Instant::now() - EVERY;
     base.running = true;
-    base.why = "Listening. Log in or zone, and what the server sends appears here.".into();
+    base.why = LISTENING.into();
     tick(c, game, s);
     c.publish(snapshot(&base, s, &dec));
     let ended = loop {
@@ -756,7 +756,24 @@ fn snapshot(base: &CollectState, s: &Session, dec: &Decoder) -> CollectState {
         npc_zones: s.npc_zones.len(),
         saving: s.saver.state.clone(),
         recording: s.recording.clone(),
+        why: why_now(base, s),
         ..base.clone()
+    }
+}
+
+const LISTENING: &str = "Listening. Log in or zone, and what the server sends appears here.";
+
+/// "Listening" until the server has sent something worth reading; after
+/// that, saying to log in reads as though nothing is arriving.
+fn why_now(base: &CollectState, s: &Session) -> String {
+    let read =
+        !(s.items.is_empty() && s.recipes.is_empty() && s.tasks.is_empty() && s.npcs.is_empty());
+    if base.running && base.why == LISTENING && read {
+        "Reading the game's traffic. New items, recipes, tasks and NPC locations \
+         appear as the server sends them."
+            .into()
+    } else {
+        base.why.clone()
     }
 }
 
@@ -1212,6 +1229,26 @@ mod tests {
             complete: true,
             seen_at: 0,
         }
+    }
+
+    #[test]
+    fn listening_turns_to_reading_once_something_is_read() {
+        let mut s = Session::new(None);
+        let base = CollectState {
+            running: true,
+            why: LISTENING.into(),
+            ..Default::default()
+        };
+        assert_eq!(why_now(&base, &s), LISTENING);
+        s.npcs.insert("tharn-1".into());
+        assert!(why_now(&base, &s).starts_with("Reading the game's traffic"));
+        // A stopped reader keeps saying why it stopped.
+        let stopped = CollectState {
+            running: false,
+            why: "norrlog-sniff stopped.".into(),
+            ..Default::default()
+        };
+        assert_eq!(why_now(&stopped, &s), "norrlog-sniff stopped.");
     }
 
     #[test]

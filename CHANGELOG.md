@@ -28,7 +28,9 @@
   switches (keep what is read; record the traffic), what the store holds
   and how much no site has taken yet, and the items, recipes and tasks
   read this session, either only the new ones or everything, items with
-  their icons. The tab is hidden unless the daemon says it collects.
+  their icons. The tab is hidden unless the daemon says it collects. A list
+  longer than it draws says it shows the newest 60 of how many, and the
+  status reads "Reading the game's traffic" once anything has arrived.
 - **Packet collection in the daemon** (`collect` builds only). The live
   packet reader moved from the collector app into norrlogd: it runs the
   norrlog-sniff helper, reads items, recipes, tasks and NPC locations as

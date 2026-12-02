@@ -239,6 +239,16 @@ fn row(kind: &str, e: &CollectSeen, icon: Option<Arc<Image>>) -> Div {
         .child(body)
 }
 
+/// The list's total, and when it is longer than what is drawn, that only
+/// the newest are: a big login reads thousands and draws sixty.
+fn count_suffix(total: usize, shown: usize) -> String {
+    if shown < total {
+        format!("— newest {} of {}", shown, grouped(total as i64))
+    } else {
+        format!("— {}", grouped(total as i64))
+    }
+}
+
 fn list(
     title: &str,
     kind: &str,
@@ -246,7 +256,7 @@ fn list(
     more: Option<usize>,
     icons: &[Option<Arc<Image>>],
 ) -> Div {
-    let suffix = more.map(|n| format!("— {}", grouped(n as i64)));
+    let suffix = more.map(|n| count_suffix(n, rows.len().min(ROWS)));
     card_suffixed(title, suffix).child(if rows.is_empty() {
         empty("Nothing yet")
     } else {
@@ -467,10 +477,17 @@ impl Render for PacketsView {
 
 #[cfg(test)]
 mod tests {
-    use super::sprite;
+    use super::{count_suffix, sprite};
 
     /// Sheets fill down a column first: the 8th icon is one right, one down;
     /// the 37th starts the next sheet. Below 500 is no icon.
+    #[test]
+    fn a_long_list_says_it_shows_the_newest() {
+        assert_eq!(count_suffix(0, 0), "— 0");
+        assert_eq!(count_suffix(12, 12), "— 12");
+        assert_eq!(count_suffix(1164, 60), "— newest 60 of 1,164");
+    }
+
     #[test]
     fn icon_numbers_place_their_cell() {
         let at = |n| sprite(n).map(|s| (s.path, s.x, s.y));
