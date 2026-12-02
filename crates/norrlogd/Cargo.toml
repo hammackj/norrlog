@@ -20,6 +20,15 @@ memchr = "2"
 regex = { workspace = true }
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "json", "charset", "http2"] }
+# Packet collection (the `collect` feature): EverQuest's traffic read by a
+# capture helper and kept until it is pushed. Off by default, so release
+# builds leave it out; build with `--features collect` to have it.
+norrlog-wire = { path = "../norrlog-wire", optional = true }
+norrlog-store = { path = "../norrlog-store", optional = true }
+
+[features]
+default = []
+collect = ["dep:norrlog-wire", "dep:norrlog-store"]
 
 # The tray icon, Linux only: StatusNotifierItem over D-Bus, no GTK, and it
 # runs on the tokio runtime the server already has.

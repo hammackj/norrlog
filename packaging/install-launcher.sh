@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install a desktop launcher for the current user, running the app built in
-# this checkout (`cargo build --release` first).
+# this checkout (`packaging/build-local.sh` first).
 #
 # Per-user rather than system-wide: the Exec path points at wherever the repo
 # happens to live and only means anything for the person who checked it out.
@@ -19,7 +19,7 @@ DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
 if [ ! -x "$REPO/target/release/norrlog" ]; then
     echo "note: $REPO/target/release/norrlog is not built yet;" \
-        "run 'cargo build --release' before using the launcher." >&2
+        "run 'packaging/build-local.sh' before using the launcher." >&2
 fi
 
 mkdir -p "$APPS"

@@ -1,0 +1,26 @@
+[package]
+name = "norrlog-wire"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+description = "Reads EverQuest items out of captured game traffic"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The session layer zlib-compresses most packets.
+flate2.workspace = true
+# Reading captures: both tcpdump's pcap and dumpcap's pcapng, without libpcap.
+pcap-file = "2"
+# `norrlog-wire items --check` asks eqdb about each item. Blocking, because the
+# command is a one-shot that does nothing else while it waits.
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "json", "blocking"] }
+# `norrlog-wire collect` keeps what it finds until it can be pushed.
+norrlog-store = { path = "../norrlog-store" }
+
+# Live capture (`live.rs`, `norrlog-sniff`): a packet socket, Linux only.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

@@ -120,6 +120,9 @@ cargo build --release
 
 To add it to your desktop's menu, run `packaging/install-launcher.sh`.
 
+`packaging/build-local.sh` builds the same with packet collection (the
+daemon's `collect` feature), which the published releases leave out.
+
 Norrlog is used daily on Linux, with the game running under Wine or CrossOver.
 
 **Windows and macOS support is experimental.** Both build and pass the test

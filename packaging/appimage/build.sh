@@ -8,6 +8,9 @@
 # binaries first. An AppImage runs on systems whose glibc is at least the
 # build machine's, so a release is built on an old distribution (CI uses
 # Ubuntu 22.04), not a rolling one.
+#
+# NORRLOG_FEATURES adds cargo features to the build, e.g. `collect` for
+# packet collection. Releases leave it unset, so they build without.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 OUT=${1:-$ROOT/target/appimage}
@@ -16,7 +19,7 @@ command -v "$TOOL" >/dev/null || { echo "appimagetool not found; set APPIMAGETOO
 cargo about --version >/dev/null 2>&1 || { echo "cargo-about not found: cargo install --locked --features cli cargo-about" >&2; exit 1; }
 
 cd "$ROOT"
-cargo build --release --locked -p norrlog -p norrlogd
+cargo build --release --locked -p norrlog -p norrlogd ${NORRLOG_FEATURES:+--features "$NORRLOG_FEATURES"}
 VERSION=$(cargo metadata --format-version 1 --no-deps |
     python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "norrlog"))')
 

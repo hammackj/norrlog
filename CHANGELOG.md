@@ -20,6 +20,11 @@
   header shows the daemon's). Releases stay exactly 0.X.0. An app started
   against an older build's daemon restarts it, as it already did for an
   older release.
+- **Packet collection crates.** norrlog-wire (EverQuest's session layer and
+  its item, recipe, task and spawn decoders) and norrlog-store (what was
+  collected, kept until it is pushed) moved here from norrlog-collector.
+  The daemon links them behind a `collect` feature that releases leave off;
+  `packaging/build-local.sh` builds with it.
 - **Assassinates.** A rogue's backstabs that assassinate are counted with
   their damage: on the rogue panel's Backstab line ("3 assassinates,
   12.1M") and as a Finishers line under a fight's crit table. A ranger's
