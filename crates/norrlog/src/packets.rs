@@ -7,6 +7,7 @@
 
 use crate::api::Api;
 use crate::format::grouped;
+use crate::item_tip::ItemCards;
 use crate::parts::{card, card_suffixed, dim, empty, hint, stat};
 use crate::table::tag;
 use crate::theme::px;
@@ -18,7 +19,8 @@ use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::checkbox::Checkbox;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{h_flex, v_flex};
-use norrlog_api::{CollectSeen, CollectState};
+use norrlog_api::{CollectSeen, CollectState, SpriteIcon};
+use std::sync::Arc;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_secs(2);
@@ -35,11 +37,19 @@ pub struct PacketsView {
     visible: bool,
     poll: Option<Task<()>>,
     put: Option<Task<()>>,
+    /// Icon sheets, fetched through the daemon from the followed game's
+    /// site, which is the game the packets are filed under.
+    cards: Entity<ItemCards>,
+    _subs: Vec<Subscription>,
 }
 
 impl PacketsView {
-    pub fn new() -> Self {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let cards = cx.new(|_| ItemCards::new());
+        let subs = vec![cx.observe(&cards, |_, _, cx| cx.notify())];
         PacketsView {
+            cards,
+            _subs: subs,
             api: None,
             state: None,
             error: None,
@@ -51,6 +61,7 @@ impl PacketsView {
     }
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
+        self.cards.update(cx, |c, _| c.set_api(api.clone()));
         self.api = api;
         self.state = None;
         self.error = None;
@@ -152,8 +163,22 @@ fn bytes(n: u64) -> String {
     }
 }
 
-/// One row: the name and when, then its detail and first few lines.
-fn row(kind: &str, e: &CollectSeen) -> Div {
+/// Where an item's icon is: the game's numbers start at 500, 36 to a
+/// sheet, filling each 6×6 sheet down a column before moving right.
+fn sprite(icon: u32) -> Option<SpriteIcon> {
+    let i = icon.checked_sub(500)?;
+    let at = (i % 36) as i32;
+    Some(SpriteIcon {
+        path: format!("/static/items/{:03}.png", i / 36 + 1),
+        x: -(at / 6) * 40,
+        y: -(at % 6) * 40,
+        size: 40,
+    })
+}
+
+/// One row: the icon, if any, beside the name and when, then its detail
+/// and first few lines.
+fn row(kind: &str, e: &CollectSeen, icon: Option<Arc<Image>>) -> Div {
     let lines = e
         .lines
         .iter()
@@ -161,11 +186,9 @@ fn row(kind: &str, e: &CollectSeen) -> Div {
         .cloned()
         .collect::<Vec<_>>()
         .join(" · ");
-    v_flex()
-        .px(px(9.))
-        .py(px(5.))
-        .rounded(px(5.))
-        .bg(hex(PANEL_2))
+    let body = v_flex()
+        .flex_1()
+        .min_w_0()
         .child(
             h_flex()
                 .justify_between()
@@ -202,17 +225,37 @@ fn row(kind: &str, e: &CollectSeen) -> Div {
         .when(!e.detail.is_empty(), |d| {
             d.child(dim(e.detail.clone()).text_sm())
         })
-        .when(!lines.is_empty(), |d| d.child(dim(lines).text_xs()))
+        .when(!lines.is_empty(), |d| d.child(dim(lines).text_xs()));
+    h_flex()
+        .items_start()
+        .gap_2()
+        .px(px(9.))
+        .py(px(5.))
+        .rounded(px(5.))
+        .bg(hex(PANEL_2))
+        .when_some(icon, |d, i| {
+            d.child(img(i).size(px(32.)).flex_none().rounded(px(3.)))
+        })
+        .child(body)
 }
 
-fn list(title: &str, kind: &str, rows: &[CollectSeen], more: Option<usize>) -> Div {
+fn list(
+    title: &str,
+    kind: &str,
+    rows: &[CollectSeen],
+    more: Option<usize>,
+    icons: &[Option<Arc<Image>>],
+) -> Div {
     let suffix = more.map(|n| format!("— {}", grouped(n as i64)));
     card_suffixed(title, suffix).child(if rows.is_empty() {
         empty("Nothing yet")
     } else {
-        v_flex()
-            .gap_1()
-            .children(rows.iter().take(ROWS).map(|e| row(kind, e)))
+        v_flex().gap_1().children(
+            rows.iter()
+                .take(ROWS)
+                .enumerate()
+                .map(|(i, e)| row(kind, e, icons.get(i).cloned().flatten())),
+        )
     })
 }
 
@@ -354,6 +397,16 @@ impl Render for PacketsView {
                 [s.items, s.recipes, s.tasks],
             )
         };
+        // Asked for as drawn: a sheet is fetched the first time an item on
+        // it shows, and only the drawn rows' sheets are.
+        let icons: Vec<Option<Arc<Image>>> = items
+            .iter()
+            .take(ROWS)
+            .map(|e| {
+                let s = sprite(e.icon)?;
+                self.cards.update(cx, |c, cx| c.sprite(&s, cx))
+            })
+            .collect();
         div()
             .id("packets-scroll")
             .size_full()
@@ -392,22 +445,40 @@ impl Render for PacketsView {
                             .items_start()
                             .gap_3()
                             .child(
-                                list("Items", "item", items, Some(counts[0]))
+                                list("Items", "item", items, Some(counts[0]), &icons)
                                     .flex_1()
                                     .min_w_0(),
                             )
                             .child(
-                                list("Recipes", "recipe", recipes, Some(counts[1]))
+                                list("Recipes", "recipe", recipes, Some(counts[1]), &[])
                                     .flex_1()
                                     .min_w_0(),
                             )
                             .child(
-                                list("Tasks", "task", tasks, Some(counts[2]))
+                                list("Tasks", "task", tasks, Some(counts[2]), &[])
                                     .flex_1()
                                     .min_w_0(),
                             ),
                     ),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sprite;
+
+    /// Sheets fill down a column first: the 8th icon is one right, one down;
+    /// the 37th starts the next sheet. Below 500 is no icon.
+    #[test]
+    fn icon_numbers_place_their_cell() {
+        let at = |n| sprite(n).map(|s| (s.path, s.x, s.y));
+        assert_eq!(at(499), None);
+        assert_eq!(at(500), Some(("/static/items/001.png".into(), 0, 0)));
+        assert_eq!(at(505), Some(("/static/items/001.png".into(), 0, -200)));
+        assert_eq!(at(507), Some(("/static/items/001.png".into(), -40, -40)));
+        assert_eq!(at(535), Some(("/static/items/001.png".into(), -200, -200)));
+        assert_eq!(at(536), Some(("/static/items/002.png".into(), 0, 0)));
     }
 }

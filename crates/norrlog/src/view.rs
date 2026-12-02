@@ -153,7 +153,7 @@ impl Shell {
             }),
         );
         let tells = cx.new(|_| crate::tells::TellsView::new());
-        let packets = cx.new(|_| crate::packets::PacketsView::new());
+        let packets = cx.new(crate::packets::PacketsView::new);
         let search = cx.new(|cx| crate::search::SearchView::new(window, cx));
         let alerts = cx.new(|cx| crate::alerts::AlertsView::new(window, cx));
         let settings = cx.new(|cx| crate::settings::SettingsView::new(restart, window, cx));
