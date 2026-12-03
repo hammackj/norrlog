@@ -297,7 +297,11 @@ fn read_npc(body: &[u8]) -> Option<Npc> {
     let level = *body.get(e + 4)?;
     let n = *body.get(e + 35)? as usize;
     let c = e + 36 + 4 * n + 53;
-    if body.get(c + 1..c + 5)? != [0, 0, 0, 0] || *body.get(c + 5)? != 100 {
+    // After the class (a u32) and a byte, the stance (ShowEQ's `state`):
+    // 100 standing, 110 sitting, 111 crouching, 115 kneeling, 102 a mount.
+    // 0 is an aura or an object, not an NPC. Any other is a living NPC, so a
+    // seated quest giver is read like a standing one.
+    if body.get(c + 1..c + 5)? != [0, 0, 0, 0] || *body.get(c + 5)? == 0 {
         return None;
     }
     let class = body[c];
@@ -418,6 +422,24 @@ mod tests {
     }
 
     const SPAWNED: &[u8; 16] = b"0000000000000000";
+
+    #[test]
+    fn an_npc_sitting_or_kneeling_is_read_and_an_aura_is_not() {
+        let name = "#Orrin_the_Cold00";
+        let stance = name.len() + 1 + 36 + 4 + 53 + 5;
+        for (state, read) in [
+            (100, true),
+            (110, true),
+            (111, true),
+            (115, true),
+            (0, false),
+        ] {
+            let mut b = spawn(name, 1, 1, "Quests", SPAWNED, (1.0, 2.0, 3.0), 0);
+            assert_eq!(b[stance], 100, "the fixture's stance byte moved");
+            b[stance] = state;
+            assert_eq!(read_npc(&b).is_some(), read, "stance {state}");
+        }
+    }
 
     #[test]
     fn reads_where_an_npc_stands() {
