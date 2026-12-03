@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A boss that never dies still names the fight.** A fight was titled
+  after the toughest creature that died, so a scripted boss that leaves
+  or changes form instead (Scorn in Queen of Thorns) lost the title to an
+  add. What you hit hardest now leads when it took more than anything
+  that died, and the kills count as "+N more".
 - **The collector no longer keeps NPC locations.** It reads items,
   recipes, tasks and zones only; the Collector tab's NPC locations tile
   is gone, and `/api/collect` drops `npcs` and `npc_zones`. Records

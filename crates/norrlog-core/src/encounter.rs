@@ -1279,6 +1279,23 @@ impl Encounter {
         killed.sort_by_key(|(_, dmg)| std::cmp::Reverse(*dmg));
         killed.dedup_by(|a, b| a.0 == b.0);
 
+        // A scripted boss often never dies in the log: it flees, changes
+        // form or is "defeated" by a task update. Scorn in Queen of Thorns
+        // took three times what the one sentinel that died did, and the fight
+        // was titled after the sentinel. What you hit hardest leads when it
+        // outranks every kill; the kills are the "+N more".
+        if let Some(top) = self
+            .actors
+            .values()
+            .filter(|s| s.damaged_by_you)
+            .max_by_key(|s| s.damage_taken)
+        {
+            let beats_kills = killed.first().is_none_or(|(_, d)| top.damage_taken > *d);
+            if beats_kills && !killed.iter().any(|(n, _)| *n == top.name) {
+                killed.insert(0, (top.name.as_str(), top.damage_taken));
+            }
+        }
+
         if let Some((name, _)) = killed.first() {
             return match killed.len() {
                 1 => name.to_string(),
@@ -4187,6 +4204,35 @@ mod tests {
         ]);
         assert_eq!(encs.len(), 1, "one fight: the boss was up throughout");
         assert_eq!(encs[0].title(), "Lord Nagafen (+1 more)");
+    }
+
+    /// A scripted boss that never dies in the log still names the fight when
+    /// it took more than anything that did die.
+    #[test]
+    fn title_names_a_boss_that_never_died() {
+        let encs = run(&[
+            (100, "You pierce Scorn for 9000 points of damage."),
+            (
+                101,
+                "You pierce a bramble sentinel for 3000 points of damage.",
+            ),
+            (102, "You have slain a bramble sentinel!"),
+            (103, "You pierce Scorn for 9000 points of damage."),
+        ]);
+        assert_eq!(encs.len(), 1);
+        assert_eq!(encs[0].title(), "Scorn (+1 more)");
+    }
+
+    /// Something that survived with less damage than the kill does not take
+    /// the title from it.
+    #[test]
+    fn a_kill_still_leads_over_a_weaker_survivor() {
+        let encs = run(&[
+            (100, "You slash Lord Nagafen for 9000 points of damage."),
+            (101, "You slash a fire giant for 500 points of damage."),
+            (102, "You have slain Lord Nagafen!"),
+        ]);
+        assert_eq!(encs[0].title(), "Lord Nagafen");
     }
 
     #[test]
