@@ -400,8 +400,6 @@ fn main() -> anyhow::Result<()> {
     // Before the runtime exists, so that nothing closed here is one of its.
     #[cfg(unix)]
     close_inherited_fds();
-    // Which build this is, before a rebuild can land on the executable.
-    checkpoint::note_build();
     // Arguments first: `--help` or a bad one exits before anything below
     // resolves a path, and with it moves an old config directory.
     let cfg = parse_args();

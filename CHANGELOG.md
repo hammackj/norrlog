@@ -10,8 +10,9 @@
   read of the followed log (after the first read, then every 10 minutes
   while following) and the next start loads it and reads on from there:
   a 12-million-line log that took 100 s to start on now loads in under a
-  second. A checkpoint is used only by the build that wrote it, for the
-  same log grown (not rotated, cut or rewritten), and with the same spell
+  second. A checkpoint is used only by a build with the same engine (a
+  fingerprint of the parser and engine code, so a build that changes only
+  the app, the server or the collector keeps it), for the same log grown (not rotated, cut or rewritten), and with the same spell
   files and marks, classes, modules and quest settings; otherwise the log
   is read whole as before and a new one is written. They live in
   `checkpoints/` in the data directory, about 12 MB each, and are safe to

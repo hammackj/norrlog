@@ -10,9 +10,13 @@
 //! of that still holds; otherwise the log is read from the top, as before,
 //! and a new checkpoint is written:
 //!
-//! - **The same build.** Any change to the parser or the engine can change
-//!   what a line means, so the key carries the version and the executable's
-//!   own size and modification time: every build reads once.
+//! - **The same engine.** A change to the parser or the engine can change
+//!   what a line means, so the key carries a fingerprint, taken when the
+//!   daemon is built, of the code that decides it: norrlog-core and its
+//!   assets, the API types the engine holds, norrlogd's engine side and the
+//!   locked dependencies (see build.rs). A build that changes only the app,
+//!   the server or the collector keeps the checkpoint; one that touches
+//!   the engine reads the log once.
 //! - **The same log, only grown.** The file's identity, and a fingerprint of
 //!   the part read, must match the mark; a log rotated, truncated or
 //!   replaced is read again.
@@ -64,28 +68,17 @@ impl Reading {
     }
 }
 
-/// This program as it was when it started: taken once, so a daemon still
-/// running when a new build lands keeps writing checkpoints the new build
-/// will not take as its own.
+/// The engine this program was built with (see the module's notes):
+/// compiled in, so a daemon still running when a new build lands keeps
+/// writing checkpoints keyed on its own engine.
 fn this_build() -> String {
-    static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    BUILD
-        .get_or_init(|| {
-            let exe = std::env::current_exe().ok().and_then(|p| stamp(&p));
-            format!("{} {exe:?}", env!("NORRLOG_VERSION"))
-        })
-        .clone()
-}
-
-/// Taken at start, before anything else can replace the executable.
-pub fn note_build() {
-    let _ = this_build();
+    format!("engine {}", env!("NORRLOG_ENGINE_HASH"))
 }
 
 /// Everything a checkpoint has to have been made under to be used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Key {
-    /// The version, and the executable's size and modification time.
+    /// The engine's fingerprint.
     build: String,
     game: String,
     player: String,
