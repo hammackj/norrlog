@@ -21,7 +21,10 @@
 //!
 //! The position is four u32s: z, y and x in the low 19 bits of the first
 //! three (signed, in eighths), the heading in the low 12 bits of the fourth
-//! (4096 a full turn). What the upper bits hold is not known. Checked
+//! (2048 a full turn, 0 north, as ShowEQ reads it: of 866 standing spawns,
+//! 710 gave the very same heading in their first position update and the
+//! rest a small turn; none reached 2048). The upper bits hold deltas,
+//! by ShowEQ's layout. Checked
 //! against the layout before (opcode a5bf, read against the character's
 //! own position to the eighth): of 408 Plane of Knowledge spawns seen under
 //! both, 383 to 393 agree per value, the rest being NPCs that walk.
@@ -77,7 +80,7 @@ pub struct Npc {
     pub x: f32,
     pub y: f32,
     pub z: f32,
-    /// 0 to 4095 for a full turn.
+    /// 2048 a full turn; 0 north.
     pub heading: u16,
 }
 
