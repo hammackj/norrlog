@@ -293,6 +293,19 @@ fn read_npc(body: &[u8]) -> Option<Npc> {
     if !title.iter().all(|b| (0x20..0x7f).contains(b)) {
         return None;
     }
+    // Two bytes after the title, the spawn id of its owner: a player's pet
+    // or familiar, named by the player. Never an NPC to keep. (ShowEQ's
+    // petOwnerId.) In a day's capture this dropped 301 of 1,277 names, every
+    // one a player's: custom-named pets (all 158 in the Guild Lobby), wards
+    // named for their owner ("<player>`s ward"), a summoned merchant; no
+    // world NPC.
+    let owner = c + 8 + title.len() + 1 + 2;
+    if body
+        .get(owner..owner + 4)
+        .is_some_and(|w| w != [0, 0, 0, 0])
+    {
+        return None;
+    }
     let title = String::from_utf8_lossy(title).into_owned();
     if owned(&title) || owned(&display_name(&spawn_name)) {
         return None;
@@ -423,6 +436,21 @@ mod tests {
         );
         assert_eq!((n.x, n.y, n.z, n.heading), (33.75, -434.125, -21.625, 1462));
         assert_eq!(n.key(), "poknowledge/channeler olaemos/34/-434");
+    }
+
+    #[test]
+    fn a_spawn_with_an_owner_is_not_kept() {
+        // A pet its player named, with no title to say so: only the owner's
+        // spawn id, two bytes after the title, gives it away.
+        let mut b = spawn("Orrinpet00", 1, 1, "", SPAWNED, (1.0, 1.0, 1.0), 0);
+        assert!(parse_npc(&b, &zone()).is_some());
+        let title = b
+            .windows(7)
+            .position(|w| w == [0, 0, 0, 0, 100, 0, 0])
+            .unwrap()
+            + 7;
+        b[title + 1 + 2..title + 1 + 6].copy_from_slice(&0x2efeu32.to_le_bytes());
+        assert!(parse_npc(&b, &zone()).is_none());
     }
 
     #[test]
