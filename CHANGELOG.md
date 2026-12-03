@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A task step mid-fight can end the fight.** When "Your task … has
+  been updated" lands while something is still standing, and the next
+  creature hit is a new one with nothing from before touched again, the
+  fight ends at the task line and the new creature starts the next one.
+  A scripted boss that locks as an add takes over (Scorn in Queen of
+  Thorns) now reads as two fights instead of one that ran on for the
+  add's minute. Over four days of a log it changed that fight and no
+  other.
 - **A boss that never dies still names the fight.** A fight was titled
   after the toughest creature that died, so a scripted boss that leaves
   or changes form instead (Scorn in Queen of Thorns) lost the title to an

@@ -1560,6 +1560,13 @@ pub struct EncounterTracker {
     recent_incoming: Vec<IncomingHit>,
     /// Casts made with no fight open, awaiting one to belong to.
     pending_casts: Vec<(i64, String)>,
+    /// A task step completed mid-fight: when, and the creatures still
+    /// standing that were being fought then. A scripted phase change (Scorn
+    /// locks at 4% and a bramble sentinel takes over the next second) leaves
+    /// no gap and no corpse, so the fight ran on as one. If the next creature
+    /// hit is a new one and none of these has been touched since, the fight
+    /// ends there. Touching one of them first means the fight went on.
+    task_turn: Option<(i64, std::collections::HashSet<String>)>,
 }
 
 /// How long after a fight closes its corpses may still be looted.
@@ -1587,6 +1594,7 @@ impl EncounterTracker {
             hostile: std::collections::HashSet::new(),
             recent_incoming: Vec::new(),
             pending_casts: Vec::new(),
+            task_turn: None,
         }
     }
 
@@ -1803,7 +1811,11 @@ impl EncounterTracker {
         // Close a stale encounter before doing anything else, so the closing
         // entry is attributed to the next fight rather than the previous one.
         let mut closed = None;
-        if self.is_stale(entry.timestamp) || self.starts_a_new_fight(&entry.event) {
+        self.note_task_turn(entry);
+        if self.is_stale(entry.timestamp)
+            || self.starts_a_new_fight(&entry.event)
+            || self.turns_on_a_task(&entry.event)
+        {
             closed = self.close();
         }
 
@@ -2520,6 +2532,7 @@ impl EncounterTracker {
 
     /// Close the open encounter, returning it if it was worth keeping.
     pub fn close(&mut self) -> Option<Encounter> {
+        self.task_turn = None;
         // A charm still held when the fight ends counts up to that moment;
         // otherwise the most common case — charming right through to the kill
         // — would report zero uptime.
@@ -2638,6 +2651,8 @@ impl EncounterTracker {
     /// alive, which is what keeps a charmed pet's own target, and a dying
     /// mob's last damage-shield tick, from splitting anything.
     fn starts_a_new_fight(&self, event: &crate::event::Event) -> bool {
+        // (A task step completing mid-fight is the other way a fight ends
+        // with something still standing: see `turns_on_a_task`.)
         use crate::event::Event;
         if !self.fight_is_won() {
             return false;
@@ -2669,6 +2684,75 @@ impl EncounterTracker {
                 .get(k)
                 .is_none_or(|s| s.deaths > 0 || !(s.damaged_by_you || s.fought_you))
         })
+    }
+
+    /// Keep `task_turn` current: open one when a task step completes during a
+    /// fight, and drop it once a creature from before it is fought again.
+    fn note_task_turn(&mut self, entry: &LogEntry) {
+        use crate::event::Event;
+        match &entry.event {
+            Event::TaskUpdated { .. } => {
+                let Some(enc) = self.current.as_ref() else {
+                    return;
+                };
+                let standing: std::collections::HashSet<String> = enc
+                    .actors
+                    .iter()
+                    .filter(|(_, s)| {
+                        !s.is_yours() && s.deaths == 0 && (s.damaged_by_you || s.fought_you)
+                    })
+                    .map(|(k, _)| k.clone())
+                    .collect();
+                // Nothing left standing: the kill already ends the fight.
+                self.task_turn = (!standing.is_empty()).then_some((entry.timestamp, standing));
+            }
+            Event::Damage { source, target, .. }
+            | Event::Miss { source, target, .. }
+            | Event::Avoided { source, target, .. } => {
+                // The rest of the second the step completed in still belongs
+                // to the phase it ended: Scorn's last swing is logged after
+                // the task line, in the same second.
+                let fought_again = self.task_turn.as_ref().is_some_and(|(at, old)| {
+                    entry.timestamp > *at
+                        && (old.contains(&source.key()) || old.contains(&target.key()))
+                });
+                if fought_again {
+                    self.task_turn = None;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Does this line open the next phase of a scripted fight?
+    ///
+    /// Only after a task step completed mid-fight (`task_turn`), and only for
+    /// a creature this fight has not seen, trading blows with one it has: a
+    /// party member or a pet already in it is not a new opponent.
+    fn turns_on_a_task(&self, event: &crate::event::Event) -> bool {
+        use crate::event::Event;
+        let (Some(_), Some(enc)) = (&self.task_turn, self.current.as_ref()) else {
+            return false;
+        };
+        let keys = match event {
+            Event::Damage { source, target, .. }
+            | Event::Miss { source, target, .. }
+            | Event::Avoided { source, target, .. } => [source.key(), target.key()],
+            _ => return false,
+        };
+        // A creature only just seen, fighting something already in this
+        // fight. Not a tick with no caster named ("an unseen attacker"), and
+        // not a corpse's lingering DoT: both trail the phase that just ended.
+        let known = |k: &str| k == "you" || enc.actors.contains_key(k);
+        let new = |k: &str| {
+            !known(k)
+                && k != crate::event::UNSEEN_ATTACKER
+                && !k.ends_with("'s corpse")
+                && !self.charmed.contains_key(k)
+                && !self.pet_owners.contains_key(k)
+        };
+        let [a, b] = &keys;
+        (new(a) && known(b)) || (new(b) && known(a))
     }
 
     /// Has the open fight finished?
@@ -4204,6 +4288,79 @@ mod tests {
         ]);
         assert_eq!(encs.len(), 1, "one fight: the boss was up throughout");
         assert_eq!(encs[0].title(), "Lord Nagafen (+1 more)");
+    }
+
+    /// A scripted phase change: the boss locks as a task step completes and an
+    /// add takes over the next second. Two fights, not one that runs on for
+    /// the add's minute with the boss already out of it.
+    #[test]
+    fn a_task_step_mid_fight_ends_the_phase_it_completes() {
+        let encs = run(&[
+            (100, "You pierce Scorn for 9000 points of damage."),
+            (110, "You pierce Scorn for 9000 points of damage."),
+            (110, "Your task 'Queen of Thorns' has been updated."),
+            (110, "Scorn hits YOU for 500 points of damage."),
+            (
+                111,
+                "You pierce a bramble sentinel for 3000 points of damage.",
+            ),
+            (
+                120,
+                "You pierce a bramble sentinel for 3000 points of damage.",
+            ),
+            (121, "You have slain a bramble sentinel!"),
+        ]);
+        assert_eq!(encs.len(), 2, "the boss phase and the add's");
+        assert_eq!(encs[0].title(), "Scorn");
+        assert_eq!((encs[0].start, encs[0].end), (100, 110));
+        assert_eq!(encs[1].title(), "a bramble sentinel");
+        assert_eq!(encs[1].start, 111);
+    }
+
+    /// A task step for one kill in a pull of several: the rest are fought on,
+    /// so the pull stays one fight even when another creature joins after.
+    #[test]
+    fn a_task_step_does_not_split_a_fight_that_goes_on() {
+        let encs = run(&[
+            (100, "You slash a rat for 10 points of damage."),
+            (101, "You slash a dusty bat for 10 points of damage."),
+            (102, "You have slain a rat!"),
+            (102, "Your task 'Vermin' has been updated."),
+            (103, "You slash a dusty bat for 10 points of damage."),
+            (104, "You slash a giant snake for 10 points of damage."),
+            (110, "You slash a dusty bat for 10 points of damage."),
+        ]);
+        assert_eq!(encs.len(), 1);
+    }
+
+    /// A task step as a boss falls, then its DoTs ticking on with no caster
+    /// named: still the one fight, not an "Unknown encounter" after it.
+    #[test]
+    fn a_task_step_then_an_unnamed_tick_is_not_a_new_fight() {
+        let encs = run(&[
+            (100, "You pierce Lucksworn Doubt for 9000 points of damage."),
+            (110, "You pierce Lucksworn Doubt for 9000 points of damage."),
+            (110, "Your task 'Test of Fate' has been updated."),
+            (112, "Orrin has taken 500 damage by Stifling Grip."),
+            (114, "Orrin has taken 500 damage by Stifling Grip."),
+        ]);
+        assert_eq!(encs.len(), 1);
+        assert_eq!(encs[0].title(), "Lucksworn Doubt");
+    }
+
+    /// Without a task step a fresh creature joining is an add, as before.
+    #[test]
+    fn a_new_creature_without_a_task_step_is_an_add() {
+        let encs = run(&[
+            (100, "You pierce Scorn for 9000 points of damage."),
+            (110, "You pierce Scorn for 9000 points of damage."),
+            (
+                111,
+                "You pierce a bramble sentinel for 3000 points of damage.",
+            ),
+            (120, "You have slain a bramble sentinel!"),
+        ]);
+        assert_eq!(encs.len(), 1);
     }
 
     /// A scripted boss that never dies in the log still names the fight when
