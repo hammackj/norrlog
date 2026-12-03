@@ -135,7 +135,7 @@ impl PacketsView {
 }
 
 const SAVE_HINT: &str = "Kept in the collector's store until eqdb or eqldb takes it. \
-    Only items, recipes, tasks, NPC locations and zones are kept; chat, the guild roster \
+    Only items, recipes, tasks and zones are kept; chat, the guild roster \
     and other players are never looked at.";
 
 const RECORD_HINT: &str = "Writes the game's own traffic to a capture file, to read again \
@@ -375,11 +375,6 @@ impl Render for PacketsView {
                 "Tasks",
                 grouped(s.tasks as i64),
                 Some(format!("{} new", grouped(s.new_task_count as i64))),
-            ))
-            .child(stat(
-                "NPC locations",
-                grouped(s.npcs as i64),
-                Some(format!("in {} zones", s.npc_zones)),
             ));
         let pick = |id: &'static str, label: &'static str, on: bool, cx: &mut Context<Self>| {
             Button::new(id)

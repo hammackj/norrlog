@@ -1819,10 +1819,6 @@ pub struct CollectState {
     pub new_item_count: usize,
     pub new_recipe_count: usize,
     pub new_task_count: usize,
-    /// NPC locations read this session (EverQuest only), and in how many
-    /// zones.
-    pub npcs: usize,
-    pub npc_zones: usize,
     pub saving: CollectSaving,
     pub recording: CollectRecording,
 }

@@ -10,10 +10,10 @@
 //! seconds, so installing it takes effect without a restart. Live capture is
 //! Linux only.
 //!
-//! Only items, recipes, tasks and NPC locations are picked out (tasks and
-//! NPCs in EverQuest only). The guild roster, the character profile and other
-//! players' names travel in the same traffic and are never looked at; NPC
-//! placement leaves out players and anything they own. This session's are
+//! Only items, recipes, tasks and zones are picked out (tasks and zones in
+//! EverQuest only). The guild roster, the character profile and other
+//! players' names travel in the same traffic and are never looked at, and
+//! where NPCs stand is not kept. This session's are
 //! held in memory for `/api/collect`; with saving on, every sighting also
 //! goes to `norrlog_store`: new and changed records, a raw copy of each, how
 //! often and when seen. A record is filed under the game the followed log
@@ -338,9 +338,6 @@ struct Session {
     task_build: BTreeMap<u32, task::Building>,
     task_changed: BTreeMap<u32, f64>,
     /// Places spawns in their zone; the locations read, by store key.
-    placer: spawn::Placer,
-    npcs: HashSet<String>,
-    npc_zones: HashSet<String>,
     saver: Saver,
     /// What sites already have of the game, as of when it was read: the
     /// (kind, key) of the records whose current version has been pushed.
@@ -370,9 +367,6 @@ impl Session {
             tasks: HashMap::new(),
             task_build: BTreeMap::new(),
             task_changed: BTreeMap::new(),
-            placer: spawn::Placer::default(),
-            npcs: HashSet::new(),
-            npc_zones: HashSet::new(),
             saver: Saver {
                 path: store,
                 ..Saver::default()
@@ -400,9 +394,6 @@ impl Session {
             self.tasks.clear();
             self.task_build.clear();
             self.task_changed.clear();
-            self.placer = spawn::Placer::default();
-            self.npcs.clear();
-            self.npc_zones.clear();
             self.pushed = None;
             self.item_sightings = 0;
             self.game.clear();
@@ -617,7 +608,7 @@ fn tick(c: &Collector, game: &impl Fn() -> Option<Game>, s: &mut Session) {
 /// One application message: whatever in it is read.
 fn read(s: &mut Session, p: &AppPacket) {
     let game = s.game_now;
-    // Where NPCs stand, EverQuest's (Legends' spawns are not read).
+    // EverQuest's zones (Legends' are not read).
     if game == Some("eq") {
         if let Some(z) = spawn::parse_zone(&p.body) {
             s.saver.add(Record {
@@ -630,21 +621,6 @@ fn read(s: &mut Session, p: &AppPacket) {
                 layout: spawn::ZONE_LAYOUT.into(),
                 complete: true,
                 seen_at: p.ts as i64,
-            });
-        }
-        for (n, ts) in s.placer.feed(p) {
-            s.npc_zones.insert(n.zone.clone());
-            s.npcs.insert(n.key());
-            s.saver.add(Record {
-                kind: "npc".into(),
-                game: "eq".into(),
-                key: n.key(),
-                name: n.name.clone(),
-                data: serde_json::to_value(&n).unwrap_or_default(),
-                raw: None,
-                layout: spawn::LAYOUT.into(),
-                complete: true,
-                seen_at: ts as i64,
             });
         }
     }
@@ -752,8 +728,6 @@ fn snapshot(base: &CollectState, s: &Session, dec: &Decoder) -> CollectState {
         new_item_count: count(&s.items),
         new_recipe_count: count(&s.recipes),
         new_task_count: count(&s.tasks),
-        npcs: s.npcs.len(),
-        npc_zones: s.npc_zones.len(),
         saving: s.saver.state.clone(),
         recording: s.recording.clone(),
         why: why_now(base, s),
@@ -766,10 +740,9 @@ const LISTENING: &str = "Listening. Log in or zone, and what the server sends ap
 /// "Listening" until the server has sent something worth reading; after
 /// that, saying to log in reads as though nothing is arriving.
 fn why_now(base: &CollectState, s: &Session) -> String {
-    let read =
-        !(s.items.is_empty() && s.recipes.is_empty() && s.tasks.is_empty() && s.npcs.is_empty());
+    let read = !(s.items.is_empty() && s.recipes.is_empty() && s.tasks.is_empty());
     if base.running && base.why == LISTENING && read {
-        "Reading the game's traffic. New items, recipes, tasks and NPC locations \
+        "Reading the game's traffic. New items, recipes and tasks \
          appear as the server sends them."
             .into()
     } else {
@@ -1240,7 +1213,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(why_now(&base, &s), LISTENING);
-        s.npcs.insert("tharn-1".into());
+        s.tasks.insert(1, CollectSeen::default());
         assert!(why_now(&base, &s).starts_with("Reading the game's traffic"));
         // A stopped reader keeps saying why it stopped.
         let stopped = CollectState {

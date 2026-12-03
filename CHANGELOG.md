@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The collector no longer keeps NPC locations.** It reads items,
+  recipes, tasks and zones only; the Collector tab's NPC locations tile
+  is gone, and `/api/collect` drops `npcs` and `npc_zones`. Records
+  already in the store are left to be deleted by hand.
 - **Startup reads only what is new.** The daemon checkpoints what it has
   read of the followed log (after the first read, then every 10 minutes
   while following) and the next start loads it and reads on from there:
