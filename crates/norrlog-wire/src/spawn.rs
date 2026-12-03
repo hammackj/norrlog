@@ -174,7 +174,7 @@ pub fn display_name(spawn_name: &str) -> String {
 /// The owner is a player, so the spawn is not the world's and the title is
 /// not kept.
 fn owned(title: &str) -> bool {
-    const OWNED: [&str; 7] = [
+    const OWNED: [&str; 8] = [
         "Pet",
         "Mercenary",
         "Warder",
@@ -182,11 +182,21 @@ fn owned(title: &str) -> bool {
         "Companion",
         "Minion",
         "Mount",
+        // A cleric's or shaman's ward, named for its caster.
+        "Ward",
     ];
-    let Some((owner, what)) = title.split_once("'s ").or_else(|| title.split_once("`s ")) else {
+    // The last possessive: "Orrin`s familiar00`s Mount" is a mount, owned
+    // by a familiar owned by a player.
+    let Some((owner, what)) = [title.rsplit_once("'s "), title.rsplit_once("`s ")]
+        .into_iter()
+        .flatten()
+        .max_by_key(|(owner, _)| owner.len())
+    else {
         return false;
     };
-    !owner.contains(' ') && OWNED.iter().any(|o| what.trim().eq_ignore_ascii_case(o))
+    // The first owner in the chain is one word: a player's name.
+    let first = owner.split(['`', '\'']).next().unwrap_or(owner);
+    !first.contains(' ') && OWNED.iter().any(|o| what.trim().eq_ignore_ascii_case(o))
 }
 
 /// The NPC in a spawn message, if it is one worth keeping, in `zone`.
@@ -459,6 +469,23 @@ mod tests {
     #[test]
     fn players_and_what_they_own_are_not_kept() {
         let z = zone();
+        // Owned twice over, and a ward: both named for a player.
+        assert!(owned("Orrin`s familiar00`s Mount"));
+        assert!(owned("Orrin`s ward"));
+        assert!(!owned("Brell`s Blessing of Earth"));
+        assert!(parse_npc(
+            &spawn(
+                "Orrin`s_familiar00`s_Mount00",
+                1,
+                1,
+                "",
+                SPAWNED,
+                (1.0, 1.0, 1.0),
+                0
+            ),
+            &z
+        )
+        .is_none());
         assert!(parse_npc(
             &spawn("Somebody", 0, 1, "", SPAWNED, (0.0, 0.0, 0.0), 0),
             &z
