@@ -51,6 +51,10 @@ const EVERY: Duration = Duration::from_millis(500);
 const RETRY: Duration = Duration::from_secs(15);
 /// How often what sites have taken is read again from the store.
 const PUSHED_EVERY: Duration = Duration::from_secs(10);
+/// How often the store's totals are counted again when nothing was written
+/// (`norrlog-wire pushed` changes what is pending from outside). Counting
+/// reads the whole store: on every half-second flush it read ~100 MB/s.
+const RECOUNT_EVERY: Duration = Duration::from_secs(10);
 /// The most often the daemon hears that the state changed.
 const CHANGED_EVERY: Duration = Duration::from_secs(1);
 /// How long after the game's last packet the daemon is kept up.
@@ -422,6 +426,8 @@ struct Saver {
     store: Option<Store>,
     batch: Vec<Record>,
     state: CollectSaving,
+    /// When the totals were last counted; `None` until they have been.
+    counted: Option<Instant>,
 }
 
 impl Saver {
@@ -465,17 +471,23 @@ impl Saver {
             }
         }
         let store = self.store.as_mut().expect("opened above");
+        let mut wrote = false;
         if !self.batch.is_empty() {
             match store.put_all(&self.batch) {
                 Ok(t) => {
                     self.state.new += t.new;
                     self.state.changed += t.changed;
                     self.state.error = None;
+                    wrote = t.new + t.changed > 0;
                 }
                 Err(e) => self.state.error = Some(format!("{e:#}")),
             }
             self.batch.clear();
         }
+        if !recount_due(self.counted, wrote, Instant::now()) {
+            return;
+        }
+        self.counted = Some(Instant::now());
         if let Ok(c) = store.counts() {
             self.state.totals = c
                 .into_iter()
@@ -488,6 +500,12 @@ impl Saver {
                 .collect();
         }
     }
+}
+
+/// Whether the store's totals should be counted again: never yet, after a
+/// write that changed something, or [`RECOUNT_EVERY`] since the last time.
+fn recount_due(counted: Option<Instant>, wrote: bool, now: Instant) -> bool {
+    wrote || counted.is_none_or(|t| now.duration_since(t) >= RECOUNT_EVERY)
 }
 
 // ---- reading ------------------------------------------------------------
@@ -1202,6 +1220,15 @@ mod tests {
             complete: true,
             seen_at: 0,
         }
+    }
+
+    #[test]
+    fn the_store_is_counted_on_a_write_or_now_and_then_not_every_flush() {
+        let t = Instant::now();
+        assert!(recount_due(None, false, t), "never counted");
+        assert!(!recount_due(Some(t), false, t + Duration::from_millis(500)));
+        assert!(recount_due(Some(t), true, t + Duration::from_millis(500)));
+        assert!(recount_due(Some(t), false, t + RECOUNT_EVERY));
     }
 
     #[test]
