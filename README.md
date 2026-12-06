@@ -39,6 +39,7 @@ overlay.
   backstab share, a shaman's slows and dots). Each comes with preset alerts,
   added from Settings › Class modules.
 - A **Quest Tracker** tab with Plane of Sky quest progress, for EverQuest Legends. Settings › Quest Tracker turns it off.
+- A **mission tracker** on the Dashboard: each mission on a replay timer, with when it can be done again.
 - An **Achievements** tab: the game's `/outputfile achievements` dump by category (Slayer, Hunter, Events, Raids and the rest), with named kills from the log since the dump ticked on top.
 - **Fight detail.** Each fight's breakdown per ability, who cast what, the
   hits that landed before you died, and a one-line parse to paste into chat.

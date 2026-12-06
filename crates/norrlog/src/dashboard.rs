@@ -1,11 +1,12 @@
 //! Dashboard: the Combat box (one fight, the session or this zone, by
 //! damage, healing or damage taken), the class module, your spells running
-//! on others, the week's lockouts and Sky progress by class.
+//! on others, the week's lockouts, missions' replay timers and Sky
+//! progress by class.
 //!
 //! Every snapshot, whichever tab is open: the live fight is taken from it,
 //! `/api/session` is asked again (at most every 2 s, and only while Session
-//! or This zone is selected), and `/api/lockouts` and `/api/sky` at most
-//! every 15 s. The Quest Tracker's own loads redraw the progress bars too. A failed
+//! or This zone is selected), and `/api/lockouts`, `/api/missions` and
+//! `/api/sky` at most every 15 s. The Quest Tracker's own loads redraw the progress bars too. A failed
 //! fetch keeps what was there.
 
 use crate::api::Api;
@@ -22,7 +23,8 @@ use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{h_flex, v_flex};
 use norrlog_api::{
-    ClassPanel, EncounterSummary, LockoutReport, OnOther, SessionReply, SkyReport, SpriteIcon,
+    ClassPanel, EncounterSummary, LockoutReport, OnOther, ReplayReport, ReplayTimer, SessionReply,
+    SkyReport, SpriteIcon,
 };
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -74,6 +76,8 @@ pub struct DashboardView {
     session: Option<SessionReply>,
     lockouts: Option<LockoutReport>,
     sky: Option<SkyReport>,
+    missions: Option<ReplayReport>,
+    last_missions: Option<Instant>,
     last_session: Option<Instant>,
     last_lockouts: Option<Instant>,
     last_sky: Option<Instant>,
@@ -119,6 +123,8 @@ impl DashboardView {
             session: None,
             lockouts: None,
             sky: None,
+            missions: None,
+            last_missions: None,
             last_session: None,
             last_lockouts: None,
             last_sky: None,
@@ -135,6 +141,7 @@ impl DashboardView {
         self.last_session = None;
         self.last_lockouts = None;
         self.last_sky = None;
+        self.last_missions = None;
         cx.notify();
     }
 
@@ -184,6 +191,9 @@ impl DashboardView {
             && self.last_lockouts.is_none_or(|t| t.elapsed() >= SLOW_POLL)
         {
             self.load_lockouts(cx);
+        }
+        if self.last_missions.is_none_or(|t| t.elapsed() >= SLOW_POLL) {
+            self.load_missions(cx);
         }
         if crate::features::sky_tracked() && self.last_sky.is_none_or(|t| t.elapsed() >= SLOW_POLL)
         {
@@ -246,6 +256,30 @@ impl DashboardView {
         }));
     }
 
+    fn load_missions(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.last_missions = Some(Instant::now());
+        self.track(cx.spawn(async move |this, cx| {
+            let Ok(r) = api.get::<ReplayReport>("/api/missions".into()).await else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| {
+                v.missions = Some(r);
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Whether the mission tracker belongs: always in a game that has
+    /// missions, and in any other once the log has shown a replay timer.
+    fn missions_shown(&self) -> bool {
+        crate::features::has("missions")
+            || self
+                .missions
+                .as_ref()
+                .is_some_and(|m| !m.running.is_empty() || !m.ready.is_empty())
+    }
+
     fn load_sky(&mut self, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
         self.last_sky = Some(Instant::now());
@@ -300,6 +334,10 @@ impl Render for DashboardView {
                     .when(crate::features::has("lockouts"), |d| {
                         d.child(band("This week", "resets Tuesday 10:00"))
                             .child(self.render_lockouts(cx))
+                    })
+                    .when(self.missions_shown(), |d| {
+                        d.child(band("Missions", "replay timers, from the log"))
+                            .child(self.render_missions())
                     })
                     // The meta replaces the placeholder note, as `#sky-prog-meta` does.
                     .when(crate::features::sky_tracked(), |d| {
@@ -771,6 +809,29 @@ impl DashboardView {
             .child(notes)
     }
 
+    /// Each mission on a replay timer: a bar filling toward when it can be
+    /// done again, then a day listed as ready.
+    fn render_missions(&self) -> Div {
+        let Some(m) = &self.missions else {
+            return lead().child(empty("Reading the log for replay timers…"));
+        };
+        let now = now_log();
+        // A timer the server listed as running may have run out since.
+        let (running, ready): (Vec<&ReplayTimer>, Vec<&ReplayTimer>) =
+            m.running.iter().partition(|t| t.ready_at > now);
+        let ready: Vec<&ReplayTimer> = ready.into_iter().rev().chain(&m.ready).collect();
+        if running.is_empty() && ready.is_empty() {
+            return lead().child(empty(
+                "No missions on a replay timer. One shows here when the game gives it.",
+            ));
+        }
+        let rows = running
+            .iter()
+            .map(|t| mission_row(t, now, false))
+            .chain(ready.iter().map(|t| mission_row(t, now, true)));
+        lead().child(v_flex().gap_1().children(rows))
+    }
+
     fn render_sky(&self, cx: &mut Context<Self>) -> Div {
         let toggle = cx.listener(|v, _, _, cx| {
             v.notes[1] = !v.notes[1];
@@ -815,6 +876,60 @@ impl DashboardView {
                 .when(!c.mine, |d| d.opacity(0.55))
             })))
             .child(notes)
+    }
+}
+
+/// One mission's row: how far through its replay timer, and when it is
+/// ready; or, run out, since when.
+fn mission_row(t: &ReplayTimer, now: i64, ready: bool) -> Div {
+    let share = if ready {
+        1.
+    } else {
+        t.set_at
+            .filter(|&s| t.ready_at > s)
+            .map_or(0., |s| (now - s) as f64 / (t.ready_at - s) as f64)
+            .clamp(0., 1.)
+    };
+    let right = if ready {
+        h_flex()
+            .gap_2()
+            .child(
+                div()
+                    .text_color(hex(MUTED))
+                    .child(format!("since {}", clock(t.ready_at, now))),
+            )
+            .child(tag("ready", OK))
+    } else {
+        h_flex()
+            .gap_3()
+            .child(div().text_color(hex(MUTED)).child(clock(t.ready_at, now)))
+            .child(
+                div()
+                    .min_w(px(64.))
+                    .flex()
+                    .justify_end()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(until(t.ready_at, now)),
+            )
+    };
+    crate::parts::bar_row(
+        share,
+        fill(if ready { ROW_YOU } else { ROW }),
+        t.task.clone(),
+        right,
+    )
+}
+
+/// A log-clock time as the hour, with the weekday when it is not within
+/// the next or last day.
+fn clock(ts: i64, now: i64) -> String {
+    let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else {
+        return String::new();
+    };
+    if (ts - now).abs() < 20 * 3_600 {
+        d.format("%H:%M").to_string()
+    } else {
+        d.format("%a %H:%M").to_string()
     }
 }
 

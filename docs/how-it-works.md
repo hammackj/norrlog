@@ -147,6 +147,7 @@ See `crate::bundle` for why that is a set of verdicts rather than row counts.
 | `GET /api/encounters/:id` | Full breakdown for one fight |
 | `GET /api/loot` | Aggregated loot |
 | `GET /api/sky` | Plane of Sky quest progress, with eqldb's own record of the same quests alongside it — `?refresh=1` re-asks the site |
+| `GET /api/missions` | Missions' replay timers: those still running (soonest first) and those run out within a day |
 | `GET /api/hello` | Who this daemon is, what it follows, and its API version |
 | `WS /api/events` | Typed live events: pickups, zoning, screenshots, inventory dumps |
 | `GET /api/pickups` · `/api/bags` | What you picked up (`?since=`), and what your inventory dumps hold |

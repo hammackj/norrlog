@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A mission tracker on the Dashboard.** Every mission (or other task)
+  the game puts on a replay timer is listed with when it can be done
+  again and how long that is, soonest first, from "You have received a
+  replay timer for ..." and the game's later reminders. One that has run
+  out stays a day, marked ready. Shown for live EverQuest, and in any
+  game once a replay timer turns up. `GET /api/missions` serves it.
+
 - **The parser and engine moved to their own repository,
   [norrlog-engine](https://github.com/hammackj/norrlog-engine).**
   `norrlog-core`, `norrlog-api` and `norrlog-engine` left this repository

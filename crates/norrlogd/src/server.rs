@@ -89,6 +89,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/experience", get(experience))
         .route("/api/procs", get(procs))
         .route("/api/lockouts", get(lockouts))
+        .route("/api/missions", get(missions))
         .route("/api/tradeskills", get(tradeskills))
         .route("/api/forage", get(forage))
         .route("/api/items", get(items))
@@ -1380,6 +1381,14 @@ async fn lockouts(State(s): State<AppState>) -> Json<norrlog_core::lockout::Lock
     let engine = s.engine.locked("engine");
     let now = engine.now();
     Json(engine.lockout_report(now))
+}
+
+/// Missions' replay timers: those still running and those run out within
+/// a day.
+async fn missions(State(s): State<AppState>) -> Json<norrlog_api::ReplayReport> {
+    let engine = s.engine.locked("engine");
+    let now = engine.now();
+    Json(engine.replay_report(now))
 }
 
 /// Tradeskill progress, combines and component use.
