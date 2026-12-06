@@ -200,6 +200,14 @@ impl std::fmt::Display for Miss {
     }
 }
 
+/// The longest header line read. A real one is a few hundred bytes.
+const MAX_HEADER: u64 = 64 * 1024;
+
+/// The most a checkpoint may unpack to: 2 GiB. A 1.4 GB log's is 16.5 MB
+/// packed; this is only there so a damaged or hostile file cannot make the
+/// daemon allocate without end. Past it the log is read from the start.
+const MAX_JSON: u64 = 2 << 30;
+
 /// The engine saved at `path` and how far it had read `log`, when it was
 /// made under `key` and the log has only grown since.
 pub fn load(path: &Path, key: &Key, log: &Path) -> Result<(Mark, Engine), Miss> {
@@ -210,9 +218,13 @@ pub fn load(path: &Path, key: &Key, log: &Path) -> Result<(Mark, Engine), Miss> 
     };
     let mut reader = BufReader::with_capacity(1 << 20, file);
     let mut line = String::new();
-    reader
+    (&mut reader)
+        .take(MAX_HEADER)
         .read_line(&mut line)
         .map_err(|e| Miss::Broken(e.to_string()))?;
+    if !line.ends_with('\n') {
+        return Err(Miss::Broken("no header line".into()));
+    }
     let header: Header = serde_json::from_str(&line).map_err(|e| Miss::Broken(e.to_string()))?;
     if header.format != FORMAT || header.key != *key {
         return Err(Miss::Stale);
@@ -222,8 +234,15 @@ pub fn load(path: &Path, key: &Key, log: &Path) -> Result<(Mark, Engine), Miss> 
     }
     let mut json = Vec::new();
     flate2::read::GzDecoder::new(reader)
+        .take(MAX_JSON + 1)
         .read_to_end(&mut json)
         .map_err(|e| Miss::Broken(e.to_string()))?;
+    if json.len() as u64 > MAX_JSON {
+        return Err(Miss::Broken(format!(
+            "it unpacks to more than {} MB",
+            MAX_JSON >> 20
+        )));
+    }
     let engine: Engine = serde_json::from_slice(&json).map_err(|e| Miss::Broken(e.to_string()))?;
     Ok((header.mark, engine))
 }
@@ -234,6 +253,20 @@ mod tests {
     use norrlog_core::spell::SpellDb;
 
     const SAMPLE: &str = include_str!("testdata/checkpoint-sample.log");
+
+    /// A file that is one endless line is refused without reading it all.
+    #[test]
+    fn a_header_with_no_end_is_broken_not_read_whole() {
+        let dir = std::env::temp_dir().join(format!("norrlog-ckpt-header-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = dir.join("c.ckpt");
+        std::fs::write(&at, vec![b'{'; (MAX_HEADER as usize) * 2]).unwrap();
+        let log = dir.join("eqlog_Tharn_test.txt");
+        std::fs::write(&log, "x\n").unwrap();
+        let key = Key::now(&log, "Tharn", Game::EverQuest, None);
+        assert!(matches!(load(&at, &key, &log), Err(Miss::Broken(_))));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn fresh() -> Engine {
         Engine::with_game("Tharn".into(), SpellDb::empty(), Game::EverQuest)
