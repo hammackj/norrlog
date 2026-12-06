@@ -323,6 +323,10 @@ mod tests {
             let saved: Engine = serde_json::from_slice(&encode(&first).unwrap()).unwrap();
             let mut resumed = fresh();
             resumed.adopt(saved);
+            // As the daemon does: tells are not in a checkpoint.
+            resumed
+                .read_tells(lines[..split].join("\n").as_bytes())
+                .unwrap();
             read(&mut resumed, &lines[split..]);
             let got = seen(&mut resumed);
             let state = differences("", &got.0, &want.0);

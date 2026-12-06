@@ -1577,7 +1577,18 @@ fn resume(
     };
     match tail::Follower::open_at(log, &mark) {
         Ok(Some(f)) => {
-            engine.locked("engine").adopt(saved);
+            let mut e = engine.locked("engine");
+            e.adopt(saved);
+            // Checkpoints leave private tells out: read them back from the
+            // part of the log the checkpoint covered.
+            let tells = std::fs::File::open(log).and_then(|file| {
+                use std::io::Read as _;
+                e.read_tells(std::io::BufReader::new(file.take(mark.bytes)))
+            });
+            if let Err(err) = tells {
+                eprintln!("[norrlogd] checkpoint: could not read the tells back: {err}");
+            }
+            drop(e);
             eprintln!(
                 "[norrlogd] checkpoint: resumed {:.1} MB into the log in {:.2}s; reading on from there",
                 mark.bytes as f64 / 1e6,
