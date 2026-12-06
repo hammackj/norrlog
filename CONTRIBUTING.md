@@ -68,13 +68,32 @@ attached to rather than replaced.
 
 ## Growing the parser
 
-```sh
-./target/release/norrlog-coverage <logfile> [top-n] [game-dir]
+The parser and the engine live in their own repository,
+[norrlog-engine](https://github.com/hammackj/norrlog-engine), so other
+programs can read EverQuest logs with them; Norrlog takes them from its
+`main` branch. A parser change goes there first. To try it in Norrlog before
+it is pushed, check both repositories out side by side and point Cargo at
+the local copy in `.cargo/config.toml` (untracked, so it is never committed):
+
+```toml
+[patch."https://github.com/hammackj/norrlog-engine"]
+norrlog-core = { path = "../norrlog-engine/crates/norrlog-core" }
+norrlog-api = { path = "../norrlog-engine/crates/norrlog-api" }
+norrlog-engine = { path = "../norrlog-engine/crates/norrlog-engine" }
 ```
 
-This prints what fraction of a log's lines are understood, and a histogram of
+Remove it, push the engine change, then run `cargo update -p norrlog-engine`
+here and commit the new `Cargo.lock`.
+
+In that repository,
+
+```sh
+cargo run --release -p norrlog-core --bin norrlog-coverage -- <logfile> [top-n] [game-dir]
+```
+
+prints what fraction of a log's lines are understood, and a histogram of
 the ones that are not. The top of that histogram is where a new rule pays off
-most. The rule table is in `crates/norrlog-core/src/parser.rs`.
+most. The rule table is in `crates/norrlog-core/src/parser.rs` there.
 
 ## Finding your way around
 
@@ -83,9 +102,10 @@ reads the log, and the daemon's HTTP and WebSocket API. In short:
 
 - **norrlogd** follows the log and keeps the history;
 - **norrlog** is the desktop app that draws what the daemon reports;
-- **norrlog-core** is the parsing itself;
-- **norrlog-engine** wires the parsing into one engine, the picture of a
-  log that the daemon serves.
+- **norrlog-core** is the parsing itself, and **norrlog-engine** wires it
+  into one engine, the picture of a log that the daemon serves. Both live
+  in the [norrlog-engine](https://github.com/hammackj/norrlog-engine)
+  repository.
 
 Norrlog replaced an earlier Electron app, and was checked against it screen
 by screen. Comments that compare with "the renderer" or "the Electron app"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/norrlog-core", "crates/norrlog-engine", "crates/norrlog-api", "crates/norrlog-client", "crates/norrlogd", "crates/norrlog", "crates/norrlog-wire", "crates/norrlog-store"]
+members = ["crates/norrlog-client", "crates/norrlogd", "crates/norrlog", "crates/norrlog-wire", "crates/norrlog-store"]
 
 [workspace.package]
 version = "0.2.0"
@@ -18,6 +18,12 @@ sha2 = "0.10"
 # Bundles are uploaded gzipped, and the panel says how big the upload will be
 # before anybody presses the button.
 flate2 = "1"
+# The parser and engine live in their own repository, so other programs can
+# read EverQuest logs with them. To work on both at once, point Cargo at a
+# local checkout; see CONTRIBUTING.md.
+norrlog-core = { git = "https://github.com/hammackj/norrlog-engine", branch = "main" }
+norrlog-api = { git = "https://github.com/hammackj/norrlog-engine", branch = "main" }
+norrlog-engine = { git = "https://github.com/hammackj/norrlog-engine", branch = "main" }
 
 [profile.release]
 opt-level = 3

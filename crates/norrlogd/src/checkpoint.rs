@@ -12,8 +12,8 @@
 //!
 //! - **The same engine.** A change to the parser or the engine can change
 //!   what a line means, so the key carries a fingerprint, taken when the
-//!   daemon is built, of the code that decides it: norrlog-core and its
-//!   assets, the API types the engine holds, norrlogd's engine side and the
+//!   daemon is built, of the code that decides it: the engine's crates
+//!   (`norrlog_engine::FINGERPRINT`), norrlogd's engine side and the
 //!   locked dependencies (see build.rs). A build that changes only the app,
 //!   the server or the collector keeps the checkpoint; one that touches
 //!   the engine reads the log once.
@@ -72,7 +72,11 @@ impl Reading {
 /// compiled in, so a daemon still running when a new build lands keeps
 /// writing checkpoints keyed on its own engine.
 fn this_build() -> String {
-    format!("engine {}", env!("NORRLOG_ENGINE_HASH"))
+    format!(
+        "engine {} {:016x}",
+        env!("NORRLOG_ENGINE_HASH"),
+        norrlog_engine::FINGERPRINT
+    )
 }
 
 /// Everything a checkpoint has to have been made under to be used.

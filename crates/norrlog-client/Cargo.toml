@@ -7,8 +7,8 @@ authors.workspace = true
 description = "Attach to the shared norrlogd, starting it if nobody has"
 
 [dependencies]
-norrlog-api = { path = "../norrlog-api" }
-norrlog-core = { path = "../norrlog-core" }
+norrlog-api = { workspace = true }
+norrlog-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Plain HTTP only: the daemon is on localhost. No TLS stack means no C

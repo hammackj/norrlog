@@ -12,7 +12,7 @@ name = "norrlog"
 path = "src/main.rs"
 
 [dependencies]
-norrlog-api = { path = "../norrlog-api" }
+norrlog-api = { workspace = true }
 norrlog-client = { path = "../norrlog-client" }
 anyhow = { workspace = true }
 serde = { workspace = true }

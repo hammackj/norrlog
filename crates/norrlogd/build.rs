@@ -1,6 +1,6 @@
 //! Embeds norrlogd.exe's version resource on Windows (see
-//! packaging/windows/versioninfo.rs), and fingerprints the code that decides
-//! what a log line means, for the startup checkpoint.
+//! packaging/windows/versioninfo.rs), and fingerprints the daemon's side of the code that
+//! decides what a log line means, for the startup checkpoint.
 
 include!("../../packaging/build_number.rs");
 include!("../../packaging/windows/versioninfo.rs");
@@ -29,24 +29,16 @@ const NOT_ENGINE: &[&str] = &[
     "catchup.rs",
 ];
 
-/// A fingerprint of everything that can change what reading a log leaves
-/// in the engine: norrlog-core (code and the assets it embeds), the API
-/// types the engine holds, norrlog-engine, norrlogd's engine-facing side,
-/// and the locked dependency versions. A checkpoint is used only by a build with the same
-/// one, so a build that changes none of it (the app, the server, the
-/// collector) keeps the last one.
+/// A fingerprint of norrlogd's engine-facing side and the locked dependency
+/// versions. The engine's own crates fingerprint themselves
+/// (`norrlog_engine::FINGERPRINT`, which holds however they were fetched,
+/// a local checkout included), and the checkpoint key combines the two. A
+/// checkpoint is used only by a build with the same key, so a build that
+/// changes none of it (the app, the server, the collector) keeps the last
+/// one.
 fn engine_hash() -> u64 {
     let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
     let mut files = Vec::new();
-    for dir in [
-        "crates/norrlog-core/src",
-        "crates/norrlog-core/assets",
-        "crates/norrlog-api/src",
-        "crates/norrlog-engine/src",
-    ] {
-        println!("cargo:rerun-if-changed=../../{dir}");
-        walk(&root.join(dir), &mut files);
-    }
     println!("cargo:rerun-if-changed=src");
     if let Ok(rd) = std::fs::read_dir(root.join("crates/norrlogd/src")) {
         for e in rd.flatten() {
@@ -57,14 +49,8 @@ fn engine_hash() -> u64 {
             }
         }
     }
-    for f in [
-        "Cargo.lock",
-        "crates/norrlog-core/Cargo.toml",
-        "crates/norrlog-engine/Cargo.toml",
-    ] {
-        println!("cargo:rerun-if-changed=../../{f}");
-        files.push(root.join(f));
-    }
+    println!("cargo:rerun-if-changed=../../Cargo.lock");
+    files.push(root.join("Cargo.lock"));
     files.sort();
     // FNV-1a over each file's path (from the root) and contents.
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -86,18 +72,4 @@ fn engine_hash() -> u64 {
         eat(&[0]);
     }
     h
-}
-
-fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in rd.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            walk(&p, out);
-        } else {
-            out.push(p);
-        }
-    }
 }

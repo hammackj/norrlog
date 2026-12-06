@@ -123,7 +123,7 @@ which faction a kill moved, how high a skill has climbed, where a marker was
 written down, where a corpse fell.
 
 Both come out of the same parse. The record's six collectors live in
-`norrlog-core::collect` and are driven from `Engine::push_entry`, so a rule
+`norrlog_core::collect` (in norrlog-engine) and are driven from `Engine::push_entry`, so a rule
 about how to read a line exists once. They were previously read by a second
 program (`eqldb-logscan`) opening the same 161 MB file again.
 
@@ -166,6 +166,16 @@ See `crate::bundle` for why that is a set of verdicts rather than row counts.
 ## Layout
 
 ```
+crates/norrlogd/          daemon: follower, history, HTTP/WebSocket API, overlay assets
+crates/norrlog/           the desktop app (GPUI)
+crates/norrlog-client/    attach to or start the daemon, typed API calls
+packaging/                desktop launcher, icons, AppImage build
+```
+
+The parser and engine are in the
+[norrlog-engine](https://github.com/hammackj/norrlog-engine) repository:
+
+```
 crates/norrlog-core/    parsing, encounters, spells, class inference
   src/event.rs              typed event model
   src/parser.rs             regex rule table (RegexSet dispatch)
@@ -176,11 +186,7 @@ crates/norrlog-core/    parsing, encounters, spells, class inference
   src/recipe.rs             recipe book: what a combine makes, and from what
   assets/recipe-tools.json  the tools a combine hands back
 crates/norrlog-engine/    the engine: every tracker wired together, one Engine per log
-crates/norrlogd/          daemon: follower, history, HTTP/WebSocket API, overlay assets
-crates/norrlog/           the desktop app (GPUI)
-crates/norrlog-client/    attach to or start the daemon, typed API calls
 crates/norrlog-api/       the API's types, shared by the daemon and its clients
-packaging/                desktop launcher, icons, AppImage build
 ```
 
 ## Notes on accuracy
@@ -196,7 +202,7 @@ Most of the old tail was spell flavour text landing on somebody else —
 "Zibekab looks valorous." No regular expression can find where the creature's
 name ends and the text begins, so the spell database is asked. What remains is
 mostly creature emotes, per-creature strings with no list to check against.
-Run `norrlog-coverage <log> 40 <game dir>` to see exactly what is unhandled on your
+Run `norrlog-coverage <log> 40 <game dir>` (in norrlog-engine) to see exactly what is unhandled on your
 own log.
 
 **Buff identification is ambiguous by nature.** The client never names the spell

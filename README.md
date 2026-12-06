@@ -222,16 +222,14 @@ duration, then uses how long each spell was actually seen to last for you.
 left, your hits and your heals on others on the right, crits larger. It shows
 only what happens after the overlay opens.
 
-## Command-line tools
+## Command-line tools and the engine
 
-```sh
-# Encounter report: top fights, ability breakdowns, charm contribution, totals
-./target/release/norrlog-report <logfile> [game-dir]
-
-# Parser coverage: what fraction of lines are understood, and what is not.
-# The unmatched histogram is the tool for growing the rule table.
-./target/release/norrlog-coverage <logfile> [top-n] [game-dir]
-```
+The parser and engine are their own crates, in
+[norrlog-engine](https://github.com/hammackj/norrlog-engine), for any
+program that wants to read EverQuest logs. That repository also has the
+command-line tools: `norrlog-report` (top fights, ability breakdowns, charm
+contribution, totals) and `norrlog-coverage` (what fraction of a log's lines
+are understood, and what is not).
 
 ## How it works
 

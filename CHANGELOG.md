@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The parser and engine moved to their own repository,
+  [norrlog-engine](https://github.com/hammackj/norrlog-engine).**
+  `norrlog-core`, `norrlog-api` and `norrlog-engine` left this repository
+  with their history, and Norrlog now takes them from there, like any
+  other program reading EverQuest logs would. `norrlog-report` and
+  `norrlog-coverage` went with them. Nothing read from a log changes; the
+  first start reads the whole log once.
+
 - **The pre-rename environment variables are gone.** `EQLPARSER_GAME_DIR`,
   `EQLPARSER_EQDB`, `EQLPARSER_DAEMON` and `EQL_SHOTS_DIR` were honoured
   for one release after the rename; two have shipped since. Use the
