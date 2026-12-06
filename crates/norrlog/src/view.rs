@@ -25,6 +25,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("forage", "Forage"),
     ("bestiary", "Bestiary"),
     ("quests", "Quest Tracker"),
+    ("achievements", "Achievements"),
     ("tells", "Tells"),
     ("packets", "Collector"),
     ("search", "Search"),
@@ -324,6 +325,9 @@ impl Shell {
                 });
                 self.achievements.update(cx, |v, cx| {
                     v.set_api(Some(api.clone()), cx);
+                    if open == "achievements" {
+                        v.load(cx);
+                    }
                 });
                 self.loot.update(cx, |v, cx| {
                     v.set_api(Some(api), cx);
@@ -383,7 +387,7 @@ impl Shell {
                 let lines_open = self.tab == "quests" && self.quest_section() == "lines";
                 self.questlines
                     .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
-                let ach_open = self.tab == "quests" && self.quest_section() == "achievements";
+                let ach_open = self.tab == "achievements";
                 self.achievements
                     .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
                 let current = s
@@ -521,9 +525,11 @@ impl Shell {
         if tab == "quests" {
             match self.quest_section() {
                 "sky" => self.sky.update(cx, |v, cx| v.load(false, cx)),
-                "achievements" => self.achievements.update(cx, |v, cx| v.load(cx)),
                 _ => self.questlines.update(cx, |v, cx| v.load(cx)),
             }
+        }
+        if tab == "achievements" {
+            self.achievements.update(cx, |v, cx| v.load(cx));
         }
         // Settings is not a place to come back to on the next start.
         if tab != "settings" {
@@ -799,9 +805,6 @@ impl Shell {
     /// Quest lines are live EverQuest's and Sky is Legends', so a game
     /// mostly has one; the picker is for a daemon too old to say which.
     fn quest_section(&self) -> &'static str {
-        if self.quest_section == "achievements" {
-            return "achievements";
-        }
         match (
             crate::features::has("questlines"),
             crate::features::sky_tracked(),
@@ -823,11 +826,6 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "achievements" => self
-                .achievements
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
             _ => self
                 .questlines
                 .clone()
@@ -844,26 +842,24 @@ impl Shell {
                     v.quest_section = id;
                     match id {
                         "sky" => v.sky.update(cx, |s, cx| s.load(false, cx)),
-                        "achievements" => v.achievements.update(cx, |s, cx| s.load(cx)),
                         _ => v.questlines.update(cx, |s, cx| s.load(cx)),
                     }
                     cx.notify();
                 }))
         };
+        // A picker only when there is something to pick between.
+        let both = crate::features::has("questlines") && crate::features::sky_tracked();
         v_flex()
             .size_full()
             .gap_2()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .when(crate::features::has("questlines"), |d| {
-                        d.child(pick("lines", "Quest lines", cx))
-                    })
-                    .when(crate::features::sky_tracked(), |d| {
-                        d.child(pick("sky", "Plane of Sky", cx))
-                    })
-                    .child(pick("achievements", "Achievements", cx)),
-            )
+            .when(both, |d| {
+                d.child(
+                    h_flex()
+                        .gap_2()
+                        .child(pick("lines", "Quest lines", cx))
+                        .child(pick("sky", "Plane of Sky", cx)),
+                )
+            })
             .child(div().flex_1().min_h_0().child(body))
             .into_any_element()
     }
@@ -983,6 +979,11 @@ impl Shell {
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
             "quests" => self.render_quests(cx),
+            "achievements" => self
+                .achievements
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
             "settings" => self.render_settings(cx),
             id => {
                 let (_, label) = TABS.iter().find(|t| t.0 == id).copied().unwrap_or(TABS[0]);
@@ -1018,6 +1019,7 @@ impl Render for Shell {
                         | "forage"
                         | "bestiary"
                         | "quests"
+                        | "achievements"
                         | "tells"
                         | "packets"
                         | "search"

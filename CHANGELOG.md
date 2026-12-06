@@ -58,7 +58,7 @@
 - **Settings opens from File → Settings…** in the header instead of the
   tab bar, and is split into sections: General, Display, Overlay, Classes,
   Export and Daemon log. Close goes back to the tab it was opened from.
-- **Achievements** in the Quest Tracker, from `/outputfile achievements`:
+- **An Achievements tab**, beside the Quest Tracker, from `/outputfile achievements`:
   every heading with counts, quick filters (Events, Hunter, Hero's Journey,
   Slayer and more) and a search. A named killed since the dump ticks its
   Hunter line from the log.

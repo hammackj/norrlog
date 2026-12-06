@@ -1,4 +1,4 @@
-//! Achievements in the Quest Tracker: the game's achievements dump
+//! The Achievements tab: the game's achievements dump
 //! (`/outputfile achievements`), with the named kills the log shows since it
 //! was written ticked on top.
 //!
