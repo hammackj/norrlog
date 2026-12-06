@@ -86,13 +86,13 @@ pub fn guess_install(game: Game) -> Option<PathBuf> {
 /// An EverQuest Legends install, found without asking. The eqldb collector
 /// looks in the same places.
 ///
-/// `$NORRLOG_GAME_DIR` (or the old `$EQLPARSER_GAME_DIR`) first, then the client's default folder inside every
+/// `$NORRLOG_GAME_DIR` first, then the client's default folder inside every
 /// Wine prefix the usual tools make (CrossOver bottles on Linux and macOS,
 /// Steam's Proton prefixes, Lutris prefixes under ~/Games, ~/.wine), then a
 /// plain ~/Games folder and the Windows default. Of several installs with a
 /// Logs folder, the one written to most recently.
 pub fn guess_game_dir() -> Option<PathBuf> {
-    if let Some(d) = norrlog_core::env::var_os("GAME_DIR").map(PathBuf::from) {
+    if let Some(d) = std::env::var_os("NORRLOG_GAME_DIR").map(PathBuf::from) {
         if d.join("Logs").is_dir() {
             return Some(d);
         }

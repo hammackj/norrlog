@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The pre-rename environment variables are gone.** `EQLPARSER_GAME_DIR`,
+  `EQLPARSER_EQDB`, `EQLPARSER_DAEMON` and `EQL_SHOTS_DIR` were honoured
+  for one release after the rename; two have shipped since. Use the
+  `NORRLOG_*` names.
+
 - **The engine is its own crate, `norrlog-engine`.** Everything that
   turns a log into fights, experience, loot, buffs, tasks and the rest
   moved out of the daemon, so other programs can read EverQuest logs with

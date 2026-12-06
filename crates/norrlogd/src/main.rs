@@ -258,7 +258,7 @@ fn parse_args() -> Config {
         port: DEFAULT_PORT,
         game: None,
         since: None,
-        eqdb: match norrlog_core::env::var("EQDB") {
+        eqdb: match std::env::var("NORRLOG_EQDB").ok() {
             Some(v) if is_off(&v) => Vec::new(),
             v => v
                 .map(|v| split_origins(&v))
@@ -685,7 +685,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let screenshots_dir = cfg
         .shots
         .clone()
-        .or_else(|| norrlog_core::env::var_os("SHOTS_DIR").map(PathBuf::from))
+        .or_else(|| std::env::var_os("NORRLOG_SHOTS_DIR").map(PathBuf::from))
         .or_else(|| cfg.game_dir.as_ref().map(|g| g.join("Screenshots")))
         .filter(|d| d.is_dir());
     let life = Arc::new(crate::server::Life::new(norrlog_api::Hello {

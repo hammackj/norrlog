@@ -20,7 +20,6 @@ pub mod collect;
 pub mod combat_text;
 pub mod drops;
 pub mod encounter;
-pub mod env;
 pub mod event;
 pub mod experience;
 pub mod feed;

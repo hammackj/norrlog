@@ -462,11 +462,7 @@ pub fn find_daemon(given: Option<PathBuf>) -> PathBuf {
     } else {
         "norrlogd"
     };
-    if let Some(p) = given.or_else(|| {
-        std::env::var_os("NORRLOG_DAEMON")
-            .or_else(|| std::env::var_os("EQLPARSER_DAEMON"))
-            .map(PathBuf::from)
-    }) {
+    if let Some(p) = given.or_else(|| std::env::var_os("NORRLOG_DAEMON").map(PathBuf::from)) {
         return p;
     }
     let mut candidates = Vec::new();
