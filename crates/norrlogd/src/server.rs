@@ -10,8 +10,6 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxPath, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-#[cfg(feature = "collect")]
-use axum::routing::put;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -48,9 +46,6 @@ pub struct AppState {
     /// Panels other apps have put up for the overlay: id -> (panel, put at,
     /// expires at). See [`norrlog_api::Panel`].
     pub panels: Arc<Mutex<Panels>>,
-    /// The packet reader (`/api/collect`).
-    #[cfg(feature = "collect")]
-    pub collect: Option<Arc<crate::collect::Collector>>,
 }
 
 /// Overlay panels by id: the panel, when it was put up, when it expires.
@@ -140,10 +135,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/pickups", get(api_pickups))
         .route("/api/bags", get(api_bags))
         .route("/api/bundle", get(api_bundle));
-    #[cfg(feature = "collect")]
-    let router = router
-        .route("/api/collect", get(collect_state))
-        .route("/api/collect/settings", put(collect_settings));
     router
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state.life),
@@ -189,8 +180,8 @@ pub struct Life {
     /// How far that parse has read, in bytes, of how many.
     parse_read: std::sync::atomic::AtomicU64,
     parse_total: std::sync::atomic::AtomicU64,
-    /// Something besides a client that needs the daemon up: packet
-    /// collection while the game is talking, which no window has to watch.
+    /// Something besides a client that needs the daemon up: background work
+    /// no window has to watch.
     busy: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>>,
 }
 
@@ -209,7 +200,7 @@ impl Life {
     }
 
     /// Keep the daemon up while `busy` says so, client or not. Set once.
-    #[cfg_attr(not(feature = "collect"), allow(dead_code))]
+    #[allow(dead_code)] // for a build that adds such work
     pub fn keep_up_while(&self, busy: impl Fn() -> bool + Send + Sync + 'static) {
         let _ = self.busy.set(Box::new(busy));
     }
@@ -453,32 +444,6 @@ async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
         zone,
         ..s.life.hello()
     })
-}
-
-/// `GET /api/collect`: what the packet reader has read this session and
-/// keeps. 404 when collection is off for this daemon.
-#[cfg(feature = "collect")]
-async fn collect_state(
-    State(s): State<AppState>,
-) -> Result<Json<norrlog_api::CollectState>, StatusCode> {
-    let c = s.collect.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Json(c.state()))
-}
-
-/// `PUT /api/collect/settings`: switch keeping or recording on or off; a
-/// switch left out is left as it is. Answers with the state after.
-#[cfg(feature = "collect")]
-async fn collect_settings(
-    State(s): State<AppState>,
-    Json(body): Json<norrlog_api::CollectSettings>,
-) -> Result<Json<norrlog_api::CollectState>, (StatusCode, String)> {
-    let c = s
-        .collect
-        .as_ref()
-        .ok_or((StatusCode::NOT_FOUND, "collection is off".into()))?;
-    c.set(body.save, body.record)
-        .map(Json)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")))
 }
 
 // ---------------------------------------------------------------------------
@@ -3781,8 +3746,6 @@ mod tests {
             ])),
             ids: None,
             panels: Default::default(),
-            #[cfg(feature = "collect")]
-            collect: None,
         }
     }
 

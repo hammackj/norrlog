@@ -13,12 +13,11 @@ fn main() {
 }
 
 /// Files in norrlogd/src that never touch what the engine holds: serving,
-/// the tray, updates, packet collection and the like. Everything else in
+/// the tray, updates and the like. Everything else in
 /// it counts, so a new module counts until it is named here.
 const NOT_ENGINE: &[&str] = &[
     "main.rs",
     "server.rs",
-    "collect.rs",
     "tray.rs",
     "update.rs",
     "bundle.rs",

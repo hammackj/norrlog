@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Packet collection has left this repository.** The capture crates,
+  the daemon's `collect` feature and the app's Collector tab are no
+  longer part of Norrlog; published builds never included them.
 - **A mission tracker on the Dashboard.** Every mission (or other task)
   the game puts on a replay timer is listed with when it can be done
   again and how long that is, soonest first, from "You have received a

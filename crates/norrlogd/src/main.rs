@@ -12,10 +12,6 @@
 // release runs clean without it: `cargo clippy -p norrlogd`.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
-// Packet collection: the live packet reader, built only with `collect`.
-#[cfg(feature = "collect")]
-mod collect;
-
 mod bundle;
 mod catchup;
 mod checkpoint;
@@ -229,7 +225,6 @@ ENDPOINTS:
     /api/encounters    Historical encounters (filter, search, paginate)
     /api/loot          Aggregated loot
     /api/search        Lines in the log matching ?q= (regex=1, case=1, log=)
-    /api/collect       What the packet reader has read and keeps (collect builds)
     /ws                Live snapshot stream
 "
     );
@@ -722,7 +717,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         ),
         // Filled by `Life::hello` while the initial parse runs.
         parsing: None,
-        collect: cfg!(feature = "collect"),
+        collect: false,
     }));
     // After `life`, which the initial parse holds off the idle exit with.
     spawn_follower_since(
@@ -750,26 +745,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         crate::tray::spawn(Arc::clone(&life), tray_zone(engine));
     }
 
-    // Packet collection. The game comes from the log, declared or inferred:
-    // nothing is filed until it is known. Asked twice a second from the
-    // reader's thread, so it never waits on the engine, which the initial
-    // parse holds for minutes.
-    #[cfg(feature = "collect")]
-    let collect = {
-        let declared = (game != Game::Unknown).then_some(game);
-        let engine = Arc::clone(&engine);
-        let events = events.clone();
-        let c = crate::collect::Collector::start(
-            move || declared.or_else(|| engine.try_lock().ok().map(|e| e.game())),
-            move || {
-                let _ = events.send(norrlog_api::Event::CollectChanged);
-            },
-        );
-        let busy = Arc::clone(&c);
-        life.keep_up_while(move || busy.busy());
-        Some(c)
-    };
-
     let state = AppState {
         life,
         log_path: log_path.clone(),
@@ -782,8 +757,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         itemdb,
         ids: ids.clone(),
         panels: Default::default(),
-        #[cfg(feature = "collect")]
-        collect,
     };
 
     eprintln!("[norrlogd] listening on http://{addr}");

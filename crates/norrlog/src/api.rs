@@ -69,7 +69,9 @@ impl Api {
         async move { task.await.map_err(|e| e.to_string())? }
     }
 
-    /// A PUT of a JSON body, with the answer decoded.
+    /// A PUT of a JSON body, with the answer decoded. No view here PUTs
+    /// today; kept beside `post_for` as the client offers both.
+    #[allow(dead_code)]
     pub fn put_for<T: DeserializeOwned + Send + 'static>(
         &self,
         path: String,

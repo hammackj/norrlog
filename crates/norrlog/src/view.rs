@@ -27,7 +27,6 @@ pub const TABS: &[(&str, &str)] = &[
     ("quests", "Quest Tracker"),
     ("achievements", "Achievements"),
     ("tells", "Tells"),
-    ("packets", "Collector"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
@@ -76,7 +75,6 @@ pub struct Shell {
     /// The Quest Tracker's section: "lines" or "sky".
     quest_section: &'static str,
     tells: Entity<crate::tells::TellsView>,
-    packets: Entity<crate::packets::PacketsView>,
     search: Entity<crate::search::SearchView>,
     alerts: Entity<crate::alerts::AlertsView>,
     settings: Entity<crate::settings::SettingsView>,
@@ -156,7 +154,6 @@ impl Shell {
             }),
         );
         let tells = cx.new(|_| crate::tells::TellsView::new());
-        let packets = cx.new(crate::packets::PacketsView::new);
         let search = cx.new(|cx| crate::search::SearchView::new(window, cx));
         let alerts = cx.new(|cx| crate::alerts::AlertsView::new(window, cx));
         let settings = cx.new(|cx| crate::settings::SettingsView::new(restart, window, cx));
@@ -205,7 +202,6 @@ impl Shell {
             quest_section: "lines",
             back: "dashboard",
             tells,
-            packets,
             search,
             alerts,
             settings,
@@ -306,10 +302,6 @@ impl Shell {
                     if open == "tells" {
                         v.load(cx);
                     }
-                });
-                self.packets.update(cx, |v, cx| {
-                    v.set_visible(open == "packets", cx);
-                    v.set_api(Some(api.clone()), cx);
                 });
                 self.sky.update(cx, |v, cx| {
                     v.set_api(Some(api.clone()), cx);
@@ -457,7 +449,6 @@ impl Shell {
                 self.questlines.update(cx, |v, cx| v.set_api(None, cx));
                 self.achievements.update(cx, |v, cx| v.set_api(None, cx));
                 self.tells.update(cx, |v, cx| v.set_api(None, cx));
-                self.packets.update(cx, |v, cx| v.set_api(None, cx));
                 self.search.update(cx, |v, cx| v.set_api(None, cx));
                 self.alerts.update(cx, |v, cx| v.set_api(None, cx));
                 self.settings.update(cx, |v, cx| v.set_api(None, cx));
@@ -515,8 +506,6 @@ impl Shell {
         }
         self.alerts
             .update(cx, |v, cx| v.set_visible(tab == "alerts", cx));
-        self.packets
-            .update(cx, |v, cx| v.set_visible(tab == "packets", cx));
         self.settings
             .update(cx, |v, cx| v.set_visible(tab == "settings", cx));
         if tab == "tells" {
@@ -968,11 +957,6 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "packets" => self
-                .packets
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
             "search" => self
                 .search
                 .clone()
@@ -1021,7 +1005,6 @@ impl Render for Shell {
                         | "quests"
                         | "achievements"
                         | "tells"
-                        | "packets"
                         | "search"
                         | "alerts"
                         | "dashboard"

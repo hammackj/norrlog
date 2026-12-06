@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/norrlog-client", "crates/norrlogd", "crates/norrlog", "crates/norrlog-wire", "crates/norrlog-store"]
+members = ["crates/norrlog-client", "crates/norrlogd", "crates/norrlog"]
 
 [workspace.package]
 version = "0.2.0"

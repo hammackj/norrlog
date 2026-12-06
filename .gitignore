@@ -12,8 +12,8 @@
 *.txt.log
 eqlog_*.txt
 
-# Packet captures (crates/norrlog-wire): a whole play session, account and
-# guild traffic included. Never commit.
+# Network captures: a whole play session, account and guild traffic
+# included. Never commit.
 tmp/
 *.pcap
 *.pcapng
