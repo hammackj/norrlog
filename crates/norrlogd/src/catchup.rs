@@ -186,7 +186,10 @@ pub fn catch_up_one(
 
     let started = std::time::Instant::now();
     let spells = Engine::load_spell_db(game_dir);
-    let engine = Arc::new(Mutex::new(Engine::with_game(player.clone(), spells, game)));
+    let engine = Arc::new(Mutex::new(
+        Engine::with_game(player.clone(), spells, game)
+            .with_settings_dir(crate::paths::config_dir()),
+    ));
     // A line that is not UTF-8 is read like any other. A read that fails
     // stops here, before anything is written: the history writers replace
     // what is stored for this log, and a half-read log stored as the whole

@@ -4245,6 +4245,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "norrlog-engine"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "norrlog-api",
+ "norrlog-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "norrlog-store"
 version = "0.2.0"
 dependencies = [
@@ -4285,6 +4296,7 @@ dependencies = [
  "norrlog-api",
  "norrlog-client",
  "norrlog-core",
+ "norrlog-engine",
  "norrlog-store",
  "norrlog-wire",
  "regex",

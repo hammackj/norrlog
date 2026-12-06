@@ -31,25 +31,10 @@
 
 use anyhow::Result;
 use norrlog_core::game::Game;
+pub use norrlog_engine::stored::{StoredEncounter, StoredGrant, StoredKill, StoredLevel};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-
-/// A boss kill worth remembering across sessions.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoredKill {
-    pub timestamp: i64,
-    pub boss: String,
-    pub difficulty: u8,
-    pub zone: String,
-    pub solo: bool,
-    pub build: String,
-    /// Seconds the fight took, when it could be matched to an encounter.
-    pub duration: i64,
-    /// Your damage in that fight.
-    pub your_damage: u64,
-    pub your_dps: f64,
-}
 
 /// One boss kill, with the fight it happened in, for export to eqldb.
 ///
@@ -92,40 +77,6 @@ pub struct ExportedKill {
     pub deaths: i64,
 }
 
-/// One completed fight, kept for per-raid averages.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoredEncounter {
-    pub start: i64,
-    pub end: i64,
-    pub title: String,
-    pub zone: String,
-    pub duration: i64,
-    pub your_damage: u64,
-    pub your_dps: f64,
-    pub total_damage: u64,
-    pub kills: u32,
-    pub deaths: u32,
-    pub build: String,
-    /// Instance tier from the zone name, so history can be filtered by it
-    /// without re-deriving it from the zone on every query.
-    #[serde(default)]
-    pub difficulty: u8,
-}
-
-/// A level, with the build that earned it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoredLevel {
-    pub level: u32,
-    pub started: i64,
-    pub ended: i64,
-    pub seconds: i64,
-    pub kills: u32,
-    pub percent: f64,
-    pub build: String,
-    /// Zone breakdown, as JSON, so the shape can change without a migration.
-    pub zones: String,
-}
-
 /// A spell the game handed over, rather than one that was bought or looted.
 ///
 /// EverQuest Legends grants spells outright — "You have been granted the
@@ -153,21 +104,6 @@ pub struct StoredDrop {
     pub quantity: u64,
     pub first_seen: i64,
     pub last_seen: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoredGrant {
-    pub spell: String,
-    /// The level gained at that moment, or 0 when none was.
-    ///
-    /// Both cases are grants and both are worth having, but they mean
-    /// different things. A grant with a level says *this spell is given at
-    /// this level*. A grant without one came from a change of invocation,
-    /// which hands over everything the new classes already qualify for; it
-    /// says the spell is granted, and nothing about when.
-    pub level: u32,
-    pub at: i64,
-    pub build: String,
 }
 
 /// Per-raid, per-build aggregate — the shape a build guide needs.

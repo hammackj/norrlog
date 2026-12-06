@@ -20,12 +20,12 @@ mod bundle;
 mod catchup;
 mod checkpoint;
 mod dumps;
-mod engine;
+use norrlog_engine as engine;
 mod itemdb;
 mod locks;
 mod logring;
 mod paths;
-mod record;
+use norrlog_engine::record;
 mod search;
 mod server;
 mod store;
@@ -561,7 +561,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     }
 
     let spell_db = Engine::load_spell_db(cfg.game_dir.as_deref());
-    let engine = Engine::with_game(player.clone(), spell_db, game);
+    let engine =
+        Engine::with_game(player.clone(), spell_db, game).with_settings_dir(paths::config_dir());
 
     // History outlives any one log file. Opened before the follower starts so
     // the first flush after catch-up has somewhere to go.
@@ -884,7 +885,9 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
             bytes / 1_048_576
         );
         let spells = Engine::load_spell_db(cfg.game_dir.as_deref());
-        let engine = Arc::new(Mutex::new(Engine::with_game(player.clone(), spells, game)));
+        let engine = Arc::new(Mutex::new(
+            Engine::with_game(player.clone(), spells, game).with_settings_dir(paths::config_dir()),
+        ));
         let file =
             std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
         let ident = tail::ident(&file);
@@ -1036,7 +1039,7 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
     // classes you have played. Skipping it would make this run answer a
     // different question from the daemon's.
     let spells = Engine::load_spell_db(cfg.game_dir.as_deref());
-    let mut engine = Engine::with_game(player, spells, game);
+    let mut engine = Engine::with_game(player, spells, game).with_settings_dir(paths::config_dir());
     let file =
         std::fs::File::open(log_path).with_context(|| format!("opening {}", log_path.display()))?;
     let start = std::time::Instant::now();

@@ -31,8 +31,8 @@ const NOT_ENGINE: &[&str] = &[
 
 /// A fingerprint of everything that can change what reading a log leaves
 /// in the engine: norrlog-core (code and the assets it embeds), the API
-/// types the engine holds, norrlogd's engine side, and the locked
-/// dependency versions. A checkpoint is used only by a build with the same
+/// types the engine holds, norrlog-engine, norrlogd's engine-facing side,
+/// and the locked dependency versions. A checkpoint is used only by a build with the same
 /// one, so a build that changes none of it (the app, the server, the
 /// collector) keeps the last one.
 fn engine_hash() -> u64 {
@@ -42,6 +42,7 @@ fn engine_hash() -> u64 {
         "crates/norrlog-core/src",
         "crates/norrlog-core/assets",
         "crates/norrlog-api/src",
+        "crates/norrlog-engine/src",
     ] {
         println!("cargo:rerun-if-changed=../../{dir}");
         walk(&root.join(dir), &mut files);
@@ -56,7 +57,11 @@ fn engine_hash() -> u64 {
             }
         }
     }
-    for f in ["Cargo.lock", "crates/norrlog-core/Cargo.toml"] {
+    for f in [
+        "Cargo.lock",
+        "crates/norrlog-core/Cargo.toml",
+        "crates/norrlog-engine/Cargo.toml",
+    ] {
         println!("cargo:rerun-if-changed=../../{f}");
         files.push(root.join(f));
     }

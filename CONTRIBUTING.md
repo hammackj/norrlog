@@ -54,7 +54,7 @@ attached to rather than replaced.
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - **A test for a fix.** The test should reproduce the bug and fail without
   the fix. Most parser tests feed a few log lines to the engine and check what
-  it made of them. The existing ones in `crates/norrlogd/src/engine.rs` and
+  it made of them. The existing ones in `crates/norrlog-engine/src/engine.rs` and
   `crates/norrlog-core` show the pattern.
 - **Both games in mind.** EverQuest and EverQuest Legends share a log format,
   but not everything in it. Whatever differs between them lives in
@@ -83,7 +83,9 @@ reads the log, and the daemon's HTTP and WebSocket API. In short:
 
 - **norrlogd** follows the log and keeps the history;
 - **norrlog** is the desktop app that draws what the daemon reports;
-- **norrlog-core** is the parsing itself.
+- **norrlog-core** is the parsing itself;
+- **norrlog-engine** wires the parsing into one engine, the picture of a
+  log that the daemon serves.
 
 Norrlog replaced an earlier Electron app, and was checked against it screen
 by screen. Comments that compare with "the renderer" or "the Electron app"

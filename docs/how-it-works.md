@@ -175,7 +175,8 @@ crates/norrlog-core/    parsing, encounters, spells, class inference
   src/tradeskill.rs         combines, skill-ups, component use, recipe costs
   src/recipe.rs             recipe book: what a combine makes, and from what
   assets/recipe-tools.json  the tools a combine hands back
-crates/norrlogd/          daemon: follower, HTTP/WebSocket API, overlay assets
+crates/norrlog-engine/    the engine: every tracker wired together, one Engine per log
+crates/norrlogd/          daemon: follower, history, HTTP/WebSocket API, overlay assets
 crates/norrlog/           the desktop app (GPUI)
 crates/norrlog-client/    attach to or start the daemon, typed API calls
 crates/norrlog-api/       the API's types, shared by the daemon and its clients

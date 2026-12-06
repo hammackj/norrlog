@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The engine is its own crate, `norrlog-engine`.** Everything that
+  turns a log into fights, experience, loot, buffs, tasks and the rest
+  moved out of the daemon, so other programs can read EverQuest logs with
+  the same engine. The daemon now uses it like any other caller, and
+  passes in its config directory for the hand-made settings (buff marks,
+  actor classes and marks, class modules, task and sky-quest definitions,
+  questline ticks) instead of the engine finding it on its own. Nothing
+  read from a log changes; the first start reads the whole log once.
 - **A task step mid-fight can end the fight.** When "Your task … has
   been updated" lands while something is still standing, and the next
   creature hit is a new one with nothing from before touched again, the

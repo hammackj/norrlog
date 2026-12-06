@@ -8,6 +8,7 @@ authors.workspace = true
 [dependencies]
 norrlog-core = { path = "../norrlog-core" }
 norrlog-api = { path = "../norrlog-api" }
+norrlog-engine = { path = "../norrlog-engine" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 anyhow = { workspace = true }

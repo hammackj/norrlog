@@ -218,9 +218,9 @@ pub struct ExpSummary {
 /// What a flush writes of the engine's history: boss kills, encounters,
 /// levels, and AA purchases as (ability, rank, cost, when).
 pub type HistoryRows = (
-    Vec<crate::store::StoredKill>,
-    Vec<crate::store::StoredEncounter>,
-    Vec<crate::store::StoredLevel>,
+    Vec<crate::stored::StoredKill>,
+    Vec<crate::stored::StoredEncounter>,
+    Vec<crate::stored::StoredLevel>,
     Vec<(String, u32, u32, i64)>,
 );
 
@@ -470,6 +470,13 @@ pub struct ActorMark {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Engine {
+    /// Where hand-made settings are read from and saved to: buff marks,
+    /// actor classes and marks, class modules, task and sky-quest
+    /// definitions, questline ticks. `None` keeps them in memory only.
+    /// Not part of a checkpoint: it is where this run keeps them, not
+    /// something the log said.
+    #[serde(skip)]
+    settings_dir: Option<std::path::PathBuf>,
     parser: Parser,
     tracker: EncounterTracker,
     /// Your spells running on others, for the overlay's `others` panel.
@@ -522,7 +529,7 @@ pub struct Engine {
     /// Two fields because the log states the effect before the cause: the
     /// grant lines come first and the `Welcome to level 7!` that explains them
     /// comes after, so a grant cannot be filed the moment it is read.
-    grants: Vec<crate::store::StoredGrant>,
+    grants: Vec<crate::stored::StoredGrant>,
     pending_grants: Vec<(i64, String)>,
     lockouts: LockoutTracker,
     /// Tasks and Sky quests, driven as an [`Observer`]: the same collector
@@ -680,9 +687,8 @@ const RECENT_LINES: usize = 400;
 const TIMELINE_ENCOUNTERS: usize = 25;
 
 impl Engine {
-    /// Only the tests build an engine without declaring a game; the daemon
-    /// always knows one, or knows that it does not.
-    #[cfg(test)]
+    /// An engine for `player`'s log, not told which game it came from.
+    /// [`with_game`](Self::with_game) when you know: the daemon always does.
     pub fn new(player: String, spell_db: SpellDb) -> Engine {
         Engine::with_game(player, spell_db, Game::Unknown)
     }
@@ -752,7 +758,7 @@ impl Engine {
             all_left: Vec::new(),
             // Hand-made state that nothing can regenerate, so it sits with the
             // buff marks in the config directory rather than beside the
-            // rebuildable database. See `crate::paths`.
+            // rebuildable database. See [`Engine::with_settings_dir`].
             player,
             last_timestamp: 0,
             session_start: 0,
@@ -764,6 +770,7 @@ impl Engine {
             live: false,
             log_missing: false,
             record: crate::record::Record::new(),
+            settings_dir: None,
             feed_zone: None,
             alerts: AlertBook::new(),
             recent_lines: VecDeque::new(),
@@ -774,13 +781,26 @@ impl Engine {
         // than reporting item procs as though they were the whole story.
         let registry = ProcRegistry::from_spells(e.resolver.db());
         e.procs.set_registry(registry);
-        e.load_marks();
-        e.load_actor_marks();
-        e.load_actor_classes();
-        e.load_class_modules_off();
-        e.load_task_defs();
-        e.load_sky_quests();
         e
+    }
+
+    /// Keep hand-made settings in `dir` (one JSON file each), loading
+    /// whatever is there now. Without it they last only as long as the
+    /// engine.
+    pub fn with_settings_dir(mut self, dir: Option<std::path::PathBuf>) -> Self {
+        self.settings_dir = dir;
+        self.load_marks();
+        self.load_actor_marks();
+        self.load_actor_classes();
+        self.load_class_modules_off();
+        self.load_task_defs();
+        self.load_sky_quests();
+        self
+    }
+
+    /// A named file in the settings directory, if there is one.
+    fn settings_file(&self, name: &str) -> Option<std::path::PathBuf> {
+        self.settings_dir.as_ref().map(|d| d.join(name))
     }
 
     /// Load the spell database from the game directory, if present.
@@ -813,6 +833,7 @@ impl Engine {
     pub fn adopt(&mut self, saved: Engine) {
         let mut fresh = std::mem::replace(self, saved);
         self.resolver.swap_db(&mut fresh.resolver);
+        self.settings_dir = fresh.settings_dir;
         self.alerts = fresh.alerts;
         self.log_missing = fresh.log_missing;
         self.events.clear();
@@ -1812,7 +1833,7 @@ impl Engine {
     fn file_grants(&mut self, _now: i64, level: u32) {
         for (at, spell) in std::mem::take(&mut self.pending_grants) {
             let build = self.build_label(at);
-            self.grants.push(crate::store::StoredGrant {
+            self.grants.push(crate::stored::StoredGrant {
                 spell,
                 level,
                 at,
@@ -1824,10 +1845,10 @@ impl Engine {
     /// Every grant read so far, with the still-unexplained ones filed as
     /// having no level. Called at a flush, where waiting longer is not an
     /// option: the log may simply end here.
-    pub fn grants_to_persist(&self) -> Vec<crate::store::StoredGrant> {
+    pub fn grants_to_persist(&self) -> Vec<crate::stored::StoredGrant> {
         let mut out = self.grants.clone();
         for (at, spell) in &self.pending_grants {
-            out.push(crate::store::StoredGrant {
+            out.push(crate::stored::StoredGrant {
                 spell: spell.clone(),
                 level: 0,
                 at: *at,
@@ -1878,15 +1899,15 @@ impl Engine {
     }
 
     /// Where declarations are stored between runs.
-    fn marks_path() -> Option<std::path::PathBuf> {
+    fn marks_path(&self) -> Option<std::path::PathBuf> {
         // Hand-made state, not derived: this is a correction nothing can
         // regenerate, so it goes to the config directory rather than beside
-        // the rebuildable database. See `crate::paths`.
-        crate::paths::config_file("buff-marks.json")
+        // the rebuildable database. See [`Engine::with_settings_dir`].
+        self.settings_file("buff-marks.json")
     }
 
     fn save_marks(&self) {
-        let Some(path) = Self::marks_path() else {
+        let Some(path) = self.marks_path() else {
             return;
         };
         let map: std::collections::BTreeMap<String, BuffMark> =
@@ -1900,7 +1921,7 @@ impl Engine {
     }
 
     fn load_marks(&mut self) {
-        let Some(path) = Self::marks_path() else {
+        let Some(path) = self.marks_path() else {
             return;
         };
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -1953,7 +1974,7 @@ impl Engine {
                 self.actor_classes.remove(&key);
             }
         }
-        let Some(path) = crate::paths::config_file("actor-classes.json") else {
+        let Some(path) = self.settings_file("actor-classes.json") else {
             return;
         };
         if let Some(dir) = path.parent() {
@@ -1970,7 +1991,8 @@ impl Engine {
     }
 
     fn load_actor_classes(&mut self) {
-        let Some(text) = crate::paths::config_file("actor-classes.json")
+        let Some(text) = self
+            .settings_file("actor-classes.json")
             .and_then(|p| std::fs::read_to_string(p).ok())
         else {
             return;
@@ -2012,13 +2034,13 @@ impl Engine {
         }
     }
 
-    fn actor_marks_path() -> Option<std::path::PathBuf> {
+    fn actor_marks_path(&self) -> Option<std::path::PathBuf> {
         // Hand-made, like the buff marks: a correction nothing regenerates.
-        crate::paths::config_file("actor-marks.json")
+        self.settings_file("actor-marks.json")
     }
 
     fn save_actor_marks(&self) {
-        let Some(path) = Self::actor_marks_path() else {
+        let Some(path) = self.actor_marks_path() else {
             return;
         };
         if let Some(dir) = path.parent() {
@@ -2030,7 +2052,7 @@ impl Engine {
     }
 
     fn load_actor_marks(&mut self) {
-        let Some(path) = Self::actor_marks_path() else {
+        let Some(path) = self.actor_marks_path() else {
             return;
         };
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -2395,12 +2417,12 @@ impl Engine {
         })
     }
 
-    fn class_modules_path() -> Option<std::path::PathBuf> {
-        crate::paths::config_file("class-modules.json")
+    fn class_modules_path(&self) -> Option<std::path::PathBuf> {
+        self.settings_file("class-modules.json")
     }
 
     fn save_class_modules_off(&self) {
-        let Some(path) = Self::class_modules_path() else {
+        let Some(path) = self.class_modules_path() else {
             return;
         };
         if let Some(dir) = path.parent() {
@@ -2413,7 +2435,7 @@ impl Engine {
     }
 
     fn load_class_modules_off(&mut self) {
-        let Some(path) = Self::class_modules_path() else {
+        let Some(path) = self.class_modules_path() else {
             return;
         };
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -2516,7 +2538,7 @@ impl Engine {
             if norrlog_core::drops::split_grade(&l.item).1.is_some() {
                 continue;
             }
-            let key = crate::itemdb::match_key(&l.item);
+            let key = norrlog_core::drops::match_key(&l.item);
             if key.is_empty() {
                 continue;
             }
@@ -2654,7 +2676,7 @@ impl Engine {
     /// nothing — Warrior, whose skills are long since capped and therefore
     /// silent — arrives only every few hours. Too tight a window simply loses
     /// it, and a shared-spell class takes the slot instead.
-    pub(crate) fn build_label(&self, at: i64) -> String {
+    pub fn build_label(&self, at: i64) -> String {
         let trio = self.current_loadout(at);
         if trio.len() < 3 {
             return String::new();
@@ -2834,7 +2856,7 @@ impl Engine {
                 .map(|s| (s.duration, s.your_damage, s.your_dps))
                 .unwrap_or((0, 0, 0.0));
             let build = self.build_label(k.timestamp);
-            kills.push(crate::store::StoredKill {
+            kills.push(crate::stored::StoredKill {
                 timestamp: k.timestamp,
                 boss: k.boss.clone(),
                 difficulty: k.difficulty,
@@ -2858,7 +2880,7 @@ impl Engine {
             .filter(|e| e.is_significant() && e.involves_you())
             .map(|e| self.summarise(e, false))
         {
-            encs.push(crate::store::StoredEncounter {
+            encs.push(crate::stored::StoredEncounter {
                 start: e.start,
                 end: e.end,
                 title: e.title,
@@ -2878,7 +2900,7 @@ impl Engine {
             .levels_with_build()
             .into_iter()
             .filter(|l| l.level.is_some() && l.complete)
-            .map(|l| crate::store::StoredLevel {
+            .map(|l| crate::stored::StoredLevel {
                 level: l.level.unwrap_or(0),
                 started: l.started,
                 ended: l.ended.unwrap_or(0),
@@ -3222,15 +3244,15 @@ impl Engine {
         self.save_sky_quests();
     }
 
-    fn sky_path() -> Option<std::path::PathBuf> {
+    fn sky_path(&self) -> Option<std::path::PathBuf> {
         // Hand-made state, not derived: this is a correction nothing can
         // regenerate, so it goes to the config directory rather than beside
-        // the rebuildable database. See `crate::paths`.
-        crate::paths::config_file("sky-quests.json")
+        // the rebuildable database. See [`Engine::with_settings_dir`].
+        self.settings_file("sky-quests.json")
     }
 
     fn save_sky_quests(&self) {
-        let Some(path) = Self::sky_path() else { return };
+        let Some(path) = self.sky_path() else { return };
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -3240,7 +3262,7 @@ impl Engine {
     }
 
     fn load_sky_quests(&mut self) {
-        let Some(path) = Self::sky_path() else { return };
+        let Some(path) = self.sky_path() else { return };
         let Ok(text) = std::fs::read_to_string(&path) else {
             // No file yet: keep the seeded table.
             return;
@@ -3273,14 +3295,15 @@ impl Engine {
 
     /// Quest-line lines ticked by hand, by character then line id. A tick is
     /// the player's word and nothing can regenerate it, so it goes to the
-    /// config directory. See `crate::paths`.
-    fn questline_ticks_path() -> Option<std::path::PathBuf> {
-        crate::paths::config_file("questline-ticks.json")
+    /// config directory. See [`Engine::with_settings_dir`].
+    fn questline_ticks_path(&self) -> Option<std::path::PathBuf> {
+        self.settings_file("questline-ticks.json")
     }
 
     fn read_questline_ticks(
+        &self,
     ) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
-        Self::questline_ticks_path()
+        self.questline_ticks_path()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
@@ -3288,16 +3311,17 @@ impl Engine {
 
     /// This character's hand ticks.
     pub fn questline_ticks(&self) -> std::collections::BTreeSet<String> {
-        Self::read_questline_ticks()
+        self.read_questline_ticks()
             .remove(&self.player.to_lowercase())
             .unwrap_or_default()
     }
 
     /// Tick or untick a line for this character.
     pub fn set_questline_tick(&self, line: &str, on: bool) -> anyhow::Result<()> {
-        let path = Self::questline_ticks_path()
+        let path = self
+            .questline_ticks_path()
             .ok_or_else(|| anyhow::anyhow!("no config directory to keep ticks in"))?;
-        let mut all = Self::read_questline_ticks();
+        let mut all = self.read_questline_ticks();
         let mine = all.entry(self.player.to_lowercase()).or_default();
         if on {
             mine.insert(line.to_string());
@@ -3329,15 +3353,15 @@ impl Engine {
     /// Separate from the log entirely: the client never states a task's
     /// objectives, so this is knowledge the player supplies and we must not
     /// lose on restart.
-    fn task_defs_path() -> Option<std::path::PathBuf> {
+    fn task_defs_path(&self) -> Option<std::path::PathBuf> {
         // Hand-made state, not derived: this is a correction nothing can
         // regenerate, so it goes to the config directory rather than beside
-        // the rebuildable database. See `crate::paths`.
-        crate::paths::config_file("tasks.json")
+        // the rebuildable database. See [`Engine::with_settings_dir`].
+        self.settings_file("tasks.json")
     }
 
     fn save_task_defs(&self) {
-        let Some(path) = Self::task_defs_path() else {
+        let Some(path) = self.task_defs_path() else {
             return;
         };
         if let Some(dir) = path.parent() {
@@ -3349,7 +3373,7 @@ impl Engine {
     }
 
     fn load_task_defs(&mut self) {
-        let Some(path) = Self::task_defs_path() else {
+        let Some(path) = self.task_defs_path() else {
             return;
         };
         let defs: Vec<TaskDef> = match std::fs::read_to_string(&path) {

@@ -1,6 +1,6 @@
 //! What a site can be built from, read off the lines the live view already reads.
 //!
-//! The daemon's [`Engine`](crate::engine::Engine) exists to answer "what is
+//! The daemon's [`Engine`](crate::Engine) exists to answer "what is
 //! happening now": encounters, buffs, alerts, the panel you are looking at.
 //! Six facts that a *site* wants are not part of that picture at all — who
 //! else was in the zone, what a creature considered at, which faction a kill
@@ -626,7 +626,7 @@ pub struct SkillRow {
 
 #[cfg(test)]
 mod tests {
-    use crate::engine::Engine;
+    use crate::Engine;
     use norrlog_core::game::Game;
     use norrlog_core::spell::SpellDb;
 
