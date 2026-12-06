@@ -1622,6 +1622,27 @@ async fn get_marks(State(s): State<AppState>) -> Json<serde_json::Value> {
     Json(serde_json::json!({ "marks": marks }))
 }
 
+/// Send every client the engine as it is now, without waiting for the next
+/// line: after a setting changes what it shows.
+fn republish(s: &AppState) {
+    let snap = { s.engine.locked("engine").snapshot(40) };
+    *s.snapshot.writing("snapshot") = snap;
+    let _ = s.updates.send(());
+}
+
+/// The answer to a settings change. It is in effect either way; a save
+/// that failed (the disk, permissions) is reported, so the app can say it
+/// will not survive a restart, and the file keeps what it last held.
+fn saved_or_not(saved: anyhow::Result<()>) -> Response {
+    match saved {
+        Ok(()) => (StatusCode::OK, "ok").into_response(),
+        Err(e) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Changed for now, but not saved: {e:#}"),
+        ),
+    }
+}
+
 /// Declare an effect an aura or permanent, or clear the declaration.
 async fn set_mark(State(s): State<AppState>, Json(req): Json<MarkRequest>) -> Response {
     let mark = match req.mark.as_deref() {
@@ -1629,15 +1650,9 @@ async fn set_mark(State(s): State<AppState>, Json(req): Json<MarkRequest>) -> Re
         Some("permanent") => Some(norrlog_core::spell::BuffMark::Permanent),
         _ => None,
     };
-    {
-        let mut engine = s.engine.locked("engine");
-        engine.set_buff_mark(&req.name, mark);
-    }
-    // Republish so every client reflects it without waiting for the next line.
-    let snap = { s.engine.locked("engine").snapshot(40) };
-    *s.snapshot.writing("snapshot") = snap;
-    let _ = s.updates.send(());
-    (StatusCode::OK, "ok").into_response()
+    let saved = s.engine.locked("engine").set_buff_mark(&req.name, mark);
+    republish(&s);
+    saved_or_not(saved)
 }
 
 /// Every class module: what it watches, its preset alerts, whether it is on
@@ -1657,17 +1672,15 @@ async fn set_class_module(
     State(s): State<AppState>,
     Json(req): Json<ClassModuleRequest>,
 ) -> Response {
-    if !s
+    let saved = s
         .engine
         .locked("engine")
-        .set_class_module(&req.class, req.enabled)
-    {
+        .set_class_module(&req.class, req.enabled);
+    if let Ok(false) = saved {
         return (StatusCode::NOT_FOUND, "no module for that class").into_response();
     }
-    let snap = { s.engine.locked("engine").snapshot(40) };
-    *s.snapshot.writing("snapshot") = snap;
-    let _ = s.updates.send(());
-    (StatusCode::OK, "ok").into_response()
+    republish(&s);
+    saved_or_not(saved.map(|_| ()))
 }
 
 async fn get_actor_marks(State(s): State<AppState>) -> Json<serde_json::Value> {
@@ -1710,14 +1723,9 @@ async fn set_actor_class(
         .class
         .as_deref()
         .and_then(norrlog_core::class::parse_class_name);
-    {
-        let mut engine = s.engine.locked("engine");
-        engine.set_actor_class(&req.name, class);
-    }
-    let snap = { s.engine.locked("engine").snapshot(40) };
-    *s.snapshot.writing("snapshot") = snap;
-    let _ = s.updates.send(());
-    (StatusCode::OK, "ok").into_response()
+    let saved = s.engine.locked("engine").set_actor_class(&req.name, class);
+    republish(&s);
+    saved_or_not(saved)
 }
 
 /// Say what a name on the meter is, and whose, or take the mark back.
@@ -1741,15 +1749,9 @@ async fn set_actor_mark(State(s): State<AppState>, Json(req): Json<ActorMarkRequ
                 _ => None,
             },
         });
-    {
-        let mut engine = s.engine.locked("engine");
-        engine.set_actor_mark(&req.name, mark);
-    }
-    // Republish so every client reflects it without waiting for the next line.
-    let snap = { s.engine.locked("engine").snapshot(40) };
-    *s.snapshot.writing("snapshot") = snap;
-    let _ = s.updates.send(());
-    (StatusCode::OK, "ok").into_response()
+    let saved = s.engine.locked("engine").set_actor_mark(&req.name, mark);
+    republish(&s);
+    saved_or_not(saved)
 }
 
 /// How many item lookups may be in flight at once.
@@ -2172,9 +2174,8 @@ async fn define_task(
     State(s): State<AppState>,
     Json(def): Json<norrlog_core::task::TaskDef>,
 ) -> Response {
-    let mut engine = s.engine.locked("engine");
-    engine.define_task(def);
-    (StatusCode::OK, "ok").into_response()
+    let saved = s.engine.locked("engine").define_task(def);
+    saved_or_not(saved)
 }
 
 #[derive(Debug, Deserialize)]
@@ -3233,9 +3234,8 @@ async fn define_sky_quest(
     State(s): State<AppState>,
     Json(def): Json<norrlog_core::skyquest::SkyQuestDef>,
 ) -> Response {
-    let mut engine = s.engine.locked("engine");
-    engine.define_sky_quest(def);
-    (StatusCode::OK, "ok").into_response()
+    let saved = s.engine.locked("engine").define_sky_quest(def);
+    saved_or_not(saved)
 }
 
 #[derive(Debug, Deserialize)]
