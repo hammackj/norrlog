@@ -35,23 +35,32 @@ impl Store {
         Ok(kills.len())
     }
 
-    pub fn put_encounters(&mut self, encs: &[StoredEncounter]) -> Result<usize> {
+    /// Store fights read from `source`, a log, adding to what is there.
+    pub fn put_encounters(&mut self, source: &str, encs: &[StoredEncounter]) -> Result<usize> {
         let tx = self.conn.transaction()?;
-        insert_encounters(&tx, &self.character, &self.server, encs)?;
+        insert_encounters(&tx, &self.character, &self.server, source, encs)?;
         tx.commit()?;
         Ok(encs.len())
     }
 
-    /// Store a log's fights read from its start, replacing what is on file
-    /// for the span they cover.
+    /// Store a log's fights read from its start, replacing what that log
+    /// supplied before for the span they cover.
     ///
-    /// A whole read is every fight the log holds, so anything else stored in
-    /// that span for this character came from an older reading of the same
-    /// lines: a fight since dropped (other people's damage you were not in),
-    /// or one since renamed (titled after you, or "Unknown encounter"), which
-    /// the title in the key left behind as a twin. A partial read proves
+    /// A whole read is every fight the log holds, so anything else this log
+    /// put in that span came from an older reading of the same lines: a
+    /// fight since dropped (other people's damage you were not in), or one
+    /// since renamed (titled after you, or "Unknown encounter"), which the
+    /// title in the key left behind as a twin. It says nothing about fights
+    /// another log supplied, which may be the only copy left (an archived
+    /// log): each fight is claimed by the logs it was read from
+    /// (`encounter_sources`), this log's claims in the span are replaced,
+    /// and only a fight no log claims any more is deleted.
+    ///
+    /// Fights stored before claims were kept have an unknown source, and are
+    /// kept, except where this read has a fight at the same moment under
+    /// another title: the twin the old rule removed. A partial read proves
     /// nothing about what it skipped, and goes through `put_encounters`.
-    pub fn replace_encounters(&mut self, encs: &[StoredEncounter]) -> Result<usize> {
+    pub fn replace_encounters(&mut self, source: &str, encs: &[StoredEncounter]) -> Result<usize> {
         let (Some(lo), Some(hi)) = (
             encs.iter().map(|e| e.start).min(),
             encs.iter().map(|e| e.start).max(),
@@ -62,12 +71,34 @@ impl Store {
         // used to leave the old fights already deleted, and a log gone by
         // the retry could not bring them back.
         let tx = self.conn.transaction()?;
+        let (c, sv) = (&self.character, &self.server);
+        tx.execute(
+            "DELETE FROM encounter_sources
+             WHERE character = ?1 AND server = ?2 AND source = ?3
+               AND start >= ?4 AND start <= ?5",
+            params![c, sv, source, lo, hi],
+        )?;
+        {
+            let mut twins = tx.prepare(
+                "DELETE FROM encounter_sources
+                 WHERE character = ?1 AND server = ?2 AND source = ''
+                   AND start = ?3 AND title <> ?4",
+            )?;
+            for e in encs {
+                twins.execute(params![c, sv, e.start, e.title])?;
+            }
+        }
+        insert_encounters(&tx, c, sv, source, encs)?;
         tx.execute(
             "DELETE FROM encounters
-             WHERE character = ?1 AND server = ?2 AND start >= ?3 AND start <= ?4",
-            params![self.character, self.server, lo, hi],
+             WHERE character = ?1 AND server = ?2 AND start >= ?3 AND start <= ?4
+               AND NOT EXISTS (
+                   SELECT 1 FROM encounter_sources s
+                   WHERE s.character = encounters.character
+                     AND s.server = encounters.server
+                     AND s.start = encounters.start AND s.title = encounters.title)",
+            params![c, sv, lo, hi],
         )?;
-        insert_encounters(&tx, &self.character, &self.server, encs)?;
         tx.commit()?;
         Ok(encs.len())
     }

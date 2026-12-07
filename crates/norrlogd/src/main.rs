@@ -1487,9 +1487,9 @@ pub(crate) fn flush_history(
         .put_kills(&kills)
         .and_then(|_| {
             if whole {
-                st.replace_encounters(&encs)
+                st.replace_encounters(&source, &encs)
             } else {
-                st.put_encounters(&encs)
+                st.put_encounters(&source, &encs)
             }
         })
         .and_then(|_| st.put_levels(&levels))

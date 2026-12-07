@@ -1284,15 +1284,21 @@ fn a_whole_read_replaces_its_span_of_fights() {
         difficulty: 0,
     };
     let mut s = Store::in_memory().unwrap();
-    s.put_encounters(&[
-        fight(50, "a rat"),
-        fight(100, "Unknown encounter"),
-        fight(200, "Tharn"),
-        fight(300, "a bat"),
-    ])
+    s.put_encounters(
+        "eqlog_Test_test.txt",
+        &[
+            fight(50, "a rat"),
+            fight(100, "Unknown encounter"),
+            fight(200, "Tharn"),
+            fight(300, "a bat"),
+        ],
+    )
     .unwrap();
-    s.replace_encounters(&[fight(200, "a goblin"), fight(300, "a bat")])
-        .unwrap();
+    s.replace_encounters(
+        "eqlog_Test_test.txt",
+        &[fight(200, "a goblin"), fight(300, "a bat")],
+    )
+    .unwrap();
     let mut got: Vec<(i64, String)> = s
         .conn
         .prepare("SELECT start, title FROM encounters ORDER BY start")
@@ -1312,8 +1318,11 @@ fn a_whole_read_replaces_its_span_of_fights() {
         ],
         "100 is before this read's first fight, so it is not this read's to judge"
     );
-    s.replace_encounters(&[fight(100, "a goblin"), fight(300, "a bat")])
-        .unwrap();
+    s.replace_encounters(
+        "eqlog_Test_test.txt",
+        &[fight(100, "a goblin"), fight(300, "a bat")],
+    )
+    .unwrap();
     let n: i64 = s
         .conn
         .query_row(
@@ -1357,8 +1366,11 @@ fn fights(s: &Store) -> Vec<(String, i64, String)> {
 #[test]
 fn a_replacement_that_fails_keeps_the_fights_it_would_have_replaced() {
     let mut s = Store::in_memory().unwrap();
-    s.put_encounters(&[a_fight(100, "a rat"), a_fight(200, "a bat")])
-        .unwrap();
+    s.put_encounters(
+        "eqlog_Test_test.txt",
+        &[a_fight(100, "a rat"), a_fight(200, "a bat")],
+    )
+    .unwrap();
     let before = fights(&s);
     // Fault injection: every insert into encounters now fails.
     s.conn
@@ -1368,7 +1380,10 @@ fn a_replacement_that_fails_keeps_the_fights_it_would_have_replaced() {
         )
         .unwrap();
     assert!(s
-        .replace_encounters(&[a_fight(100, "a goblin"), a_fight(200, "a bat")])
+        .replace_encounters(
+            "eqlog_Test_test.txt",
+            &[a_fight(100, "a goblin"), a_fight(200, "a bat")]
+        )
         .is_err());
     assert_eq!(fights(&s), before, "the failed replacement deleted fights");
 }
@@ -1380,16 +1395,23 @@ fn a_replacement_touches_only_its_own_span_and_character() {
     let mut s = Store::in_memory().unwrap();
     let me = s.character.clone();
     s.character = "Someone".into();
-    s.put_encounters(&[a_fight(150, "their fight")]).unwrap();
-    s.character = me.clone();
-    s.put_encounters(&[
-        a_fight(50, "before"),
-        a_fight(150, "stale"),
-        a_fight(400, "after"),
-    ])
-    .unwrap();
-    s.replace_encounters(&[a_fight(100, "a goblin"), a_fight(300, "a bat")])
+    s.put_encounters("eqlog_Test_test.txt", &[a_fight(150, "their fight")])
         .unwrap();
+    s.character = me.clone();
+    s.put_encounters(
+        "eqlog_Test_test.txt",
+        &[
+            a_fight(50, "before"),
+            a_fight(150, "stale"),
+            a_fight(400, "after"),
+        ],
+    )
+    .unwrap();
+    s.replace_encounters(
+        "eqlog_Test_test.txt",
+        &[a_fight(100, "a goblin"), a_fight(300, "a bat")],
+    )
+    .unwrap();
     let mut want = vec![
         (me.clone(), 50, "before".to_string()),
         (me.clone(), 100, "a goblin".to_string()),
@@ -1401,39 +1423,149 @@ fn a_replacement_touches_only_its_own_span_and_character() {
     assert_eq!(fights(&s), want);
 }
 
+/// Two logs of one character overlapping in time: each whole read
+/// replaces only what its own log supplied, so in either order all three
+/// fights stay. The 10:00 fight was lost when a read of the other log
+/// deleted everything between its first and last fight.
+#[test]
+fn overlapping_logs_keep_each_others_fights() {
+    let a = || vec![a_fight(1000, "a goblin")];
+    let b = || vec![a_fight(900, "a rat"), a_fight(1100, "a bat")];
+    let all = |s: &Store| -> Vec<i64> { fights(s).into_iter().map(|(_, at, _)| at).collect() };
+    for a_first in [true, false] {
+        let mut s = Store::in_memory().unwrap();
+        for _ in 0..2 {
+            if a_first {
+                s.replace_encounters("eqlog_Test_a.txt", &a()).unwrap();
+                s.replace_encounters("eqlog_Test_b.txt", &b()).unwrap();
+            } else {
+                s.replace_encounters("eqlog_Test_b.txt", &b()).unwrap();
+                s.replace_encounters("eqlog_Test_a.txt", &a()).unwrap();
+            }
+            assert_eq!(all(&s), [900, 1000, 1100], "a first: {a_first}");
+        }
+        // A fight one log dropped stays while the other still has it.
+        s.put_encounters("eqlog_Test_a.txt", &[a_fight(1100, "a bat")])
+            .unwrap();
+        // Log b read again, spanning 1100, without it.
+        s.replace_encounters(
+            "eqlog_Test_b.txt",
+            &[a_fight(900, "a rat"), a_fight(1150, "a wasp")],
+        )
+        .unwrap();
+        assert_eq!(all(&s), [900, 1000, 1100, 1150]);
+        // Log a read again, spanning 1100, without it.
+        s.replace_encounters(
+            "eqlog_Test_a.txt",
+            &[a_fight(1000, "a goblin"), a_fight(1200, "a bee")],
+        )
+        .unwrap();
+        assert_eq!(
+            all(&s),
+            [900, 1000, 1150, 1200],
+            "1100 is claimed by no log now"
+        );
+    }
+}
+
+/// Fights stored before their logs were recorded are kept by a replay,
+/// except a twin of one it read: the same moment under another title.
+#[test]
+fn fights_of_unknown_source_are_kept_but_for_twins() {
+    let mut s = Store::in_memory().unwrap();
+    s.put_encounters(
+        "",
+        &[
+            a_fight(100, "an old fight"),
+            a_fight(200, "Unknown encounter"),
+            a_fight(300, "a bat"),
+        ],
+    )
+    .unwrap();
+    s.replace_encounters(
+        "eqlog_Test_test.txt",
+        &[
+            a_fight(50, "a rat"),
+            a_fight(200, "a goblin"),
+            a_fight(400, "a bee"),
+        ],
+    )
+    .unwrap();
+    let got: Vec<(i64, String)> = fights(&s).into_iter().map(|(_, at, t)| (at, t)).collect();
+    assert_eq!(
+        got,
+        [
+            (50, "a rat".to_string()),
+            (100, "an old fight".to_string()),
+            (200, "a goblin".to_string()),
+            (300, "a bat".to_string()),
+            (400, "a bee".to_string()),
+        ]
+    );
+}
+
+/// A database from before claims: every fight in it is given one of
+/// unknown source, so the first replay does not take it for unclaimed.
+#[test]
+fn fights_stored_before_claims_are_claimed_on_open() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-claims-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("history.db");
+    {
+        let mut s = Store::open_as(&db, "Tharn", "halas").unwrap();
+        s.put_encounters("eqlog_Tharn_halas.txt", &[a_fight(150, "their fight")])
+            .unwrap();
+        s.conn
+            .execute_batch("DROP TABLE encounter_sources")
+            .unwrap();
+    }
+    let mut s = Store::open_as(&db, "Tharn", "halas").unwrap();
+    s.replace_encounters(
+        "eqlog_Tharn_other.txt",
+        &[a_fight(100, "a goblin"), a_fight(300, "a bat")],
+    )
+    .unwrap();
+    assert_eq!(fights(&s).len(), 3, "the old fight is kept");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn encounters_can_be_looked_up_by_boss_name() {
     let mut s = Store::in_memory().unwrap();
-    s.put_encounters(&[
-        StoredEncounter {
-            start: 100,
-            end: 200,
-            title: "Lord Nagafen".into(),
-            zone: "Nagafen's Lair".into(),
-            duration: 100,
-            your_damage: 9000,
-            your_dps: 90.0,
-            total_damage: 12000,
-            kills: 1,
-            deaths: 0,
-            build: "WAR/DRU/BRD".into(),
-            difficulty: 0,
-        },
-        StoredEncounter {
-            start: 300,
-            end: 380,
-            title: "a fire giant".into(),
-            zone: "Nagafen's Lair".into(),
-            duration: 80,
-            your_damage: 1000,
-            your_dps: 12.5,
-            total_damage: 1000,
-            kills: 1,
-            deaths: 0,
-            build: "WAR/DRU/BRD".into(),
-            difficulty: 0,
-        },
-    ])
+    s.put_encounters(
+        "eqlog_Test_test.txt",
+        &[
+            StoredEncounter {
+                start: 100,
+                end: 200,
+                title: "Lord Nagafen".into(),
+                zone: "Nagafen's Lair".into(),
+                duration: 100,
+                your_damage: 9000,
+                your_dps: 90.0,
+                total_damage: 12000,
+                kills: 1,
+                deaths: 0,
+                build: "WAR/DRU/BRD".into(),
+                difficulty: 0,
+            },
+            StoredEncounter {
+                start: 300,
+                end: 380,
+                title: "a fire giant".into(),
+                zone: "Nagafen's Lair".into(),
+                duration: 80,
+                your_damage: 1000,
+                your_dps: 12.5,
+                total_damage: 1000,
+                kills: 1,
+                deaths: 0,
+                build: "WAR/DRU/BRD".into(),
+                difficulty: 0,
+            },
+        ],
+    )
     .unwrap();
     let found = s.encounters_named("Nagafen").unwrap();
     assert_eq!(found.len(), 1);

@@ -261,6 +261,37 @@ impl Store {
         Ok(())
     }
 
+    /// Which logs each stored fight was read from, once: the table, and a
+    /// claim of unknown source (`''`) for every fight already stored, which
+    /// no replay deletes. See `Store::replace_encounters`.
+    pub(super) fn add_encounter_sources(&mut self) -> Result<()> {
+        let present: bool = self
+            .conn
+            .prepare(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name = 'encounter_sources'",
+            )?
+            .query_row([], |r| r.get::<_, i64>(0))?
+            > 0;
+        if !present {
+            self.conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE encounter_sources (
+                     character TEXT NOT NULL, server TEXT NOT NULL,
+                     start INTEGER NOT NULL, title TEXT NOT NULL,
+                     source TEXT NOT NULL,
+                     PRIMARY KEY (character, server, start, title, source)
+                 );
+                 CREATE INDEX encounter_sources_by_source
+                     ON encounter_sources(character, server, source, start);
+                 INSERT INTO encounter_sources
+                     SELECT character, server, start, title, '' FROM encounters;
+                 COMMIT;",
+            )?;
+        }
+        Ok(())
+    }
+
     /// Add the vendor quote counter, once.
     ///
     /// Existing rows predate price quotes and can only have come from actual

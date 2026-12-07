@@ -221,6 +221,7 @@ impl Store {
         s.add_identity_columns()?;
         s.add_aa_game()?;
         s.add_encounter_difficulty()?;
+        s.add_encounter_sources()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;
@@ -251,6 +252,7 @@ impl Store {
         s.add_identity_columns()?;
         s.add_aa_game()?;
         s.add_encounter_difficulty()?;
+        s.add_encounter_sources()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;
@@ -302,12 +304,18 @@ fn log_marks_group(path: &Path) -> Option<bool> {
 }
 
 /// The encounters insert, inside whatever transaction the caller holds.
+/// Write `encs`, each claimed by `source`: the log it was read from.
 fn insert_encounters(
     conn: &rusqlite::Connection,
     c: &str,
     sv: &str,
+    source: &str,
     encs: &[StoredEncounter],
 ) -> Result<()> {
+    let mut claim = conn.prepare(
+        "INSERT OR IGNORE INTO encounter_sources (character, server, start, title, source)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
     let mut stmt = conn.prepare(
         "INSERT OR REPLACE INTO encounters
          (character, server, start, end, title, zone, duration, your_damage, your_dps, total_damage, kills, deaths, build, difficulty)
@@ -330,6 +338,7 @@ fn insert_encounters(
             e.build,
             e.difficulty,
         ])?;
+        claim.execute(params![c, sv, e.start, e.title, source])?;
     }
     Ok(())
 }
