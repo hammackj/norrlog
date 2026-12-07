@@ -83,6 +83,12 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **A bundle export no longer deletes a staging file it did not make.**
+  `--bundle-out` staged its file under a name made of the destination and
+  the process id, and when that name was already taken (left by an
+  earlier run that had the same id) it gave up and removed the file it
+  had run into. It now names each staging file for the write as well,
+  steps past a taken name, and only ever removes its own.
 
 ## 0.3.0 (2026-12-07)
 

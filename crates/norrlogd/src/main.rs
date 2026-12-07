@@ -17,6 +17,7 @@ mod bundle;
 mod catchup;
 mod checkpoint;
 mod dumps;
+mod files;
 use norrlog_engine as engine;
 mod itemdb;
 mod locks;
@@ -1094,28 +1095,10 @@ fn refuse_an_input(out: &Path, inputs: &[PathBuf]) -> anyhow::Result<()> {
 }
 
 /// Write `bytes` to `path` through a staging file beside it, renamed into
-/// place: a failed write leaves what was there as it was.
+/// place: a failed write leaves what was there as it was. The staging file
+/// is this write's own; see [`files`].
 fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let dir = path
-        .parent()
-        .filter(|d| !d.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let staging = dir.join(format!(".{name}.{}.tmp", std::process::id()));
-    let written = std::fs::File::options()
-        .write(true)
-        .create_new(true)
-        .open(&staging)
-        .and_then(|mut f| {
-            f.write_all(bytes)?;
-            f.sync_all()
-        })
-        .and_then(|()| std::fs::rename(&staging, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&staging);
-    }
-    written
+    files::replace_file(path, bytes)
 }
 
 /// The panel's four groups, as text.
@@ -2228,6 +2211,22 @@ mod tests {
             .collect();
         assert!(left.is_empty());
         assert!(std::fs::read_to_string(&log).unwrap().contains("Welcome"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A staging name another process left behind is not this export's to
+    /// remove, even when creating its own staging file runs into it.
+    #[test]
+    fn a_bundle_write_leaves_a_staging_file_it_did_not_make() {
+        let dir = std::env::temp_dir().join(format!("norrlogd-staging-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("bundle.json");
+        let theirs = dir.join(format!(".bundle.json.{}.tmp", std::process::id()));
+        std::fs::write(&theirs, b"another writer's").unwrap();
+        write_replacing(&out, b"{}").unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"{}");
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"another writer's");
         let _ = std::fs::remove_dir_all(dir);
     }
 
