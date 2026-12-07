@@ -35,59 +35,83 @@ pub const DEFAULT_PORT: u16 = 8777;
 /// The status `norrlogd` exits with when its port is already taken.
 pub const EXIT_PORT_IN_USE: i32 = 3;
 
+/// Why a request or a start failed. Every variant names the port it is
+/// about where there is one; `Display` says what to do about it, in words
+/// for the user.
 #[derive(Debug)]
 pub enum Error {
     /// Nothing answered on the port.
     Unreachable {
+        /// The port asked.
         port: u16,
+        /// The connection error, as the HTTP client put it.
         why: String,
     },
     /// Something took the connection and said nothing before the wait ran
     /// out. An norrlogd binds its port before its initial parse and answers
     /// once that is done, so this is most often one still parsing.
     Busy {
+        /// The port asked.
         port: u16,
     },
     /// An norrlogd on its initial parse, saying how far it has got. Nothing
     /// else is answered until it is done.
     Parsing {
+        /// The port asked.
         port: u16,
+        /// The daemon's process id.
         pid: u32,
+        /// Bytes read of how many.
         progress: norrlog_api::ParseProgress,
     },
     /// Something answered, and it is not an norrlogd.
     NotOurs {
+        /// The port asked.
         port: u16,
+        /// What gave it away: the status, or the shape of the answer.
         why: String,
     },
     /// An norrlogd from before `/api/hello` existed.
     Outdated {
+        /// The port asked.
         port: u16,
     },
     /// An norrlogd answered, speaking another version of the API.
     Incompatible {
+        /// The port asked.
         port: u16,
+        /// What it said about itself, its `api_version` included.
         daemon: Box<Hello>,
     },
     /// The daemon this started exited before it answered.
     DaemonExited {
+        /// Its exit status; `None` when a signal ended it.
+        /// [`EXIT_PORT_IN_USE`] means another program holds the port.
         status: Option<i32>,
     },
     /// The daemon could not be started at all.
     Spawn(std::io::Error),
     /// Started, and still not answering when the wait ran out.
     Timeout {
+        /// The port asked.
         port: u16,
+        /// How long it was given, since its last sign of life.
         waited: Duration,
     },
     /// The daemon answered a request with an error of its own.
     Api {
+        /// The HTTP status, 4xx or 5xx.
         status: u16,
+        /// The daemon's own message, from its `{"error": ...}` body, or the
+        /// body itself when it has no such field.
         error: String,
     },
     /// The answer did not have the shape this client expects.
     Decode(String),
+    /// A request failed in transport after the daemon was found: the
+    /// connection dropped, the body could not be read.
     Http(String),
+    /// The event stream (`/api/events`) failed or closed.
     Socket(String),
 }
 
@@ -143,6 +167,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// A result whose error is this crate's [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// How to start a daemon when none is running.
@@ -167,6 +192,8 @@ pub struct Spawn {
 }
 
 impl Spawn {
+    /// Start `program` with no further arguments or environment, an idle
+    /// exit of 30 seconds and a 30-second wait.
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Spawn {
             program: program.into(),
@@ -324,6 +351,7 @@ impl Client {
         }
     }
 
+    /// The port this client talks to.
     pub fn port(&self) -> u16 {
         self.port
     }

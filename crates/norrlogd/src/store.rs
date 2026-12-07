@@ -5650,7 +5650,7 @@ mod tests {
 /// Split a `|`-packed column back into its parts.
 ///
 /// Empty means empty, not one empty string — which for a player's classes is
-/// the difference between "[ANONYMOUS], no classes stated" and "one class,
+/// the difference between "`[ANONYMOUS]`, no classes stated" and "one class,
 /// named the empty string".
 fn split_packed(packed: &str) -> Vec<String> {
     if packed.is_empty() {

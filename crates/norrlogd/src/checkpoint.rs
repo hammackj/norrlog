@@ -146,7 +146,7 @@ pub fn path_for(log: &Path) -> Option<PathBuf> {
 }
 
 /// The engine's state, as a checkpoint holds it. Taken under the engine's
-/// lock; [`write`] does the slow part without it.
+/// lock; [`write()`] does the slow part without it.
 pub fn encode(engine: &Engine) -> anyhow::Result<Vec<u8>> {
     Ok(serde_json::to_vec(engine)?)
 }
