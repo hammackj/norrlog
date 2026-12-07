@@ -3768,8 +3768,11 @@ mod tests {
     async fn hello_says_who_this_is() {
         let st = state_with(&[]);
         let life = Arc::clone(&st.life);
+        // A value no request stores (they store milliseconds since the
+        // daemon began, which can be 0 on a fast machine), so seeing it
+        // replaced proves the request touched it.
         life.last_activity
-            .store(0, std::sync::atomic::Ordering::SeqCst);
+            .store(u64::MAX, std::sync::atomic::Ordering::SeqCst);
         let app = router(st);
         let resp = tower::ServiceExt::oneshot(
             app,
@@ -3786,7 +3789,10 @@ mod tests {
         let h: norrlog_api::Hello = serde_json::from_slice(&body).unwrap();
         assert_eq!(h.identity, "norrlogd");
         assert_eq!(h.api_version, norrlog_api::API_VERSION);
-        assert!(life.last_activity.load(std::sync::atomic::Ordering::SeqCst) > 0);
+        assert_ne!(
+            life.last_activity.load(std::sync::atomic::Ordering::SeqCst),
+            u64::MAX
+        );
     }
 
     fn state_with(lines: &[&str]) -> AppState {
