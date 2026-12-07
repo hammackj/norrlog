@@ -956,3 +956,87 @@ fn the_site_and_the_table_are_compared_field_by_field() {
         .iter()
         .any(|l| l.starts_with("items:")));
 }
+
+/// An alert edit or delete the history database refuses is an error the
+/// client can show, and the engine keeps what the database has: what is
+/// listed now is what a restart brings back.
+#[tokio::test]
+async fn alert_edits_and_deletes_are_live_only_once_saved() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-alertsave-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("history.db");
+    let mut s = state_with(&[]);
+    let store = Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+    ));
+    s.store = Some(Arc::clone(&store));
+    let rule = |id: &str, name: &str| -> norrlog_core::alert::AlertRule {
+        serde_json::from_value(serde_json::json!({
+            "id": id,
+            "name": name,
+            "trigger": {"type": "contains", "text": "tells you"},
+        }))
+        .unwrap()
+    };
+    let listed = |s: &AppState| -> Vec<(String, String)> {
+        s.engine
+            .locked("engine")
+            .alert_rules()
+            .iter()
+            .map(|r| (r.id.clone(), r.name.clone()))
+            .collect()
+    };
+    let on_disk = |db: &std::path::Path| -> Vec<(String, String)> {
+        crate::store::Store::open_as(db, "Tharn", "halas")
+            .unwrap()
+            .alerts()
+            .unwrap()
+            .into_iter()
+            .map(|r| (r.id, r.name))
+            .collect()
+    };
+    let delete = |s: &AppState, id: &str| {
+        delete_alert(State(s.clone()), Json(AlertIdRequest { id: id.into() }))
+    };
+
+    // A working database: saved, live, and on disk for a restart.
+    let resp = put_alert(State(s.clone()), Json(rule("a", "first"))).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let want = vec![("a".to_string(), "first".to_string())];
+    assert_eq!(listed(&s), want);
+    assert_eq!(on_disk(&db), want);
+
+    // The database unavailable: an edit and a delete are both errors, and
+    // neither changes the engine.
+    {
+        let held = Arc::clone(&store);
+        let _ = std::thread::spawn(move || {
+            let _guard = held.lock().unwrap();
+            panic!("poison the store");
+        })
+        .join();
+    }
+    let resp = put_alert(State(s.clone()), Json(rule("a", "renamed"))).await;
+    assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let body = axum::body::to_bytes(resp.into_body(), 1 << 16)
+        .await
+        .unwrap();
+    assert!(String::from_utf8_lossy(&body).contains("Not saved"));
+    let resp = delete(&s, "a").await;
+    assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let body = axum::body::to_bytes(resp.into_body(), 1 << 16)
+        .await
+        .unwrap();
+    assert!(String::from_utf8_lossy(&body).contains("Not deleted"));
+    assert_eq!(listed(&s), want, "still listed, as a restart would list it");
+    assert_eq!(on_disk(&db), want);
+
+    // A working database again: the delete goes through, live and on disk.
+    s.store = Some(Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+    )));
+    assert_eq!(delete(&s, "a").await.status(), StatusCode::OK);
+    assert!(listed(&s).is_empty());
+    assert!(on_disk(&db).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}

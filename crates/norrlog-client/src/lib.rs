@@ -405,7 +405,9 @@ impl Client {
     }
 
     /// POST a JSON body, for the few settings the daemon takes that way
-    /// (`/api/class-levels`). Only the status matters.
+    /// (`/api/class-levels`, `/api/alerts`). Only the status matters: a change
+    /// the daemon could not save answers with an error status, which comes
+    /// back as [`Error::Api`] carrying its words, never as a success.
     pub async fn post_json(&self, path: &str, body: &serde_json::Value) -> Result<()> {
         let url = format!("http://127.0.0.1:{}{path}", self.port);
         let resp = self

@@ -374,6 +374,12 @@ impl AlertsView {
     }
 
     pub fn load(&mut self, cx: &mut Context<Self>) {
+        self.load_noting(None, cx);
+    }
+
+    /// Load the list, and keep `note` (a save or delete that failed) in the
+    /// status line rather than clearing it.
+    fn load_noting(&mut self, note: Option<String>, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
         self.track(cx.spawn(async move |this, cx| {
             let got = api.get::<AlertsReply>("/api/alerts".to_string()).await;
@@ -382,11 +388,7 @@ impl AlertsView {
                     Ok(r) => {
                         v.rules = r.rules;
                         v.loaded = true;
-                        v.status = if r.persisted {
-                            String::new()
-                        } else {
-                            "no database — alerts will be lost when the app closes".into()
-                        };
+                        v.status = list_status(r.persisted, note);
                     }
                     Err(_) => v.status = "daemon not reachable".into(),
                 }
@@ -817,10 +819,9 @@ impl AlertsView {
                 }
             }
             let _ = this.update(cx, |v, cx| {
-                if failed > 0 {
-                    v.status = format!("{failed} of {} alerts not saved", rules.len());
-                }
-                v.load(cx);
+                let note =
+                    (failed > 0).then(|| format!("{failed} of {} alerts not saved", rules.len()));
+                v.load_noting(note, cx);
             });
         }));
     }
@@ -833,13 +834,15 @@ impl AlertsView {
         let Some(api) = self.api.clone() else { return };
         self.blank(window, cx);
         self.track(cx.spawn(async move |this, cx| {
-            let _ = api
+            // A refusal stays on screen: the rule is still listed after the
+            // reload, and the status line says why.
+            let got = api
                 .post_json(
                     "/api/alerts/delete".to_string(),
                     serde_json::json!({ "id": id }),
                 )
                 .await;
-            let _ = this.update(cx, |v, cx| v.load(cx));
+            let _ = this.update(cx, |v, cx| v.load_noting(got.err(), cx));
         }));
     }
 
@@ -860,6 +863,16 @@ impl AlertsView {
                 cx.notify();
             }
         }
+    }
+}
+
+/// The status line after the list loads: a failed save or delete if there
+/// was one, since the reload must not wipe it; else whether rules last.
+fn list_status(persisted: bool, note: Option<String>) -> String {
+    match note {
+        Some(n) => n,
+        None if persisted => String::new(),
+        None => "no database — alerts will be lost when the app closes".into(),
     }
 }
 
@@ -1492,7 +1505,21 @@ impl Cursors {
 
 #[cfg(test)]
 mod tests {
-    use super::{AlertRule, Cursors, Folder, Sound, line_name, new_id, parse_int, summary};
+    use super::{
+        AlertRule, Cursors, Folder, Sound, line_name, list_status, new_id, parse_int, summary,
+    };
+
+    /// A delete or save the daemon refused is still on screen after the
+    /// reload that follows it; with nothing to report, the line says only
+    /// whether rules outlast the app.
+    #[test]
+    fn a_refused_change_outlives_the_reload() {
+        let refused = "Not deleted: the history database is unavailable".to_string();
+        assert_eq!(list_status(true, Some(refused.clone())), refused);
+        assert_eq!(list_status(false, Some(refused.clone())), refused);
+        assert_eq!(list_status(true, None), "");
+        assert!(list_status(false, None).contains("no database"));
+    }
 
     /// Folders nest as the groups say, in the order first seen, and an
     /// alert with no group sits at the top.

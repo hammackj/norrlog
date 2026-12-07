@@ -42,6 +42,12 @@
   to follow, and a whole-folder `--logs-dir` export stopped with "Is a
   directory". Only files (or links to files) count now, in the daemon,
   its log list and the desktop app alike.
+- **An alert edit or delete that was not saved says so.** When the
+  history database refused a change, the daemon still answered as if it
+  had worked: an edited rule ran until the next restart, and a deleted
+  one vanished from the list only to come back. Now a change is made
+  live only once it is saved; one that is not is an error, the rule
+  stays as the database has it, and the Alerts tab says why.
 
 ## 0.3.0 (2026-12-07)
 
