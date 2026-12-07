@@ -1203,7 +1203,7 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
     });
     // Before anything is written: an aggregate that cannot be folded into
     // fails the run now, not after the per-log files are out.
-    read_skills(&dir.join("skills.json"))?;
+    read_skills(&dir.join("skills.json"), game)?;
     // The game's recipe books, as the daemon names them, so the tradeskill
     // report tells tools from products the same way. Only those on disk: an
     // export stays offline.
@@ -1287,21 +1287,31 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
 struct PriorSkill {
     skill: String,
     at_least: u32,
+    /// Absent on a row means the document's game.
+    game: Option<String>,
 }
 
 /// A skills aggregate already on disk: only the part that is merged.
 #[derive(serde::Deserialize)]
 struct PriorSkills {
+    game: Option<String>,
     skills: Vec<PriorSkill>,
 }
 
-/// The ceilings already in `path`, by skill.
+/// The ceilings already in `path`, by skill, for `game`.
+///
+/// One directory holds one game's ceilings. The record keys rows on the
+/// game, and a ceiling merged by name and stamped with this run's game
+/// would file another game's achievement under this one's — an EverQuest
+/// Foraging of 124 rewritten as Legends' by a Legends log with no skill
+/// lines at all. So an aggregate that says another game, or none, is
+/// refused rather than merged.
 ///
 /// Only a file that is not there is an empty aggregate. One that cannot be
 /// read, will not parse, or has a row without a name or a value in range is
 /// an error: it is the only copy of ceilings from logs that may be gone,
 /// and merging around it would write a smaller aggregate over it.
-fn read_skills(path: &Path) -> anyhow::Result<std::collections::BTreeMap<String, u32>> {
+fn read_skills(path: &Path, game: Game) -> anyhow::Result<std::collections::BTreeMap<String, u32>> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
@@ -1313,8 +1323,23 @@ fn read_skills(path: &Path) -> anyhow::Result<std::collections::BTreeMap<String,
             path.display()
         )
     })?;
+    let want = record::tag(game);
+    let Some(theirs) = prior.game.as_deref() else {
+        anyhow::bail!(
+            "{} does not say which game its skill ceilings are; move it aside",
+            path.display()
+        );
+    };
     let mut best = std::collections::BTreeMap::new();
     for row in prior.skills {
+        let row_game = row.game.as_deref().unwrap_or(theirs);
+        if row_game != want {
+            anyhow::bail!(
+                "{} holds skill ceilings for {row_game:?} and this log is {want:?}; \
+                 write each game's record to a directory of its own",
+                path.display()
+            );
+        }
         if row.skill.trim().is_empty() {
             anyhow::bail!("{} has a row with no skill name", path.display());
         }
@@ -1333,7 +1358,7 @@ fn read_skills(path: &Path) -> anyhow::Result<std::collections::BTreeMap<String,
 /// its own and a rename, so a failed one leaves the old aggregate whole.
 fn fold_skills(path: &Path, game: Game, seen: &[record::SkillRow]) -> anyhow::Result<usize> {
     let _turn = files::lock_beside(path)?;
-    let mut best = read_skills(path)?;
+    let mut best = read_skills(path, game)?;
     for s in seen {
         let e = best.entry(s.skill.clone()).or_insert(0);
         *e = (*e).max(s.at_least);

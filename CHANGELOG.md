@@ -83,6 +83,15 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **A record export keeps each game's skill ceilings apart.** The skills
+  aggregate was merged by skill name and every row stamped with the
+  latest run's game, so reusing one `--record-out` directory for both
+  games filed one game's ceilings as the other's: an EverQuest Foraging
+  of 124 became Legends' after a Legends log with no skill lines at all.
+  A `skills.json` that says another game, or no game, is now refused
+  before anything is written; a directory used for one game is written
+  exactly as before.
+
 - **A record export no longer replaces a skills file it could not read.**
   `--record-out` folds each log's skill ceilings into `skills.json`, and
   a file it could not read, that would not parse, or with a row it did

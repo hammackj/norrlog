@@ -679,3 +679,32 @@ fn a_record_export_keeps_a_skills_file_it_cannot_read() {
     }
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// Ceilings from one game are never filed under another's name; the same
+/// game's are kept and merged as before.
+#[test]
+fn a_record_export_keeps_each_game_s_skill_ceilings() {
+    let s = scratch("record-skills-games");
+    let eq = br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_least": 124, "game": "eq"}]}"#;
+    let out = s.dir.join("record");
+    let run = record_over(&s, &out, "eql", eq);
+    assert!(
+        !run.status.success(),
+        "a Legends log took EverQuest's ceilings"
+    );
+    assert_eq!(std::fs::read(out.join("skills.json")).unwrap(), eq);
+
+    let run = record_over(&s, &out, "eq", eq);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(out.join("skills.json")).unwrap()).unwrap();
+    assert_eq!(kept["game"], "eq");
+    assert_eq!(kept["skills"][0]["skill"], "Foraging");
+    assert_eq!(kept["skills"][0]["at_least"], 124);
+    assert_eq!(kept["skills"][0]["game"], "eq");
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
