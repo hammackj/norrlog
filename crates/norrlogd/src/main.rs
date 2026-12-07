@@ -473,27 +473,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     // one is refused at once, and a client probing the port meets a listener
     // that answers when the parse is done rather than a refused connection
     // that looks like nobody is there.
-    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], cfg.port));
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-            eprintln!(
-                "[norrlogd] port {} is already in use, most likely by another norrlogd; \
-                 not starting a second (GET http://{addr}/api/hello says who holds it)",
-                cfg.port
-            );
-            std::process::exit(3);
-        }
-        Err(e) => return Err(e.into()),
-    };
-    // Who holds the port, for a restart that comes before the parse is done
-    // and there is a `/api/hello` to ask (see `norrlog_api::pidfile`).
-    if let Err(e) = norrlog_api::pidfile::write(cfg.port) {
-        eprintln!(
-            "[norrlogd] could not record the pid for port {}: {e}",
-            cfg.port
-        );
-    }
+    let (addr, listener) = bind_port(cfg.port).await?;
     // From here this is a daemon that stays up, so its stderr is kept for
     // `/api/daemon-log` (see `logring`). Not earlier: a process that prints
     // and exits at once (usage, a taken port) could lose lines still in the
@@ -514,132 +494,19 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         }
     );
 
-    // Nothing in a log says which game wrote it, so this comes from the
-    // install being followed, or is declared. An install directory is the
-    // better evidence of the two paths — a log file can be copied anywhere.
-    let game = cfg.game.unwrap_or_else(|| {
-        Game::detect(
-            [cfg.game_dir.as_deref(), Some(log_path.as_path())]
-                .into_iter()
-                .flatten(),
-        )
-    });
-    eprintln!(
-        "[norrlogd] game: {game}{}",
-        match (cfg.game.is_some(), game) {
-            (true, _) => " (declared)",
-            // Worth saying out loud: everything recorded from here on carries
-            // this tag, and an untagged pile of observations is hard to fix
-            // afterwards.
-            (false, Game::Unknown) =>
-                " — pass --game eq or --game eql to tag what this session records",
-            (false, _) => " (from the install path)",
-        }
-    );
+    let game = decide_game(&cfg, &log_path);
 
-    // Item ids, out of the client's own inventory dumps and loot filters.
-    //
-    // Before the daemon reads a line: the fold is fast, and a record that only
-    // updates once somebody plays is a record that is stale exactly when
-    // somebody is looking at it after a session.
-    let ids = dumps::Ids::open(cfg.game_dir.as_deref(), game).map(|mut ids| {
-        let sweep = ids.sweep(&dumps::today());
-        report_sweep(&sweep, ids.registry().items.len(), ids.path());
-        Arc::new(Mutex::new(ids))
-    });
-    if ids.is_none() {
-        eprintln!("[norrlogd] item ids: not recorded — no config directory to keep the record in");
-    } else if cfg.game_dir.is_none() {
-        eprintln!(
-            "[norrlogd] item ids: nothing to read — pass --game-dir to find the client's \
-             inventory dumps and loot filters"
-        );
-    }
+    let ids = open_item_ids(&cfg, game);
 
     let spell_db = Engine::load_spell_db(cfg.game_dir.as_deref());
     let engine =
         Engine::with_game(player.clone(), spell_db, game).with_settings_dir(paths::config_dir());
 
-    // History outlives any one log file. Opened before the follower starts so
-    // the first flush after catch-up has somewhere to go.
-    // A path that cannot be anchored is an error like any other, and lands in
-    // the same "running without it" branch. Before, it became the *relative*
-    // path `.config/eqlparser/history.db`: the database followed the working
-    // directory, so a daemon started from elsewhere found an empty history and
-    // accumulated nothing — which reads as a parsing fault, not a path one.
-    let history = match history_path()
-        .ok_or_else(|| anyhow::anyhow!("no absolute home directory; set HOME, or XDG_DATA_HOME"))
-        .and_then(|db| store::Store::open_as(&db, &player, &server))
-    {
-        Ok(s) => {
-            if let Ok((k, e, l)) = s.counts() {
-                eprintln!(
-                    "[norrlogd] history for {player}: {k} boss kills, {e} raid fights, {l} levels"
-                );
-            }
-            if let Ok(all) = s.characters() {
-                if all.len() > 1 {
-                    let others: Vec<String> = all
-                        .iter()
-                        .filter(|(c, sv, _)| c != &player || sv != &server)
-                        .map(|(c, sv, n)| format!("{c} on {sv} ({n} kills)"))
-                        .collect();
-                    if !others.is_empty() {
-                        eprintln!("[norrlogd] other characters on file: {}", others.join(", "));
-                    }
-                }
-            }
-            Some(Arc::new(Mutex::new(s)))
-        }
-        Err(e) => {
-            eprintln!("[norrlogd] history unavailable ({e}); running without it");
-            None
-        }
-    };
+    let history = open_history(&player, &server);
 
-    // Levels the player entered by hand, applied before the log is read so the
-    // parse can raise them but never start from scratch. A class that capped
-    // before this log began has nothing in it to say so.
     let mut engine = engine;
     if let Some(store) = &history {
-        if let Ok(store) = store.lock() {
-            match store.class_levels() {
-                Ok(rows) => {
-                    for (abbrev, level, at) in rows {
-                        if let Some(class) = norrlog_core::class::parse_class_list(&abbrev)
-                            .into_iter()
-                            .next()
-                        {
-                            engine.set_stated_level(class, level, at);
-                        }
-                    }
-                }
-                Err(e) => eprintln!("[norrlogd] could not read stated class levels: {e}"),
-            }
-            // The level the bestiary should assume until this log says
-            // otherwise; see `Store::last_known_level` for where it comes from.
-            match store.last_known_level() {
-                Ok(level) => engine.set_known_level(level),
-                Err(e) => eprintln!("[norrlogd] could not read the last known level: {e}"),
-            }
-            match store.xp_bar() {
-                Ok(Some(bar)) => engine.restore_xp_bar(bar),
-                Ok(None) => {}
-                Err(e) => eprintln!("[norrlogd] could not read the saved XP bar: {e}"),
-            }
-            // Alerts are not scoped to a character, so these load whichever
-            // log is being followed. They stay disarmed until the backlog is
-            // consumed; see `Engine::set_live`.
-            match store.alerts() {
-                Ok(rules) => {
-                    if !rules.is_empty() {
-                        eprintln!("[norrlogd] {} alert rules loaded", rules.len());
-                    }
-                    engine.set_alert_rules(rules);
-                }
-                Err(e) => eprintln!("[norrlogd] could not read alert rules: {e}"),
-            }
-        }
+        restore_saved(&mut engine, store);
     }
 
     let engine = Arc::new(Mutex::new(engine));
@@ -660,23 +527,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     if let Some(ids) = &ids {
         spawn_id_sweep(Arc::clone(ids), events.clone());
     }
-    // The other characters' logs. Only where there is a history database to
-    // put them in -- without one there is nothing for a catch-up to be for.
-    match (
-        history_path(),
-        catchup::folder(cfg.logs_dir.as_deref(), &log_path),
-    ) {
-        (Some(db), Some(dir)) => {
-            eprintln!(
-                "[norrlogd] catching up other logs in {} every {} min",
-                dir.display(),
-                catchup::SWEEP_INTERVAL.as_secs() / 60
-            );
-            spawn_log_catchup(dir, log_path.clone(), db, cfg.game_dir.clone(), game);
-        }
-        (None, _) => eprintln!("[norrlogd] other logs: no history database to read them into"),
-        (_, None) => eprintln!("[norrlogd] other logs: no folder to look in"),
-    }
+    start_catchup(&cfg, &log_path, game);
 
     let screenshots_dir = cfg
         .shots
@@ -765,6 +616,191 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     axum::serve(listener, server::router(state)).await?;
     Ok(())
+}
+
+/// The daemon's port, bound before anything slow, or exit 3 if another
+/// daemon holds it. Records the pid for the port; see
+/// `norrlog_api::pidfile`.
+async fn bind_port(port: u16) -> anyhow::Result<(std::net::SocketAddr, tokio::net::TcpListener)> {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            eprintln!(
+                "[norrlogd] port {port} is already in use, most likely by another norrlogd; \
+                 not starting a second (GET http://{addr}/api/hello says who holds it)"
+            );
+            std::process::exit(3);
+        }
+        Err(e) => return Err(e.into()),
+    };
+    // Who holds the port, for a restart that comes before the parse is done
+    // and there is a `/api/hello` to ask (see `norrlog_api::pidfile`).
+    if let Err(e) = norrlog_api::pidfile::write(port) {
+        eprintln!("[norrlogd] could not record the pid for port {port}: {e}");
+    }
+    Ok((addr, listener))
+}
+
+/// Which game wrote the log, declared or detected, said out loud.
+fn decide_game(cfg: &Config, log_path: &Path) -> Game {
+    // Nothing in a log says which game wrote it, so this comes from the
+    // install being followed, or is declared. An install directory is the
+    // better evidence of the two paths — a log file can be copied anywhere.
+    let game = cfg.game.unwrap_or_else(|| {
+        Game::detect(
+            [cfg.game_dir.as_deref(), Some(log_path)]
+                .into_iter()
+                .flatten(),
+        )
+    });
+    eprintln!(
+        "[norrlogd] game: {game}{}",
+        match (cfg.game.is_some(), game) {
+            (true, _) => " (declared)",
+            // Worth saying out loud: everything recorded from here on carries
+            // this tag, and an untagged pile of observations is hard to fix
+            // afterwards.
+            (false, Game::Unknown) =>
+                " — pass --game eq or --game eql to tag what this session records",
+            (false, _) => " (from the install path)",
+        }
+    );
+
+    game
+}
+
+/// The item-id record, swept once now, or `None` without a config directory.
+fn open_item_ids(cfg: &Config, game: Game) -> Option<Arc<Mutex<dumps::Ids>>> {
+    // Item ids, out of the client's own inventory dumps and loot filters.
+    //
+    // Before the daemon reads a line: the fold is fast, and a record that only
+    // updates once somebody plays is a record that is stale exactly when
+    // somebody is looking at it after a session.
+    let ids = dumps::Ids::open(cfg.game_dir.as_deref(), game).map(|mut ids| {
+        let sweep = ids.sweep(&dumps::today());
+        report_sweep(&sweep, ids.registry().items.len(), ids.path());
+        Arc::new(Mutex::new(ids))
+    });
+    if ids.is_none() {
+        eprintln!("[norrlogd] item ids: not recorded — no config directory to keep the record in");
+    } else if cfg.game_dir.is_none() {
+        eprintln!(
+            "[norrlogd] item ids: nothing to read — pass --game-dir to find the client's \
+             inventory dumps and loot filters"
+        );
+    }
+
+    ids
+}
+
+/// This character's history database, or `None` (said why) to run without
+/// one.
+fn open_history(player: &str, server: &str) -> Option<Arc<Mutex<store::Store>>> {
+    // History outlives any one log file. Opened before the follower starts so
+    // the first flush after catch-up has somewhere to go.
+    // A path that cannot be anchored is an error like any other, and lands in
+    // the same "running without it" branch. Before, it became the *relative*
+    // path `.config/eqlparser/history.db`: the database followed the working
+    // directory, so a daemon started from elsewhere found an empty history and
+    // accumulated nothing — which reads as a parsing fault, not a path one.
+    match history_path()
+        .ok_or_else(|| anyhow::anyhow!("no absolute home directory; set HOME, or XDG_DATA_HOME"))
+        .and_then(|db| store::Store::open_as(&db, player, server))
+    {
+        Ok(s) => {
+            if let Ok((k, e, l)) = s.counts() {
+                eprintln!(
+                    "[norrlogd] history for {player}: {k} boss kills, {e} raid fights, {l} levels"
+                );
+            }
+            if let Ok(all) = s.characters() {
+                if all.len() > 1 {
+                    let others: Vec<String> = all
+                        .iter()
+                        .filter(|(c, sv, _)| c != player || sv != server)
+                        .map(|(c, sv, n)| format!("{c} on {sv} ({n} kills)"))
+                        .collect();
+                    if !others.is_empty() {
+                        eprintln!("[norrlogd] other characters on file: {}", others.join(", "));
+                    }
+                }
+            }
+            Some(Arc::new(Mutex::new(s)))
+        }
+        Err(e) => {
+            eprintln!("[norrlogd] history unavailable ({e}); running without it");
+            None
+        }
+    }
+}
+
+/// What the history database kept for the engine, applied before the log is
+/// read: stated class levels, the last known level, the XP bar and alerts.
+fn restore_saved(engine: &mut Engine, store: &Mutex<store::Store>) {
+    // Levels the player entered by hand, applied before the log is read so the
+    // parse can raise them but never start from scratch. A class that capped
+    // before this log began has nothing in it to say so.
+    if let Ok(store) = store.lock() {
+        match store.class_levels() {
+            Ok(rows) => {
+                for (abbrev, level, at) in rows {
+                    if let Some(class) = norrlog_core::class::parse_class_list(&abbrev)
+                        .into_iter()
+                        .next()
+                    {
+                        engine.set_stated_level(class, level, at);
+                    }
+                }
+            }
+            Err(e) => eprintln!("[norrlogd] could not read stated class levels: {e}"),
+        }
+        // The level the bestiary should assume until this log says
+        // otherwise; see `Store::last_known_level` for where it comes from.
+        match store.last_known_level() {
+            Ok(level) => engine.set_known_level(level),
+            Err(e) => eprintln!("[norrlogd] could not read the last known level: {e}"),
+        }
+        match store.xp_bar() {
+            Ok(Some(bar)) => engine.restore_xp_bar(bar),
+            Ok(None) => {}
+            Err(e) => eprintln!("[norrlogd] could not read the saved XP bar: {e}"),
+        }
+        // Alerts are not scoped to a character, so these load whichever
+        // log is being followed. They stay disarmed until the backlog is
+        // consumed; see `Engine::set_live`.
+        match store.alerts() {
+            Ok(rules) => {
+                if !rules.is_empty() {
+                    eprintln!("[norrlogd] {} alert rules loaded", rules.len());
+                }
+                engine.set_alert_rules(rules);
+            }
+            Err(e) => eprintln!("[norrlogd] could not read alert rules: {e}"),
+        }
+    }
+}
+
+/// Start catching up the other characters' logs, where there is a history
+/// database to read them into and a folder to find them in.
+fn start_catchup(cfg: &Config, log_path: &Path, game: Game) {
+    // The other characters' logs. Only where there is a history database to
+    // put them in -- without one there is nothing for a catch-up to be for.
+    match (
+        history_path(),
+        catchup::folder(cfg.logs_dir.as_deref(), log_path),
+    ) {
+        (Some(db), Some(dir)) => {
+            eprintln!(
+                "[norrlogd] catching up other logs in {} every {} min",
+                dir.display(),
+                catchup::SWEEP_INTERVAL.as_secs() / 60
+            );
+            spawn_log_catchup(dir, log_path.to_path_buf(), db, cfg.game_dir.clone(), game);
+        }
+        (None, _) => eprintln!("[norrlogd] other logs: no history database to read them into"),
+        (_, None) => eprintln!("[norrlogd] other logs: no folder to look in"),
+    }
 }
 
 /// Fold a previously accumulated item-id record in, sweep once, and stop.
