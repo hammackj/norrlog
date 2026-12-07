@@ -103,6 +103,9 @@ pub struct ExportedKill {
 #[derive(Debug, Clone)]
 pub struct StoredDrop {
     pub game: String,
+    /// The server, as the log's filename spells it, when read per server
+    /// ([`Store::drops_by_server`]); empty when summed across servers.
+    pub server: String,
     /// Ungraded item name — see [`norrlog_core::drops::canonical_item`].
     pub item: String,
     pub npc: String,

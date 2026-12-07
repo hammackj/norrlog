@@ -51,8 +51,11 @@ fn a_bundle_leaves_out_the_test_server_and_scratch_logs() {
     let drops: Vec<(String, u64)> = b.drops.iter().map(|d| (d.item.clone(), d.looted)).collect();
     assert_eq!(drops, [("Rusty Dagger".to_string(), 3)]);
     assert_eq!(b.kills.iter().map(|k| k.kills).sum::<u64>(), 3);
-    let logs: Vec<&str> = b.logs.iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(logs, ["/mnt/Logs/eqlog_Tharn_freeport.txt"]);
+    let logs: Vec<String> = b.logs.iter().map(|l| l.id.clone()).collect();
+    assert_eq!(
+        logs,
+        [crate::bundle::log_id("/mnt/Logs/eqlog_Tharn_freeport.txt")]
+    );
 
     // Gone with the guard: the daemon's own pages still see every log.
     let all: u64 = s.all_drops().unwrap().iter().map(|d| d.looted).sum();
@@ -1855,14 +1858,17 @@ fn a_bundle_takes_the_fullest_tradeskill_report_of_its_game() {
     assert_eq!(b.observed_recipes[0].product, "Bread");
 }
 
-/// A Legends bundle lists Legends' logs, not live EverQuest's beside them.
+/// A Legends bundle lists the Legends logs that gave it something, not live
+/// EverQuest's beside them, and names each by eqldb's id for it.
 #[test]
 fn a_bundle_lists_only_its_games_logs() {
     let st = Store::in_memory().unwrap();
+    let quiet = "/g/EverQuest Legends/Logs/eqlog_Quiet_freeport.txt";
     for path in [
         "/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt",
         "/g/EverQuest/Logs/eqlog_Tharn_drinal.txt",
         "/elsewhere/eqlog_Orrin_freeport.txt",
+        quiet,
     ] {
         st.conn
             .execute(
@@ -1870,15 +1876,54 @@ fn a_bundle_lists_only_its_games_logs() {
                 params![path],
             )
             .unwrap();
+        // Every log but the quiet one gave a row.
+        if path != quiet {
+            st.conn
+                .execute(
+                    "INSERT INTO npc_kills (game, character, server, source, npc, kills)
+                     VALUES ('everquest-legends', 'X', 'freeport', ?1, 'a rat', 1)",
+                    params![path],
+                )
+                .unwrap();
+        }
     }
     let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
-    let mut ids: Vec<_> = b.logs.iter().map(|l| l.id.as_str()).collect();
+    let mut ids: Vec<_> = b.logs.iter().map(|l| l.id.clone()).collect();
     ids.sort();
-    assert_eq!(
-        ids,
-        [
-            "/elsewhere/eqlog_Orrin_freeport.txt",
-            "/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt"
-        ]
+    // Not readable here, so each is named by its path's hash.
+    let mut want = vec![
+        crate::bundle::log_id("/elsewhere/eqlog_Orrin_freeport.txt"),
+        crate::bundle::log_id("/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt"),
+    ];
+    want.sort();
+    assert_eq!(ids, want);
+    assert!(ids.iter().all(|id| id.len() == 16));
+}
+
+/// A log's id is eqldb's: the SHA-256 of its first 64 KiB, unpacked when
+/// gzipped, cut to 16 hex digits.
+#[test]
+fn a_log_is_named_by_its_first_64_kib() {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    let dir = std::env::temp_dir().join(format!("norrlogd-log-id-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text: Vec<u8> = (0..100_000u32).map(|i| b'a' + (i % 26) as u8).collect();
+    let plain = dir.join("eqlog_Tharn_freeport.txt");
+    std::fs::write(&plain, &text).unwrap();
+    let gz = dir.join("eqlog_Tharn_freeport.txt.gz");
+    let mut enc = flate2::write::GzEncoder::new(
+        std::fs::File::create(&gz).unwrap(),
+        flate2::Compression::default(),
     );
+    enc.write_all(&text).unwrap();
+    enc.finish().unwrap();
+    let want: String = Sha256::digest(&text[..65536])
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(crate::bundle::log_id(plain.to_str().unwrap()), want);
+    assert_eq!(crate::bundle::log_id(gz.to_str().unwrap()), want);
+    let _ = std::fs::remove_dir_all(&dir);
 }

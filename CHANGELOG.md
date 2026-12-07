@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Bundle drops say their server, and logs are named as eqldb names
+  them.** Each drop row carries the server it was looted on (the ruleset
+  is left to eqldb). A log in `logs` is named by eqldb's id for it, the
+  first 16 hex digits of the SHA-256 of its first 64 KiB, not its path,
+  and only logs that gave the bundle some row are listed. Recipes the
+  report costed from the book go as combines: a bundle carries only what
+  the log observed. Engine `69518dd`.
 - **A Legends bundle lists only Legends logs, and its recipes have their
   skills.** `--bundle-out` named every log in the history, live
   EverQuest's included, in `logs`; it now names only the game's own.

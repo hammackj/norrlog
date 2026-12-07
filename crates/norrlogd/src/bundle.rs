@@ -258,15 +258,21 @@ pub fn build(
     // This game's logs only: the history holds live EverQuest's too, and
     // the bundle is Legends'. A path that names neither game stays, as the
     // rows from it do.
+    // And only logs some row in this bundle came from: one that gave
+    // nothing (a character made to test something) is not a source of it.
+    let with_rows = store.sources_with_rows()?;
     b.logs = store
         .sources()?
         .into_iter()
-        .filter(|(path, _, _)| Game::from_path(std::path::Path::new(path)) != Game::EverQuest)
+        .filter(|(path, _, _)| {
+            Game::from_path(std::path::Path::new(path)) != Game::EverQuest
+                && with_rows.contains(path)
+        })
         .map(|(path, last_seen, bytes)| {
             let (character, server) =
                 norrlog_core::Parser::identity_from_filename(&path).unwrap_or_default();
             LogSource {
-                id: path,
+                id: log_id(&path),
                 character,
                 server,
                 bytes: bytes as u64,
@@ -281,9 +287,9 @@ pub fn build(
     // and `places` is skipped when empty rather than serialised as an empty
     // list -- an unknown breakdown must not arrive looking like a measured
     // one with nothing in it.
-    let mut places = store.all_drop_places()?;
+    let mut places = store.drop_places_by_server()?;
     b.drops = store
-        .all_drops()?
+        .drops_by_server()?
         .into_iter()
         .filter(|row| row.game == Game::EverQuestLegends.slug())
         .map(
@@ -291,6 +297,7 @@ pub fn build(
             // and this is that site's wire format, not ours to widen alone.
             |crate::store::StoredDrop {
                  game,
+                 server,
                  item,
                  npc,
                  zones,
@@ -300,7 +307,12 @@ pub fn build(
                  last_seen,
                  ..
              }| {
-                let key = (game, item.to_lowercase(), npc.to_lowercase());
+                let key = (
+                    game,
+                    server.clone(),
+                    item.to_lowercase(),
+                    npc.to_lowercase(),
+                );
                 let places = places
                     .remove(&key)
                     .unwrap_or_default()
@@ -314,7 +326,8 @@ pub fn build(
                     })
                     .collect();
                 DropRow {
-                    server: String::new(),
+                    // The ruleset is eqldb's to say, from the server.
+                    server,
                     ruleset: String::new(),
                     item,
                     npc,
@@ -423,4 +436,35 @@ fn read_item_ids(reg: &norrlog_core::itemids::Registry, b: &mut Bundle) {
             evidence: e.sources.join(", "),
         });
     }
+}
+
+/// How many bytes from a log's start identify it. eqldb's
+/// `uploads::held_prefix_digest` reads the same.
+const LOG_ID_PREFIX: u64 = 64 * 1024;
+
+/// A log's id as eqldb keys logs: the first 16 hex digits of the SHA-256 of
+/// its first 64 KiB (after unpacking, when gzipped), so the same log has one
+/// id wherever it is kept and however it is named. A log that cannot be
+/// read is named by its path instead, hashed the same way.
+pub fn log_id(path: &str) -> String {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let prefix = || -> std::io::Result<Vec<u8>> {
+        let mut magic = [0u8; 2];
+        let n = std::fs::File::open(path)?.read(&mut magic)?;
+        let f = std::fs::File::open(path)?;
+        let reader: Box<dyn Read> = if n == 2 && magic == [0x1f, 0x8b] {
+            Box::new(flate2::read::GzDecoder::new(f))
+        } else {
+            Box::new(f)
+        };
+        let mut buf = Vec::new();
+        reader.take(LOG_ID_PREFIX).read_to_end(&mut buf)?;
+        Ok(buf)
+    };
+    let digest = match prefix() {
+        Ok(bytes) => Sha256::digest(&bytes),
+        Err(_) => Sha256::digest(path.as_bytes()),
+    };
+    digest.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }

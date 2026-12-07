@@ -233,6 +233,30 @@ impl Store {
         Ok(guard)
     }
 
+    /// Every log some row on file came from: each table with a `source`
+    /// column, read through whatever views are in place (see
+    /// [`Store::played_only`]), so a filtered-out row names no log.
+    pub fn sources_with_rows(&self) -> Result<std::collections::HashSet<String>> {
+        let tables: Vec<String> = self
+            .conn
+            .prepare(
+                "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
+                  WHERE m.type = 'table' AND p.name = 'source' AND m.name != 'sources'",
+            )?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut out = std::collections::HashSet::new();
+        for t in tables {
+            let mut stmt = self
+                .conn
+                .prepare(&format!("SELECT DISTINCT source FROM \"{t}\""))?;
+            for s in stmt.query_map([], |r| r.get::<_, String>(0))? {
+                out.insert(s?);
+            }
+        }
+        Ok(out)
+    }
+
     pub fn sources(&self) -> Result<Vec<(String, i64, i64)>> {
         let mut stmt = self
             .conn
