@@ -436,7 +436,13 @@ fn newest_log(dir: &Path) -> Option<PathBuf> {
             let n = e.file_name().to_string_lossy().to_lowercase();
             n.starts_with("eqlog_") && n.ends_with(".txt")
         })
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        // A file, followed through a link: a directory carrying a log's name
+        // is not one, however recently it changed.
+        .filter_map(|e| {
+            let md = std::fs::metadata(e.path()).ok()?;
+            md.is_file().then_some(())?;
+            Some((md.modified().ok()?, e.path()))
+        })
         .max_by_key(|(at, _)| *at)
         .map(|(_, p)| p)
 }
@@ -524,6 +530,21 @@ mod tests {
         for t in &taken {
             assert_eq!(std::fs::read(t).unwrap(), b"not mine", "{}", t.display());
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A directory carrying a log's name, newer than the real log, is not
+    /// the newest log.
+    #[test]
+    fn a_directory_named_like_a_log_is_not_the_newest() {
+        let dir = std::env::temp_dir().join(format!("norrlog-logdir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(&log, "").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::create_dir_all(dir.join("eqlog_Decoy_halas.txt")).unwrap();
+        assert_eq!(newest_log(&dir), Some(log));
         let _ = std::fs::remove_dir_all(dir);
     }
 

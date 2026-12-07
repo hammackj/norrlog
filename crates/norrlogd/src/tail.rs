@@ -501,6 +501,21 @@ impl Follower {
     }
 }
 
+/// The metadata of a directory entry that is an EverQuest log: named
+/// `eqlog_*.txt` and a file (a link to one counts). A directory or anything
+/// else carrying that name is not a log, and choosing it as the newest one, or
+/// reading it in a whole-directory run, fails on the first read.
+pub fn game_log(entry: &std::fs::DirEntry) -> Option<std::fs::Metadata> {
+    let name = entry.file_name();
+    let name = name.to_string_lossy();
+    if !name.starts_with("eqlog_") || !name.ends_with(".txt") {
+        return None;
+    }
+    // Followed, unlike `DirEntry::metadata`, so a linked log still counts.
+    let md = std::fs::metadata(entry.path()).ok()?;
+    md.is_file().then_some(md)
+}
+
 /// Pick the most recently modified EverQuest log in a directory.
 ///
 /// Characters each get their own `eqlog_<name>_<server>.txt`, so "the log the
@@ -519,17 +534,9 @@ pub fn logs_in(dir: &Path) -> Vec<PathBuf> {
         return Vec::new();
     };
     for entry in entries.flatten() {
-        let path = entry.path();
-        let Some(name) = path.file_name().map(|n| n.to_string_lossy().to_string()) else {
-            continue;
-        };
-        if !name.starts_with("eqlog_") || !name.ends_with(".txt") {
-            continue;
-        }
-        let Ok(mtime) = entry.metadata().and_then(|m| m.modified()) else {
-            continue;
-        };
-        found.push((mtime, path));
+        let Some(md) = game_log(&entry) else { continue };
+        let Ok(mtime) = md.modified() else { continue };
+        found.push((mtime, entry.path()));
     }
     found.sort();
     found.into_iter().map(|(_, p)| p).collect()
@@ -539,15 +546,10 @@ pub fn newest_log_in(dir: &Path) -> Option<PathBuf> {
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
     for entry in std::fs::read_dir(dir).ok()? {
         let Ok(entry) = entry else { continue };
-        let path = entry.path();
-        let name = path.file_name()?.to_string_lossy().to_string();
-        if !name.starts_with("eqlog_") || !name.ends_with(".txt") {
-            continue;
-        }
-        let Ok(md) = entry.metadata() else { continue };
+        let Some(md) = game_log(&entry) else { continue };
         let Ok(mtime) = md.modified() else { continue };
         if best.as_ref().is_none_or(|(t, _)| mtime > *t) {
-            best = Some((mtime, path));
+            best = Some((mtime, entry.path()));
         }
     }
     best.map(|(_, p)| p)
@@ -915,6 +917,22 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("dbg.txt"), "x\n").unwrap();
         assert!(newest_log_in(&dir).is_none());
+        std::fs::remove_dir_all(dir.parent().unwrap()).ok();
+    }
+
+    /// A directory carrying a log's name is not a log: written after the
+    /// real one, it neither wins the newest-log choice nor joins the list a
+    /// whole-directory run reads (which then stopped on "Is a directory").
+    #[test]
+    fn a_directory_named_like_a_log_is_not_one() {
+        let dir = tmpdir().join("logs5");
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(&log, "x\n").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::create_dir_all(dir.join("eqlog_Decoy_halas.txt")).unwrap();
+        assert_eq!(newest_log_in(&dir), Some(log.clone()));
+        assert_eq!(logs_in(&dir), vec![log]);
         std::fs::remove_dir_all(dir.parent().unwrap()).ok();
     }
 }

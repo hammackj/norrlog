@@ -129,12 +129,12 @@ pub(super) async fn logs(State(s): State<AppState>) -> Json<serde_json::Value> {
     if let Some(dir) = &dir {
         if let Ok(rd) = std::fs::read_dir(dir) {
             for e in rd.flatten() {
+                let Some(md) = crate::tail::game_log(&e) else {
+                    continue;
+                };
+                let md = Some(md);
                 let path = e.path();
                 let name = e.file_name().to_string_lossy().to_string();
-                if !(name.starts_with("eqlog_") && name.ends_with(".txt")) {
-                    continue;
-                }
-                let md = e.metadata().ok();
                 let modified = md
                     .as_ref()
                     .and_then(|m| m.modified().ok())

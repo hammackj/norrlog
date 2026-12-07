@@ -7,6 +7,12 @@
   read but were stored as one, so the history (and the count after a
   restart) lost one. Each is now stored with its place in that second;
   turn-ins already stored stay as they were.
+- **A folder named like a log is no longer taken for one.** A directory
+  called `eqlog_<name>_<server>.txt` in the Logs folder counted as a log
+  by its name and modified time, so it could be picked as the newest log
+  to follow, and a whole-folder `--logs-dir` export stopped with "Is a
+  directory". Only files (or links to files) count now, in the daemon,
+  its log list and the desktop app alike.
 
 ## 0.3.0 (2026-12-07)
 
