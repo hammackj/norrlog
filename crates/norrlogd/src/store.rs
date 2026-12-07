@@ -222,6 +222,7 @@ impl Store {
         s.add_aa_game()?;
         s.add_encounter_difficulty()?;
         s.add_encounter_sources()?;
+        s.add_sky_turnin_occurrence()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;
@@ -253,6 +254,7 @@ impl Store {
         s.add_aa_game()?;
         s.add_encounter_difficulty()?;
         s.add_encounter_sources()?;
+        s.add_sky_turnin_occurrence()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;

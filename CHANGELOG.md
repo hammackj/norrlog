@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Sky turn-ins in the same second are both kept.** Two complete
+  turn-ins of one quest within a second counted two while the log was
+  read but were stored as one, so the history (and the count after a
+  restart) lost one. Each is now stored with its place in that second;
+  turn-ins already stored stay as they were.
+
 ## 0.3.0 (2026-12-07)
 
 - **Packet collection has left this repository.** The capture crates,

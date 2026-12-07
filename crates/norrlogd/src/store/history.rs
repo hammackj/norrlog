@@ -2,6 +2,7 @@
 //! bar: what a character did, stored and read back.
 
 use super::*;
+use norrlog_core::skyquest::SkyTurnIn;
 
 impl Store {
     /// Record boss kills. Existing rows are replaced, so a re-parse that now
@@ -179,17 +180,19 @@ impl Store {
         Ok(rows.len())
     }
 
-    /// Record Sky turn-ins. Existing (quest, time) pairs are left alone.
-    pub fn put_sky_turnins(&mut self, rows: &[(String, i64)]) -> Result<usize> {
+    /// Record Sky turn-ins. One already stored (the same quest, second and
+    /// occurrence within that second) is left alone, so reading a log
+    /// again adds nothing.
+    pub fn put_sky_turnins(&mut self, rows: &[SkyTurnIn]) -> Result<usize> {
         let (c, sv) = (self.character.clone(), self.server.clone());
         let tx = self.conn.transaction()?;
         {
             let mut stmt = tx.prepare(
-                "INSERT OR IGNORE INTO sky_turnins (character, server, quest, at)
-                 VALUES (?1,?2,?3,?4)",
+                "INSERT OR IGNORE INTO sky_turnins (character, server, quest, at, occurrence)
+                 VALUES (?1,?2,?3,?4,?5)",
             )?;
-            for (quest, at) in rows {
-                stmt.execute(params![c, sv, quest, at])?;
+            for t in rows {
+                stmt.execute(params![c, sv, t.quest, t.at, t.occurrence])?;
             }
         }
         tx.commit()?;

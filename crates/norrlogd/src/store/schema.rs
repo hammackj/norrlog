@@ -292,6 +292,38 @@ impl Store {
         Ok(())
     }
 
+    /// Number Sky turn-ins of one quest within a second, once: the
+    /// engine keeps two complete turn-ins in the same second apart as
+    /// occurrences 0 and 1, and the key takes the number in so both are
+    /// stored. Rows already stored are occurrence 0, which is what each
+    /// was: before, a second turn-in in the same second was never stored.
+    pub(super) fn add_sky_turnin_occurrence(&mut self) -> Result<()> {
+        let present: bool = self
+            .conn
+            .prepare(
+                "SELECT COUNT(*) FROM pragma_table_info('sky_turnins') WHERE name='occurrence'",
+            )?
+            .query_row([], |r| r.get::<_, i64>(0))?
+            > 0;
+        if !present {
+            self.conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE sky_turnins_v3 (
+                     character TEXT NOT NULL, server TEXT NOT NULL,
+                     quest TEXT NOT NULL, at INTEGER NOT NULL,
+                     occurrence INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (character, server, quest, at, occurrence)
+                 );
+                 INSERT INTO sky_turnins_v3 (character, server, quest, at)
+                     SELECT character, server, quest, at FROM sky_turnins;
+                 DROP TABLE sky_turnins;
+                 ALTER TABLE sky_turnins_v3 RENAME TO sky_turnins;
+                 COMMIT;",
+            )?;
+        }
+        Ok(())
+    }
+
     /// Add the vendor quote counter, once.
     ///
     /// Existing rows predate price quotes and can only have come from actual

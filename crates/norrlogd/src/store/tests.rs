@@ -1220,7 +1220,7 @@ fn characters_do_not_see_each_others_history() {
         your_dps: 80.9,
     }])
     .unwrap();
-    a.put_sky_turnins(&[("Nature".to_string(), 100)]).unwrap();
+    a.put_sky_turnins(&[turn_in("Nature", 100, 0)]).unwrap();
     drop(a);
 
     let mut b = Store::open_as(&path, "Alt", "freeport").unwrap();
@@ -1631,4 +1631,61 @@ fn levels_are_keyed_by_level_and_start() {
     s.put_levels(std::slice::from_ref(&l)).unwrap();
     s.put_levels(&[l]).unwrap();
     assert_eq!(s.levels().unwrap().len(), 1);
+}
+
+fn turn_in(quest: &str, at: i64, occurrence: u32) -> norrlog_core::skyquest::SkyTurnIn {
+    norrlog_core::skyquest::SkyTurnIn {
+        quest: quest.into(),
+        at,
+        occurrence,
+    }
+}
+
+/// Two turn-ins of one quest in the same second are two, and storing the
+/// same records again adds nothing.
+#[test]
+fn sky_turn_ins_in_one_second_are_stored_apart() {
+    let mut s = Store::in_memory().unwrap();
+    let rows = [turn_in("Nature", 100, 0), turn_in("Nature", 100, 1)];
+    s.put_sky_turnins(&rows).unwrap();
+    s.put_sky_turnins(&rows).unwrap();
+    assert_eq!(
+        s.sky_turnin_counts().unwrap(),
+        [("Nature".to_string(), 2, 100)]
+    );
+}
+
+/// A database from before turn-ins were numbered keeps its rows, as
+/// occurrence 0, and takes a second turn-in in an already stored second.
+#[test]
+fn stored_sky_turn_ins_gain_an_occurrence() {
+    let dir = std::env::temp_dir().join("norrlog-sky-occurrence-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("history.db");
+    drop(Store::open_as(&path, "Tharn", "freeport").unwrap());
+    {
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "DROP TABLE sky_turnins;
+             CREATE TABLE sky_turnins (
+                 character TEXT NOT NULL, server TEXT NOT NULL,
+                 quest TEXT NOT NULL, at INTEGER NOT NULL,
+                 PRIMARY KEY (character, server, quest, at)
+             );
+             INSERT INTO sky_turnins VALUES ('Tharn', 'freeport', 'Nature', 100);",
+        )
+        .unwrap();
+    }
+    let mut s = Store::open_as(&path, "Tharn", "freeport").unwrap();
+    assert_eq!(
+        s.sky_turnin_counts().unwrap(),
+        [("Nature".to_string(), 1, 100)]
+    );
+    s.put_sky_turnins(&[turn_in("Nature", 100, 0), turn_in("Nature", 100, 1)])
+        .unwrap();
+    assert_eq!(
+        s.sky_turnin_counts().unwrap(),
+        [("Nature".to_string(), 2, 100)]
+    );
 }
