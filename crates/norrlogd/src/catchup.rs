@@ -804,12 +804,18 @@ mod tests {
         let p = d.join("eqlog_Mirela_freeport.txt");
         let db = d.join("history.db");
         write(&p, &bread(1));
-        // The same file relative to where the tests run, and through `./`.
-        let cwd = std::env::current_dir().unwrap();
-        let up: PathBuf = cwd.components().skip(1).map(|_| "..").collect();
-        let relative = up.join(p.strip_prefix("/").unwrap());
-        let dotted = d.join(".").join("eqlog_Mirela_freeport.txt");
-        for spelling in [&p, &relative, &dotted] {
+        // The same file through `./`, and relative to where the tests run.
+        // Only on Unix for the relative one: on Windows the temp folder and
+        // the checkout can be on different drives, which no relative path
+        // spans.
+        let mut spellings = vec![p.clone(), d.join(".").join("eqlog_Mirela_freeport.txt")];
+        #[cfg(unix)]
+        {
+            let cwd = std::env::current_dir().unwrap();
+            let up: PathBuf = cwd.components().skip(1).map(|_| "..").collect();
+            spellings.push(up.join(p.strip_prefix("/").unwrap()));
+        }
+        for spelling in &spellings {
             catch_up_one(spelling, &db, None, Game::Unknown, Mark::default())
                 .expect("a whole read");
         }

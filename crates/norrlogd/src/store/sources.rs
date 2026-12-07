@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// The name a log is stored under: its path made absolute, with `.` and
-/// doubled separators gone.
+/// The name a log is stored under: its path made absolute, with `.`,
+/// doubled separators and, where it names the same file, `..` gone.
 ///
 /// Every row read from a log carries this, and a log read again replaces
 /// what is stored under it, so two spellings of one file were two logs:
@@ -12,12 +12,30 @@ use super::*;
 /// loot counted twice. A bare name from two working folders was the
 /// opposite, two files taken for one. Links are not followed, so a log
 /// keeps the name it was always stored under; one reached through a link
-/// is reconciled by [`Store::adopt_aliases`] instead.
+/// is reconciled by [`Store::adopt_aliases`] instead. For the same reason
+/// `dir/../x` becomes `x` only when both name the same file: after a link
+/// `..` leads somewhere else, and the path is then kept as written.
 pub fn source_key(path: &Path) -> String {
-    std::path::absolute(path)
-        .unwrap_or_else(|_| path.to_path_buf())
-        .to_string_lossy()
-        .into_owned()
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut lexical = std::path::PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            std::path::Component::ParentDir => {
+                lexical.pop();
+            }
+            other => lexical.push(other),
+        }
+    }
+    let same = |a: &Path, b: &Path| match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    let chosen = if lexical != absolute && same(&lexical, &absolute) {
+        lexical
+    } else {
+        absolute
+    };
+    chosen.to_string_lossy().into_owned()
 }
 
 impl Store {
