@@ -244,7 +244,10 @@ pub fn build(
         })
         .collect();
 
-    if let Some(reg) = ids {
+    // Legends' record only. EverQuest numbers its items separately, and a
+    // record that says another game, or none, cannot vouch for a single id
+    // in it.
+    if let Some(reg) = ids.filter(|r| r.game == Game::EverQuestLegends.slug()) {
         read_item_ids(reg, &mut b);
     }
 

@@ -34,6 +34,18 @@
 //! next save. Every write now happens under an interprocess lock, on top of
 //! what is on disk at that moment: read, fold, save, then let go.
 //!
+//! # One record per game
+//!
+//! An item id is the game's number for an item, and EverQuest and Legends
+//! number theirs separately. A single record opened for either game mixed
+//! them: ids read from a live EverQuest install were sent in a later Legends
+//! contribution, and nothing in the record could tell them apart afterwards.
+//! So each game keeps its own file ([`file_for`]), a record is only ever
+//! opened for the game it declares, and the bundle takes only a Legends
+//! record. `item-ids.json` stays Legends', which is the record that has
+//! always lived there; one that says it is another game's is moved to that
+//! game's file the first time it is opened.
+//!
 //! # What it does not do
 //!
 //! It does not delete. A fold adds ids, adds grades, adds names and adds
@@ -54,8 +66,23 @@ use std::time::SystemTime;
 /// times a second.
 pub const SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// The accumulator's filename, beside the other things that cannot be rebuilt.
+/// The accumulator's filename, beside the other things that cannot be rebuilt:
+/// Legends' record, and the file every game's writes are locked on.
 const FILE: &str = "item-ids.json";
+
+/// Each game's record. Legends keeps the name the record has always had.
+pub fn file_for(game: Game) -> &'static str {
+    match game {
+        Game::EverQuestLegends => FILE,
+        Game::EverQuest => "item-ids.everquest.json",
+        Game::Unknown => "item-ids.unknown.json",
+    }
+}
+
+/// The game a record says it holds, if it says so in words this knows.
+fn declared(reg: &Registry) -> Option<Game> {
+    Game::parse(&reg.game)
+}
 
 /// One file, as this sweep found it.
 pub struct Candidate {
@@ -111,15 +138,37 @@ impl Ids {
     /// relative path would follow the working directory and quietly become a
     /// different registry per run.
     pub fn open(game_dir: Option<&Path>, game: Game) -> Option<Ids> {
-        let path = crate::paths::config_file(FILE)?;
+        let path = crate::paths::config_file(file_for(game))?;
         Self::open_at(path, game_dir, game)
     }
 
     fn open_at(path: PathBuf, game_dir: Option<&Path>, game: Game) -> Option<Ids> {
-        let mut reg = match read_registry(&path) {
-            Ok(Some(r)) => r,
+        // A record from before the split may be another game's under the
+        // shared name; it goes to its own file before anything is read.
+        match crate::files::lock_beside(&path.with_file_name(FILE)) {
+            Ok(_turn) => settle(&path.with_file_name(FILE)),
+            Err(e) => eprintln!("[norrlogd] {}: {e}", path.display()),
+        }
+        let reg = match read_registry(&path) {
+            Ok(Some(r)) if declared(&r) == Some(game) => r,
+            // Never folded into, and never sent as, the game being played.
+            Ok(Some(r)) => {
+                eprintln!(
+                    "[norrlogd] {} says its ids are {:?}'s, not {}'s; item ids are not \
+                     being folded, so the two games' ids are not mixed. Move it aside, or \
+                     set its \"game\" if it is right",
+                    path.display(),
+                    r.game,
+                    game.slug()
+                );
+                return None;
+            }
             // Only a registry that is not there starts empty.
-            Ok(None) => Registry::default(),
+            Ok(None) => {
+                let mut r = Registry::default();
+                r.declare_game(game);
+                r
+            }
             // One that is there but cannot be read (permissions, a disk
             // error, bytes that are not UTF-8) or will not parse is loudly
             // left alone. The file is the only copy of ids whose dumps are
@@ -132,7 +181,6 @@ impl Ids {
                 return None;
             }
         };
-        reg.declare_game(game);
         let seen = stamp(&path);
         Some(Ids {
             path,
@@ -242,7 +290,7 @@ impl Ids {
         // Something to do: take the lock, and do it on top of the record as
         // it is now, which another process may have written since this one
         // last read it. Surveyed again for the same reason.
-        let _turn = match crate::files::lock_beside(&self.path) {
+        let _turn = match crate::files::lock_beside(&self.path.with_file_name(FILE)) {
             Ok(l) => l,
             Err(e) => {
                 sweep.failures.push(format!("{}: {e}", self.path.display()));
@@ -318,7 +366,18 @@ impl Ids {
     pub fn adopt(&mut self, legacy: &Path) -> anyhow::Result<(usize, usize)> {
         let text = std::fs::read_to_string(legacy)?;
         let old: Registry = serde_json::from_str(&text)?;
-        let _turn = crate::files::lock_beside(&self.path)?;
+        // A record that names its game is only taken by that game's. One
+        // that names none is taken on the word of whoever ran this, which is
+        // what `--game` is for.
+        if let Some(g) = declared(&old).filter(|g| *g != Game::Unknown && *g != self.game) {
+            anyhow::bail!(
+                "{} holds {} ids and this record is {}'s",
+                legacy.display(),
+                g.slug(),
+                self.game.slug()
+            );
+        }
+        let _turn = crate::files::lock_beside(&self.path.with_file_name(FILE))?;
         self.reload()?;
         let mut corrected = 0;
         let mut taken = 0;
@@ -363,7 +422,14 @@ impl Ids {
             self.seen = None;
             return Ok(());
         };
-        disk.declare_game(self.game);
+        if declared(&disk) != Some(self.game) {
+            anyhow::bail!(
+                "{} now says its ids are {:?}'s, not {}'s; not folding into it",
+                self.path.display(),
+                disk.game,
+                self.game.slug()
+            );
+        }
         if self.unsaved {
             merge(&mut disk, &self.reg);
         }
@@ -407,6 +473,43 @@ impl Ids {
         bytes.push(b'\n');
         crate::files::replace_file(&self.path, &bytes)?;
         Ok(())
+    }
+}
+
+/// Move a shared record that declares another game to that game's file.
+///
+/// Before each game had a file of its own, every game's sweep used
+/// `item-ids.json`, and the last one to open it wrote its game into it. A
+/// record that says it is EverQuest's (or unknown's) is that game's, so it
+/// goes where that game now looks; Legends then starts from nothing rather
+/// than from ids it cannot vouch for. When that game already has a file,
+/// nothing moves and Legends refuses the shared one, said in words.
+///
+/// Called with the lock held.
+fn settle(shared: &Path) {
+    let Ok(Some(reg)) = read_registry(shared) else {
+        return;
+    };
+    let Some(game) = declared(&reg).filter(|g| *g != Game::EverQuestLegends) else {
+        return;
+    };
+    let target = shared.with_file_name(file_for(game));
+    if target.exists() {
+        return;
+    }
+    match std::fs::rename(shared, &target) {
+        Ok(()) => eprintln!(
+            "[norrlogd] item ids: {} held {} ids, and is now {}; Legends keeps its own",
+            shared.display(),
+            game.slug(),
+            target.display()
+        ),
+        Err(e) => eprintln!(
+            "[norrlogd] item ids: {} holds {} ids and could not be moved to {}: {e}",
+            shared.display(),
+            game.slug(),
+            target.display()
+        ),
     }
 }
 
@@ -744,6 +847,67 @@ mod tests {
                 "writer {n}'s id is missing"
             );
         }
+    }
+
+    /// A record of one item, declaring `game`.
+    fn a_record(game: &str, id: u32) -> String {
+        format!(
+            r#"{{"note":"","game":"{game}","key":"item_id","sources":[],
+                "items":[{{"item_id":{id},"item":"Thing","sources":[]}}]}}"#
+        )
+    }
+
+    /// Each game folds into its own file, and the shared one that says it is
+    /// EverQuest's is moved to EverQuest's file rather than taken by Legends.
+    #[test]
+    fn each_game_keeps_its_own_record() {
+        let game = a_game_folder("per-game");
+        let dir = tmpdir("per-game-cfg");
+        std::fs::write(dir.join(FILE), a_record("everquest", 7)).unwrap();
+
+        let eql = Ids::open_at(dir.join(FILE), None, Game::EverQuestLegends).unwrap();
+        assert!(eql.registry().items.is_empty(), "EverQuest's id stayed out");
+        let moved = dir.join(file_for(Game::EverQuest));
+        let held: Registry =
+            serde_json::from_str(&std::fs::read_to_string(&moved).unwrap()).unwrap();
+        assert_eq!(held.items[0].item_id, 7, "and went to EverQuest's file");
+
+        let mut eq = Ids::open_at(moved.clone(), Some(&game), Game::EverQuest).unwrap();
+        eq.sweep("2026-09-06");
+        assert_eq!(eq.registry().items.len(), 3);
+        assert!(!dir.join(FILE).exists(), "Legends' record was not written");
+    }
+
+    /// A record that says another game, with nowhere to move it, is refused
+    /// and left as it was.
+    #[test]
+    fn a_record_of_another_game_is_refused() {
+        let dir = tmpdir("refused-cfg");
+        let theirs = a_record("everquest", 7);
+        std::fs::write(dir.join(FILE), &theirs).unwrap();
+        std::fs::write(
+            dir.join(file_for(Game::EverQuest)),
+            a_record("everquest", 8),
+        )
+        .unwrap();
+        assert!(Ids::open_at(dir.join(FILE), None, Game::EverQuestLegends).is_none());
+        assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), theirs);
+        // And a Legends file that says it is Legends' is opened as ever.
+        std::fs::write(dir.join(FILE), a_record("everquest-legends", 9)).unwrap();
+        let eql = Ids::open_at(dir.join(FILE), None, Game::EverQuestLegends).unwrap();
+        assert_eq!(eql.registry().items[0].item_id, 9);
+    }
+
+    /// Adoption takes a record only into the game it names.
+    #[test]
+    fn adoption_refuses_another_game_s_record() {
+        let game = a_game_folder("adopt-game");
+        let dir = tmpdir("adopt-game-cfg");
+        let legacy = dir.join("legacy.json");
+        std::fs::write(&legacy, a_record("everquest", 7)).unwrap();
+        let mut ids = ids_at(&dir, &game);
+        assert!(ids.adopt(&legacy).is_err());
+        assert!(ids.registry().items.is_empty());
     }
 
     /// Adoption is the one place a grade moves between the two lists.

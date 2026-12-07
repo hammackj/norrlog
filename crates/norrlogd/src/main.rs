@@ -1024,9 +1024,15 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         ids
     });
     if ids.is_none() {
-        eprintln!("[norrlogd] item ids: no config directory to keep the record in");
+        eprintln!("[norrlogd] item ids: no record open for {}", game.slug());
     } else if cfg.game_dir.is_none() {
         eprintln!("[norrlogd] item ids: no --game-dir, so no dumps were read this run");
+    }
+    if ids.is_some() && game != Game::EverQuestLegends {
+        eprintln!(
+            "[norrlogd] item ids: kept in {}'s record, and not sent: the bundle is Legends'",
+            game.slug()
+        );
     }
 
     let who = cfg

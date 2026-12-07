@@ -83,6 +83,18 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **Item ids from EverQuest no longer go into a Legends contribution.**
+  One item-id record was kept for whichever game was being read, and
+  every id in it went into the Legends bundle, so ids read from a live
+  EverQuest install were sent as Legends' and stayed in every later
+  Legends bundle. Each game now keeps its own record: Legends keeps
+  `item-ids.json`, EverQuest uses `item-ids.everquest.json`, and a run
+  whose game is unknown uses `item-ids.unknown.json`. An `item-ids.json`
+  that says it is another game's is moved to that game's file the first
+  time it is opened (said in the log), a record is never opened for a
+  game it does not declare, `--adopt-item-ids` refuses another game's
+  record, and a bundle takes only a record that says it is Legends'.
+
 - **Item ids saved by one process are no longer erased by another.**
   The daemon and the one-shot commands (`--bundle-out`,
   `--adopt-item-ids`) each kept their own copy of the item-id record and

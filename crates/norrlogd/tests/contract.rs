@@ -517,3 +517,81 @@ async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
     gone(port).await;
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// A one-shot run of the binary with `HOME` and the config and data
+/// directories in `home`.
+fn one_shot(home: &Path, args: &[&std::ffi::OsStr]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_norrlogd"))
+        .args(args)
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("APPDATA", home.join("AppData/Roaming"))
+        .env_remove("NORRLOG_COLLECTED")
+        .output()
+        .unwrap()
+}
+
+/// The item ids in a bundle written to `path`.
+fn bundled_ids(path: &Path) -> Vec<u64> {
+    let b: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    b["item_ids"]
+        .as_array()
+        .map(|rows| rows.iter().filter_map(|r| r["item_id"].as_u64()).collect())
+        .unwrap_or_default()
+}
+
+/// Ids read from an EverQuest install never reach a Legends bundle, in the
+/// run that read them or in any later one.
+#[test]
+fn a_legends_bundle_carries_no_everquest_item_ids() {
+    let s = scratch("bundle-games");
+    let home = s.dir.join("home");
+    let eq = s.dir.join("eq.json");
+    let run = one_shot(
+        &home,
+        &[
+            "--game".as_ref(),
+            "eq".as_ref(),
+            "--game-dir".as_ref(),
+            s.game.as_os_str(),
+            "--log".as_ref(),
+            s.log.as_os_str(),
+            "--bundle-out".as_ref(),
+            eq.as_os_str(),
+        ],
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        bundled_ids(&eq).is_empty(),
+        "the bundle is Legends', and these ids are EverQuest's"
+    );
+
+    let eql = s.dir.join("eql.json");
+    let run = one_shot(
+        &home,
+        &[
+            "--game".as_ref(),
+            "eql".as_ref(),
+            "--log".as_ref(),
+            s.log.as_os_str(),
+            "--bundle-out".as_ref(),
+            eql.as_os_str(),
+        ],
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        bundled_ids(&eql).is_empty(),
+        "a later Legends run still carries EverQuest's ids: {:?}",
+        bundled_ids(&eql)
+    );
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
