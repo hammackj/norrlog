@@ -50,7 +50,7 @@ const SINCE: &[(&str, &str)] = &[
 const EQDB: &[(&str, &str)] = &[
     ("", "On — eqldb.hammackj.com"),
     ("url", "On — another site"),
-    ("off", "Off — bundled data only"),
+    ("off", "Off — no item site"),
 ];
 
 /// What a restart needs beyond the config: where to send it, and which
@@ -836,8 +836,8 @@ const GAME_HINT: &str = "Needs spells_us.txt. Without it, buff timers and class 
 const SINCE_HINT: &str = "A shorter window starts far faster, but every figure derived from the log shrinks with it: \
     loot, kills, encounters and totals cover the window, not a lifetime. The lockout grid, Sky progress and turn-in \
     history are kept in the database and are unaffected. Changing this restarts the parser.";
-const EQDB_HINT: &str = "Item tooltips, icons and the Quest Tracker's Plane of Sky record are asked of an eqldb site, with the item \
-    data bundled in the app behind it. Off asks no site anything; tooltips then come from the bundled data alone. \
+const EQDB_HINT: &str = "Item tooltips, icons and the Quest Tracker's Plane of Sky record are asked of an eqldb site. Off asks no \
+    site anything; tooltips then show only what the log says about an item, with no stats or icons. \
     Saved with Save & restart daemon, which restarts the shared daemon with it, whichever app started it.";
 const EXPORT_HINT: &str = "Boss kills grouped by loadout, with kill counts, average and best times, and your DPS. \
     Drawn from the durable history, so it spans every log file ever parsed — not just the one being followed. Timing \

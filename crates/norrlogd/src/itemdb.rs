@@ -261,8 +261,8 @@ impl ItemDb {
         }
     }
 
-    /// No site to ask: `--eqdb off`. Every lookup is answered from the
-    /// bundled data.
+    /// No site to ask: `--eqdb off`. Every lookup goes unanswered; the
+    /// bundled data behind it is empty.
     pub fn off(&self) -> bool {
         self.bases.is_empty()
     }

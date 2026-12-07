@@ -131,9 +131,7 @@ const MAX_SINCE_SECONDS: i64 = 3650 * 86_400;
 /// away — deliberately something you say rather than something you get.
 const DEFAULT_EQDB: &[&str] = &["https://eqldb.hammackj.com"];
 
-fn usage() -> ! {
-    eprintln!(
-        "norrlogd — EverQuest Legends log parser daemon
+const HELP: &str = "norrlogd — EverQuest Legends log parser daemon
 
 USAGE:
     norrlogd [--log <file>] [--logs-dir <dir>] [--game-dir <dir>] [--port <n>]
@@ -203,11 +201,11 @@ OPTIONS:
                        tooltips (default https://eqldb.hammackj.com, or
                        $NORRLOG_EQDB). May be given more than once, or as a
                        comma-separated list, and is tried in order — pass a
-                       local instance to develop against one. When none can be
-                       reached the bundled item data is used, so this is never
-                       required.
+                       local instance to develop against one. Never required:
+                       when none can be reached, tooltips show only what the
+                       log itself says about an item (no stats or icons).
                        `--eqdb off` (or NORRLOG_EQDB=off) asks no site
-                       anything and uses only the bundled data.
+                       anything; tooltips are then from the log alone.
 
 EXIT STATUS:
     3                  The port is already taken -- most likely by another
@@ -228,8 +226,10 @@ ENDPOINTS:
     /api/loot          Aggregated loot
     /api/search        Lines in the log matching ?q= (regex=1, case=1, log=)
     /ws                Live snapshot stream
-"
-    );
+";
+
+fn usage() -> ! {
+    eprintln!("{HELP}");
     std::process::exit(2)
 }
 
@@ -346,8 +346,8 @@ fn parse_args_from(
                     cfg.eqdb.clear();
                     saw_eqdb = true;
                 }
-                // `off` asks no site anything: tooltips, icons and
-                // Sky come from the bundled data alone.
+                // `off` asks no site anything: tooltips show what the
+                // log says, with no stats or icons.
                 if !is_off(&u) {
                     cfg.eqdb.extend(split_origins(&u));
                 }
@@ -2091,6 +2091,23 @@ mod tests {
         assert!(left.is_empty());
         assert!(std::fs::read_to_string(&log).unwrap().contains("Welcome"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The help promises only what ships: the bundled item data is empty, so
+    /// it must not say tooltips fall back to it.
+    #[test]
+    fn the_help_does_not_promise_bundled_item_data() {
+        assert!(pages_have_no_bundled_items());
+        let help = HELP.to_lowercase().replace(char::is_whitespace, " ");
+        assert!(!help.contains("bundled"), "{HELP}");
+        assert!(help.contains("never required"));
+    }
+
+    fn pages_have_no_bundled_items() -> bool {
+        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(
+            crate::server::WIKI_ITEMS_FOR_TESTS,
+        )
+        .is_ok_and(|m| m.is_empty())
     }
 
     /// The tray asks for the zone before the server starts. With the first

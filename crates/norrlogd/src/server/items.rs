@@ -389,11 +389,10 @@ pub(super) async fn item_lookup(
     let name = norrlog_core::drops::canonical_item(&raw).to_string();
 
     let live = s.itemdb.item(&name).await;
-    // The bundled entry rides along even on a hit. The two sources do not
-    // cover the same ground: eqdb knows where an item drops and what it is
-    // used in, while the shipped data has an icon for items eqdb has none for
-    // yet. Handing both over lets the tooltip prefer the live answer field by
-    // field without this endpoint deciding which fields matter.
+    // The bundled data is empty (see `WIKI_ITEMS`), so `bundled` is always
+    // none and an item eqdb cannot answer for is "unknown": with the site
+    // off or unreachable there are no stats or icons. The field stays so
+    // clients that still read it keep working.
     let bundled: Option<serde_json::Value> = serde_json::from_str::<serde_json::Value>(WIKI_ITEMS)
         .ok()
         .and_then(|m| m.get(name.to_lowercase()).cloned());

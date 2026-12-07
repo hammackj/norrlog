@@ -12,6 +12,10 @@ mod logs;
 mod loot;
 mod marks;
 mod pages;
+
+/// The bundled item data, for the daemon's own help test.
+#[cfg(test)]
+pub(crate) const WIKI_ITEMS_FOR_TESTS: &str = pages::WIKI_ITEMS;
 mod panels;
 mod quests;
 mod sockets;
