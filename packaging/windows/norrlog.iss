@@ -1,6 +1,6 @@
 ; Inno Setup script for Norrlog's Windows installer. The release workflow runs:
 ;
-;   ISCC /DAppVersion=0.3.0 /DStage=<folder with norrlog.exe, norrlogd.exe and docs> /O<out> norrlog.iss
+;   ISCC /DAppVersion=0.3.1 /DStage=<folder with norrlog.exe, norrlogd.exe and docs> /O<out> norrlog.iss
 ;
 ; Installs per user by default (no admin prompt), into
 ; %LOCALAPPDATA%\Programs\Norrlog, with an option to install for all users.
