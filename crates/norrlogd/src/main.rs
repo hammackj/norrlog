@@ -850,9 +850,14 @@ impl SavedCorrections {
             engine.set_known_level(level);
         }
         match self.xp_bar {
-            Some(Some(bar)) => engine.restore_xp_bar(bar),
+            Some(Some(bar)) => {
+                if let Err(e) = engine.restore_xp_bar(bar) {
+                    eprintln!("[norrlogd] the saved XP bar is not used: {e}");
+                }
+            }
             Some(None) => {
-                engine.set_xp_bar(None);
+                // Clearing cannot be refused.
+                let _ = engine.set_xp_bar(None);
             }
             None => {}
         }
@@ -1954,7 +1959,7 @@ mod tests {
             ] {
                 e.push_line(l);
             }
-            e.set_xp_bar(Some(97.0));
+            e.set_xp_bar(Some(97.0)).unwrap();
             for l in [
                 "[Tue Jul 28 14:05:00 2026] You have gained a level! Welcome to level 21!",
                 "[Tue Jul 28 14:05:00 2026] You gain experience! (4.000%)",

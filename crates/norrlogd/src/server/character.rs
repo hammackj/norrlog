@@ -169,7 +169,12 @@ pub(super) async fn put_xp_bar(
     let mut history = s.store.as_ref().map(|st| st.lock());
     let (bar, snap) = {
         let mut engine = s.engine.locked("engine");
-        let bar = engine.set_xp_bar(req.percent);
+        // A reading that is not a number; JSON cannot carry one, and the
+        // range check above refuses it, so this is the engine's own word.
+        let bar = match engine.set_xp_bar(req.percent) {
+            Ok(bar) => bar,
+            Err(e) => return api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        };
         (bar, engine.snapshot(crate::SNAPSHOT_RECENT))
     };
     let exp = serde_json::to_value(&snap.exp).unwrap_or_default();
