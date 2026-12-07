@@ -166,8 +166,12 @@ pub fn router(state: AppState) -> Router {
 pub struct Life {
     hello: norrlog_api::Hello,
     clients: std::sync::atomic::AtomicUsize,
-    /// Unix seconds of the last request or socket close.
-    last_activity: std::sync::atomic::AtomicI64,
+    /// When this was made, on the monotonic clock: what `last_activity`
+    /// counts from, so a change to the system clock neither ends an idle
+    /// daemon early nor keeps it up late.
+    epoch: std::time::Instant,
+    /// Milliseconds after `epoch` of the last request or socket close.
+    last_activity: std::sync::atomic::AtomicU64,
     /// Stay up with no client: the tray's "keep running". An OBS browser
     /// source polls rather than holding a socket, so it never counts.
     stay: std::sync::atomic::AtomicBool,
@@ -190,7 +194,8 @@ impl Life {
         Life {
             hello,
             clients: Default::default(),
-            last_activity: std::sync::atomic::AtomicI64::new(unix_now()),
+            epoch: std::time::Instant::now(),
+            last_activity: Default::default(),
             stay: Default::default(),
             parsing: Default::default(),
             parse_read: Default::default(),
@@ -259,13 +264,22 @@ impl Life {
     }
 
     fn touch(&self) {
-        self.last_activity
-            .store(unix_now(), std::sync::atomic::Ordering::SeqCst);
+        let since = std::time::Instant::now().saturating_duration_since(self.epoch);
+        self.last_activity.store(
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX),
+            std::sync::atomic::Ordering::SeqCst,
+        );
     }
 
-    /// Seconds since anybody needed this daemon, or `None` while a client is
-    /// connected or it has been told to stay.
-    pub fn idle_for(&self, now: i64) -> Option<i64> {
+    /// Whether nobody has needed this daemon for `secs` seconds as of `now`.
+    pub fn idle_past(&self, now: std::time::Instant, secs: u64) -> bool {
+        self.idle_for(now)
+            .is_some_and(|idle| idle >= std::time::Duration::from_secs(secs))
+    }
+
+    /// How long since anybody needed this daemon, or `None` while a client
+    /// is connected or it has been told to stay.
+    pub fn idle_for(&self, now: std::time::Instant) -> Option<std::time::Duration> {
         if self.is_busy() {
             // Busy counts as activity: the wait starts when it stops.
             self.touch();
@@ -274,7 +288,13 @@ impl Life {
         (self.clients() == 0
             && !self.stays()
             && !self.parsing.load(std::sync::atomic::Ordering::SeqCst))
-        .then(|| now - self.last_activity.load(std::sync::atomic::Ordering::SeqCst))
+        .then(|| {
+            let last = std::time::Duration::from_millis(
+                self.last_activity.load(std::sync::atomic::Ordering::SeqCst),
+            );
+            now.saturating_duration_since(self.epoch)
+                .saturating_sub(last)
+        })
     }
 
     /// Count a socket for as long as the returned guard lives.
@@ -412,10 +432,7 @@ pub fn spawn_idle_exit(life: Arc<Life>, secs: u64) {
         let tick = std::time::Duration::from_secs(secs.clamp(1, 5));
         loop {
             tokio::time::sleep(tick).await;
-            if life
-                .idle_for(unix_now())
-                .is_some_and(|idle| idle >= secs as i64)
-            {
+            if life.idle_past(std::time::Instant::now(), secs) {
                 use std::io::Write;
                 let _ = writeln!(
                     std::io::stderr(),
@@ -3489,6 +3506,7 @@ type QueryMap = HashMap<String, String>;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn the_log_clock_is_out_by_whole_quarter_hours() {
@@ -3593,12 +3611,15 @@ mod tests {
     #[test]
     fn the_initial_parse_holds_off_the_idle_exit() {
         let life = Life::new(test_hello());
-        let now = unix_now();
+        let now = Instant::now();
         life.set_parsing(true);
-        assert_eq!(life.idle_for(now + 1000), None);
+        assert_eq!(life.idle_for(now + secs(1000)), None);
         life.set_parsing(false);
-        let idle = life.idle_for(unix_now()).unwrap();
-        assert!(idle < 5, "the wait starts when the parse ends, got {idle}");
+        let idle = life.idle_for(Instant::now()).unwrap();
+        assert!(
+            idle < secs(5),
+            "the wait starts when the parse ends, got {idle:?}"
+        );
     }
 
     /// The tray's "keep running" holds off the idle exit, and letting go
@@ -3606,12 +3627,14 @@ mod tests {
     #[test]
     fn staying_holds_off_the_idle_exit() {
         let life = Life::new(test_hello());
-        let now = unix_now();
-        assert!(life.idle_for(now + 100).is_some_and(|i| i >= 99));
+        let now = Instant::now();
+        assert!(life
+            .idle_for(now + secs(100))
+            .is_some_and(|i| i >= secs(99)));
         life.set_stay(true);
-        assert_eq!(life.idle_for(now + 100), None);
+        assert_eq!(life.idle_for(now + secs(100)), None);
         life.set_stay(false);
-        assert!(life.idle_for(unix_now()).is_some_and(|i| i < 5));
+        assert!(life.idle_for(Instant::now()).is_some_and(|i| i < secs(5)));
     }
 
     /// Collecting while the game talks keeps the daemon up with no client,
@@ -3622,9 +3645,9 @@ mod tests {
         let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let flag = Arc::clone(&on);
         life.keep_up_while(move || flag.load(std::sync::atomic::Ordering::SeqCst));
-        assert_eq!(life.idle_for(unix_now() + 3600), None);
+        assert_eq!(life.idle_for(Instant::now() + secs(3600)), None);
         on.store(false, std::sync::atomic::Ordering::SeqCst);
-        assert!(life.idle_for(unix_now()).is_some_and(|i| i < 5));
+        assert!(life.idle_for(Instant::now()).is_some_and(|i| i < secs(5)));
     }
 
     fn test_hello() -> norrlog_api::Hello {
@@ -3655,20 +3678,43 @@ mod tests {
     #[test]
     fn idle_counts_from_the_last_client_leaving() {
         let life = Arc::new(Life::new(test_hello()));
-        let now = unix_now();
+        let now = Instant::now();
         assert!(life.idle_for(now).is_some(), "nobody connected yet");
         let a = life.connect();
         let b = life.connect();
         assert_eq!(life.clients(), 2);
         assert_eq!(life.hello().clients, 2);
-        assert_eq!(life.idle_for(now + 1000), None, "a client is connected");
+        assert_eq!(
+            life.idle_for(now + secs(1000)),
+            None,
+            "a client is connected"
+        );
         drop(a);
-        assert_eq!(life.idle_for(now + 1000), None, "one is still connected");
+        assert_eq!(
+            life.idle_for(now + secs(1000)),
+            None,
+            "one is still connected"
+        );
         drop(b);
         assert_eq!(life.clients(), 0);
         // The clock starts at the close, not at the open.
-        let idle = life.idle_for(unix_now() + 30).unwrap();
-        assert!((29..=31).contains(&idle), "idle {idle}");
+        let idle = life.idle_for(Instant::now() + secs(30)).unwrap();
+        assert!((secs(29)..=secs(31)).contains(&idle), "idle {idle:?}");
+    }
+
+    fn secs(n: u64) -> std::time::Duration {
+        std::time::Duration::from_secs(n)
+    }
+
+    /// The largest timeout `--idle-exit` accepts is never reached, rather
+    /// than wrapping negative and reached at once.
+    #[test]
+    fn the_largest_idle_exit_never_fires() {
+        let life = Life::new(test_hello());
+        let later = Instant::now() + secs(10 * 365 * 86_400);
+        assert!(life.idle_past(later, 60));
+        assert!(!life.idle_past(later, u64::MAX));
+        assert!(!life.idle_past(later, i64::MAX as u64 + 1));
     }
 
     #[tokio::test]
