@@ -79,11 +79,14 @@ pub fn synth(s: Sound, gain: f32) -> Vec<f32> {
     out
 }
 
+/// The sound thread's inbox. If the thread cannot be started, alerts are
+/// silent and everything else carries on: sending to a queue nobody reads
+/// fails, and `play` ignores that, as it does a missing audio device.
 fn player() -> &'static Sender<Vec<f32>> {
     static TX: OnceLock<Sender<Vec<f32>>> = OnceLock::new();
     TX.get_or_init(|| {
         let (tx, rx) = channel::<Vec<f32>>();
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("norrlog-sound".into())
             .spawn(move || {
                 let mut sink = None;
@@ -110,8 +113,10 @@ fn player() -> &'static Sender<Vec<f32>> {
                         s.mixer().add(buf);
                     }
                 }
-            })
-            .expect("sound thread");
+            });
+        if let Err(e) = started {
+            eprintln!("[norrlog] could not start the sound thread, alerts will be silent: {e}");
+        }
         tx
     })
 }

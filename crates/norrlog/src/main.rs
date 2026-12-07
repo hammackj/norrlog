@@ -93,7 +93,7 @@ fn main() {
     let (tx, rx) = daemon::mailbox();
     // Settings' restarts.
     let (ctl_tx, ctl_rx) = async_channel::bounded(4);
-    let rt = daemon::spawn(setup, tx, ctl_rx);
+    let rt = daemon::spawn(setup, tx, ctl_rx).unwrap_or_else(|e| die(&e));
     let state = state::State::load();
 
     gpui_platform::application()
@@ -125,16 +125,19 @@ fn main() {
                 app_id: Some("norrlog".into()),
                 ..Default::default()
             };
-            let main = cx
-                .open_window(options, move |window, cx| {
-                    let restart = settings::Restart {
-                        ctl: ctl_tx,
-                        daemon: daemon_bin,
-                    };
-                    let view = cx.new(|cx| view::Shell::new(rx, rt, state, restart, window, cx));
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("could not open the window");
+            let opened = cx.open_window(options, move |window, cx| {
+                let restart = settings::Restart {
+                    ctl: ctl_tx,
+                    daemon: daemon_bin,
+                };
+                let view = cx.new(|cx| view::Shell::new(rx, rt, state, restart, window, cx));
+                cx.new(|cx| Root::new(view, window, cx))
+            });
+            // No window, no app: say why and stop, rather than panic.
+            let main = match opened {
+                Ok(w) => w,
+                Err(e) => die(&format!("could not open the window: {e:#}")),
+            };
             // Closing the main window quits, overlays or not: an overlay left
             // over a game with nothing to close it from would be stranded.
             let main_id = main.window_id();

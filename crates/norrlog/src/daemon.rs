@@ -211,22 +211,26 @@ const IDLE_EXIT: Duration = Duration::from_secs(60);
 /// Starts the daemon thread and its runtime; the handle is for views'
 /// requests (see `api`), which run on the same runtime. A [`Setup`] sent on
 /// `ctl` restarts the daemon with it.
+///
+/// Both are required: without them the window has nothing to show. A
+/// failure (the system out of threads or descriptors) comes back as what
+/// to tell the user, not a panic.
 pub fn spawn(
     setup: Setup,
     tx: Outbox,
     ctl: async_channel::Receiver<Setup>,
-) -> tokio::runtime::Handle {
+) -> Result<tokio::runtime::Handle, String> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
-        .expect("a tokio runtime");
+        .map_err(|e| format!("could not start the async runtime: {e}"))?;
     let handle = rt.handle().clone();
     std::thread::Builder::new()
         .name("daemon".into())
         .spawn(move || rt.block_on(run(setup, tx, ctl)))
-        .expect("the daemon thread");
-    handle
+        .map_err(|e| format!("could not start the daemon thread: {e}"))?;
+    Ok(handle)
 }
 
 /// Whether an older daemon has been restarted this run; see `session`.
