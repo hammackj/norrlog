@@ -360,6 +360,69 @@ async fn a_class_level_is_shown_only_once_saved() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Two corrections to one class at once: A is saved, then B is let in
+/// before A is applied. Whichever the database ends with is the level
+/// shown, so the live view and a restart agree.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn racing_class_levels_end_as_the_database_does() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-classrace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("history.db");
+    let mut s = state_with(&[]);
+    let store = Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+    ));
+    s.store = Some(Arc::clone(&store));
+    let post = |s: AppState, level: u32| async move {
+        set_class_level(
+            State(s),
+            Json(ClassLevelBody {
+                class: "WAR".into(),
+                level,
+            }),
+        )
+        .await
+        .status()
+    };
+    let rt = tokio::runtime::Handle::current();
+    let b = s.clone();
+    let (done, finished) = std::sync::mpsc::channel();
+    *super::character::BETWEEN.lock().unwrap() = Some(Box::new(move || {
+        rt.spawn(async move {
+            let _ = done.send(post(b, 30).await);
+        });
+        // Long enough for B to finish when nothing holds it back.
+        let _ = finished.recv_timeout(std::time::Duration::from_millis(500));
+    }));
+    assert_eq!(post(s.clone(), 20).await, StatusCode::OK);
+    // B, if it was held back, finishes now.
+    for _ in 0..100 {
+        let stored = store.locked("history").class_levels().unwrap();
+        if stored.iter().any(|(c, l, _)| c == "WAR" && *l == 30) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let (stored, at) = store
+        .locked("history")
+        .class_levels()
+        .unwrap()
+        .into_iter()
+        .find(|(c, _, _)| c == "WAR")
+        .map(|(_, l, at)| (l, at))
+        .unwrap();
+    assert_eq!(stored, 30, "B was saved last");
+    let mut expect = Engine::new("Tharn".to_string(), SpellDb::empty());
+    expect.set_stated_level(norrlog_core::class::Class::Warrior, stored, at);
+    assert_eq!(
+        serde_json::to_string(&s.engine.locked("engine").class_level_report()).unwrap(),
+        serde_json::to_string(&expect.class_level_report()).unwrap(),
+        "the live level is not the saved {stored}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The overlay's panels and the Settings tickboxes are two lists in two
 /// files, and they drift. A comment above the second one already said
 /// "adding one to the overlay means adding it here", and the `motes` panel

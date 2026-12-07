@@ -40,7 +40,9 @@ pub(super) struct ClassLevelBody {
 /// and because retyping it after every restart would be absurd.
 ///
 /// Saved first, then applied: a correction the database refused would show
-/// as made and then be gone at the next start. A refusal is an error status
+/// as made and then be gone at the next start. The database stays locked
+/// until it is applied, so two corrections at once are applied in the order
+/// they were saved, and the level shown is the one a restart reads. A refusal is an error status
 /// with the reason, and the engine is left as it was. With no history kept
 /// at all (no data directory), the level is applied for this run and the
 /// answer says it was not saved, as the settings endpoints do.
@@ -75,19 +77,39 @@ pub(super) async fn set_class_level(
             "no history is kept, so it lasts until norrlogd stops"
         )));
     };
+    // History, then the engine: nothing takes them the other way round.
     let saved = match store.lock() {
         Ok(mut st) => st
             .put_class_level(class.abbrev(), body.level, at)
+            .map(|()| {
+                #[cfg(test)]
+                between_save_and_apply();
+                apply();
+                drop(st);
+            })
             .map_err(|e| e.to_string()),
         Err(_) => Err("the history database is unavailable after an earlier failure".to_string()),
     };
     match saved {
         Ok(()) => {
-            apply();
             Json(serde_json::json!({"ok": true, "class": class.abbrev(), "level": body.level}))
                 .into_response()
         }
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Not saved: {e}")),
+    }
+}
+
+/// Run once, by the next correction, after it is saved and before it is
+/// applied: where a second writer can be let in to test the ordering.
+#[cfg(test)]
+pub(super) static BETWEEN: std::sync::Mutex<Option<Box<dyn FnOnce() + Send>>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(test)]
+fn between_save_and_apply() {
+    let hook = BETWEEN.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(hook) = hook {
+        hook();
     }
 }
 
