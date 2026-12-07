@@ -8,7 +8,7 @@ A log parser, DPS meter and stream overlay for **EverQuest** and **EverQuest
 Legends**. It reads the log file the game writes as you play and turns it into
 fights, damage and healing meters, buff timers, loot and drop tables,
 experience, tradeskills and class levels, live and across every session you
-have logged. It was called eqlparser until November 2026.
+have logged.
 
 It is two programs: **norrlogd**, a small daemon that follows the log and keeps
 the history, and **Norrlog**, the desktop app that shows it. The app starts the
