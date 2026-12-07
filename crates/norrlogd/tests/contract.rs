@@ -595,3 +595,49 @@ fn a_legends_bundle_carries_no_everquest_item_ids() {
     );
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// A bundle aimed at the item-id record or at an inventory dump it reads
+/// is refused, and the file keeps its bytes.
+#[test]
+fn a_bundle_is_not_written_over_the_item_record_or_a_dump() {
+    let s = scratch("bundle-inputs");
+    let home = s.dir.join("home");
+    let config = if cfg!(target_os = "windows") {
+        home.join("AppData/Roaming")
+    } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        home.join(".config")
+    };
+    let record = config.join("norrlog/item-ids.json");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let ids = r#"{"note":"","game":"everquest-legends","key":"item_id","sources":[],
+        "items":[{"item_id":7,"item":"Thing","sources":[]}]}"#;
+    std::fs::write(&record, ids).unwrap();
+    let dump = s.game.join("Tharn_freeport-Inventory.txt");
+    let dumped = std::fs::read(&dump).unwrap();
+    for out in [&record, &dump] {
+        let run = one_shot(
+            &home,
+            &[
+                "--game".as_ref(),
+                "eql".as_ref(),
+                "--game-dir".as_ref(),
+                s.game.as_os_str(),
+                "--log".as_ref(),
+                s.log.as_os_str(),
+                "--bundle-out".as_ref(),
+                out.as_os_str(),
+            ],
+        );
+        assert!(!run.status.success(), "{} was written", out.display());
+    }
+    assert_eq!(std::fs::read(&dump).unwrap(), dumped);
+    let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    assert_eq!(
+        kept["items"][0]["item_id"], 7,
+        "the record is still a record"
+    );
+    assert!(kept.get("contributor").is_none(), "not a bundle");
+    let _ = std::fs::remove_dir_all(&s.dir);
+}

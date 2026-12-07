@@ -83,6 +83,15 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **A bundle export can no longer be written over the item-id record or
+  an inventory dump.** `--bundle-out` refused a destination that was one
+  of the logs or the history database, but not the item-id record or the
+  dumps and loot filters it sweeps, and a bundle aimed at `item-ids.json`
+  replaced the only copy of ids whose dumps were gone. Every game's
+  record and every id-bearing file in `--game-dir` are now refused too,
+  before anything is read and again just before the write, including a
+  record not yet written under another spelling of its path.
+
 - **Item ids from EverQuest no longer go into a Legends contribution.**
   One item-id record was kept for whichever game was being read, and
   every id in it went into the Legends bundle, so ids read from a live

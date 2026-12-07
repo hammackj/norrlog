@@ -211,26 +211,7 @@ impl Ids {
     /// folded and a fourth character's pair has been sitting on disk unread,
     /// which is what a list of paths maintained by hand does over time.
     pub fn sources(&self) -> Vec<(PathBuf, Source)> {
-        let Some(game) = &self.game_dir else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for dir in [game.clone(), game.join("userdata")] {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
-                continue;
-            };
-            for e in entries.flatten() {
-                let path = e.path();
-                let Some(name) = path.file_name().map(|n| n.to_string_lossy().to_string()) else {
-                    continue;
-                };
-                if let Some(kind) = Source::of_filename(&name) {
-                    out.push((path, kind));
-                }
-            }
-        }
-        out.sort_by(|a, b| a.0.cmp(&b.0));
-        out
+        self.game_dir.as_deref().map(sources_in).unwrap_or_default()
     }
 
     /// Read every source and say which have something new in them.
@@ -474,6 +455,54 @@ impl Ids {
         crate::files::replace_file(&self.path, &bytes)?;
         Ok(())
     }
+}
+
+/// The id-bearing files in a game folder; see [`Ids::sources`].
+fn sources_in(game: &Path) -> Vec<(PathBuf, Source)> {
+    let mut out = Vec::new();
+    for dir in [game.to_path_buf(), game.join("userdata")] {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            let Some(name) = path.file_name().map(|n| n.to_string_lossy().to_string()) else {
+                continue;
+            };
+            if let Some(kind) = Source::of_filename(&name) {
+                out.push((path, kind));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// Every file a sweep of `game_dir` reads or writes: each game's record,
+/// the lock they share, and the dumps and loot filters themselves.
+///
+/// For an export to refuse as its destination. Each game's record and not
+/// only the current one's: any of them is the only copy of ids whose dumps
+/// are gone. Listed fresh each time, because a dump can appear between two
+/// checks.
+pub fn files_read(game_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = [Game::EverQuestLegends, Game::EverQuest, Game::Unknown]
+        .into_iter()
+        .filter_map(|g| crate::paths::config_file(file_for(g)))
+        .collect();
+    if let Some(shared) = crate::paths::config_file(FILE) {
+        let mut lock = shared.into_os_string();
+        lock.push(".lock");
+        out.push(lock.into());
+    }
+    out.extend(
+        game_dir
+            .map(sources_in)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(p, _)| p),
+    );
+    out
 }
 
 /// Move a shared record that declares another game to that game's file.

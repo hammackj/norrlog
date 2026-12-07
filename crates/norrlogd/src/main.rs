@@ -950,10 +950,18 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
     let db = history_path()
         .ok_or_else(|| anyhow::anyhow!("no absolute home directory; set HOME, or XDG_DATA_HOME"))?;
     // Before anything is read: an output that is an input would be read,
-    // then overwritten with the export.
-    let inputs: Vec<PathBuf> = logs.iter().cloned().chain(store_files(&db)).collect();
+    // then overwritten with the export. The item-id records and the dumps
+    // swept into them are inputs too, and the only ones that cannot be
+    // rebuilt: a record outlives the dumps it was read from.
+    let inputs = || -> Vec<PathBuf> {
+        logs.iter()
+            .cloned()
+            .chain(store_files(&db))
+            .chain(dumps::files_read(cfg.game_dir.as_deref()))
+            .collect()
+    };
     if let Some(out) = &cfg.bundle_out {
-        refuse_an_input(out, &inputs)?;
+        refuse_an_input(out, &inputs())?;
     }
     let game = cfg.game.unwrap_or_else(|| {
         Game::detect(
@@ -1055,8 +1063,9 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         // printing would give the same document a different id from the one
         // the collector sends, which is a difference nobody would look for.
         let json = serde_json::to_vec(&b)?;
-        // Again, for a link made while the bundle was built.
-        refuse_an_input(out, &inputs)?;
+        // Again, for a link made while the bundle was built, or a dump the
+        // client wrote meanwhile.
+        refuse_an_input(out, &inputs())?;
         write_replacing(out, &json).with_context(|| format!("writing {}", out.display()))?;
         eprintln!(
             "\n[norrlogd] wrote {} ({} KB of JSON)",
@@ -1083,10 +1092,19 @@ fn store_files(db: &Path) -> Vec<PathBuf> {
 /// same file under another name (a hard or symbolic link).
 fn refuse_an_input(out: &Path, inputs: &[PathBuf]) -> anyhow::Result<()> {
     let id = |p: &Path| std::fs::File::open(p).ok().and_then(|f| tail::ident(&f));
-    let same_path = |p: &Path| match (std::fs::canonicalize(out), std::fs::canonicalize(p)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => out == p,
+    // A file that is not there yet (a record no sweep has saved) is
+    // resolved through its directory, so another spelling of it still
+    // matches.
+    let resolved = |p: &Path| {
+        std::fs::canonicalize(p)
+            .ok()
+            .or_else(|| {
+                let dir = std::fs::canonicalize(p.parent()?).ok()?;
+                Some(dir.join(p.file_name()?))
+            })
+            .unwrap_or_else(|| p.to_path_buf())
     };
+    let same_path = |p: &Path| resolved(out) == resolved(p);
     let out_id = id(out);
     for input in inputs {
         if same_path(input) || (out_id.is_some() && id(input) == out_id) {
@@ -2202,6 +2220,11 @@ mod tests {
         ] {
             assert!(refuse_an_input(&out, &inputs).is_err(), "{}", out.display());
         }
+        // An input not written yet, named another way.
+        let record = dir.join("item-ids.everquest.json");
+        let with_record: Vec<PathBuf> = inputs.iter().cloned().chain([record]).collect();
+        let spelled = dir.join(".").join("item-ids.everquest.json");
+        assert!(refuse_an_input(&spelled, &with_record).is_err());
         let fine = dir.join("out.json");
         assert!(refuse_an_input(&fine, &inputs).is_ok());
         write_replacing(&fine, b"{}").unwrap();
