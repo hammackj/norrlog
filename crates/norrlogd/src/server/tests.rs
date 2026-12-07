@@ -1040,3 +1040,65 @@ async fn alert_edits_and_deletes_are_live_only_once_saved() {
     assert!(on_disk(&db).is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The coin `/api/coin` counts over every log on file.
+async fn all_time_income(st: &AppState) -> u64 {
+    coin(State(st.clone())).await.0.all_time.income
+}
+
+fn platinum(at: &str, pp: u32) -> String {
+    format!("[Mon Nov 30 {at} 2026] You receive {pp} platinum from the corpse.")
+}
+
+/// A follower started with a window held only the window's coin, and the
+/// whole log's stored coin was left out for it: 5,000 copper on file, and
+/// all-time said 3,000 once the window was an hour.
+#[tokio::test]
+async fn a_windowed_start_keeps_the_logs_stored_coin() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-coinwindow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("history.db");
+    let full = [
+        platinum("10:00:00", 2),
+        platinum("11:00:00", 1),
+        platinum("11:30:00", 1),
+        platinum("12:00:00", 1),
+    ];
+    // The whole log read once and stored.
+    let whole = state_with(&full.iter().map(String::as_str).collect::<Vec<_>>());
+    let store = Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "freeport").unwrap(),
+    ));
+    crate::flush_history(
+        &whole.engine,
+        &store,
+        &whole.log_path,
+        Some(crate::tail::Mark::default()),
+    )
+    .unwrap();
+
+    // Started again on the same log with an hour's window.
+    let mut st = state_with(&full[1..].iter().map(String::as_str).collect::<Vec<_>>());
+    st.store = Some(Arc::clone(&store));
+    st.life.set_window(Some(1));
+    assert_eq!(all_time_income(&st).await, 5_000);
+    // What the game writes after counts once.
+    st.engine
+        .locked("engine")
+        .push_line(&platinum("12:30:00", 3));
+    assert_eq!(all_time_income(&st).await, 8_000);
+
+    // A window over a log with nothing stored has only the window.
+    let mut fresh = state_with(&full[1..].iter().map(String::as_str).collect::<Vec<_>>());
+    fresh.store = Some(Arc::clone(&store));
+    fresh.log_path = std::path::PathBuf::from("eqlog_Tharn_freeport.txt");
+    fresh.life.set_window(Some(1));
+    assert_eq!(all_time_income(&fresh).await, 5_000 + 3_000);
+
+    // Read from its start, the engine is the whole log, and the stored
+    // copy of it is not counted as well.
+    let mut st = state_with(&full.iter().map(String::as_str).collect::<Vec<_>>());
+    st.store = Some(Arc::clone(&store));
+    assert_eq!(all_time_income(&st).await, 5_000);
+    let _ = std::fs::remove_dir_all(&dir);
+}

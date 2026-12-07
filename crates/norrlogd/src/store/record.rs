@@ -45,17 +45,27 @@ impl Store {
     /// This character's coin rows from every log but `except` (the one being
     /// followed, whose live count is fresher than its last flush).
     pub fn coin_rows(&self, game: Game, except: &str) -> Result<Vec<CoinRow>> {
-        let mut stmt = self.conn.prepare(
+        self.coin_rows_where(game, "source <> ?4", except)
+    }
+
+    /// This character's coin rows from the log `source` alone: what its
+    /// last whole read stored.
+    pub fn coin_rows_of(&self, game: Game, source: &str) -> Result<Vec<CoinRow>> {
+        self.coin_rows_where(game, "source = ?4", source)
+    }
+
+    fn coin_rows_where(&self, game: Game, which: &str, source: &str) -> Result<Vec<CoinRow>> {
+        let mut stmt = self.conn.prepare(&format!(
             "SELECT day, zone, kind, copper, times, first_seen, last_seen FROM coin
-             WHERE game=?1 AND character=?2 AND server=?3 AND source<>?4",
-        )?;
+             WHERE game=?1 AND character=?2 AND server=?3 AND {which}"
+        ))?;
         let rows = stmt
             .query_map(
                 params![
                     crate::record::tag(game),
                     self.character,
                     self.server,
-                    except
+                    source
                 ],
                 |r| {
                     Ok(CoinRow {

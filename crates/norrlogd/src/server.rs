@@ -209,6 +209,10 @@ pub struct Life {
     /// Something besides a client that needs the daemon up: background work
     /// no window has to watch.
     busy: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>>,
+    /// Where the engine's reading of the log starts, in the log's clock,
+    /// when a `--since` window kept it from reading the log from its start;
+    /// 0 when it did. See [`Life::window`].
+    window: std::sync::atomic::AtomicI64,
 }
 
 impl Life {
@@ -223,7 +227,21 @@ impl Life {
             parse_read: Default::default(),
             parse_total: Default::default(),
             busy: Default::default(),
+            window: Default::default(),
         }
+    }
+
+    /// The start of a `--since` window the engine read the log from, or
+    /// `None` when it read the log from its first line. What the engine
+    /// holds is then only part of the log, and anything totalled over the
+    /// whole log has to take the rest from the history.
+    pub fn window(&self) -> Option<i64> {
+        Some(self.window.load(std::sync::atomic::Ordering::SeqCst)).filter(|&t| t != 0)
+    }
+
+    pub fn set_window(&self, start: Option<i64>) {
+        self.window
+            .store(start.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Keep the daemon up while `busy` says so, client or not. Set once.

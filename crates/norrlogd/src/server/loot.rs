@@ -41,10 +41,29 @@ pub(super) async fn loot(
 }
 
 /// This session's coin and rate, and the total across every log on file.
+///
+/// The total is the history's rows for every other log, and for the one
+/// being followed whichever covers more of it. Read from its start, the
+/// engine is the whole log and fresher than its last flush. Read from a
+/// `--since` window, it is only the window, so the log's stored rows (its
+/// last whole read) stand for the log, and the engine adds only the coin
+/// after the last of them. A window over a log with nothing stored has no
+/// more to go on than the window: all-time is then a floor, which the next
+/// whole read of the log (catch-up, once another log is followed) raises.
 pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinReport> {
     use norrlog_core::collect::CoinKind;
     let source = crate::store::source_key(&s.log_path);
-    let (mut report, live, game) = {
+    let game = s.engine.locked("engine").game();
+    // The stored reading of this log, when the engine holds only part of it.
+    let baseline: Vec<crate::store::CoinRow> = match (s.life.window(), &s.store) {
+        (Some(_), Some(st)) => st
+            .locked("history")
+            .coin_rows_of(game, &source)
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    let covered = baseline.iter().map(|r| r.last).max();
+    let (mut report, live) = {
         let e = s.engine.locked("engine");
         let (start, now) = (e.session_start(), e.now());
         let session = if start > 0 {
@@ -62,21 +81,9 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
             last_hour: e.coin().income_since(now - 3600),
             ..Default::default()
         };
-        let live: Vec<crate::store::CoinRow> = e
-            .coin()
-            .totals()
-            .iter()
-            .map(|((day, zone, kind), t)| crate::store::CoinRow {
-                day: *day,
-                zone: zone.clone(),
-                kind: kind.as_str().to_string(),
-                copper: t.copper,
-                times: t.times,
-                first: t.first,
-                last: t.last,
-            })
-            .collect();
-        (report, live, e.game())
+        // With nothing stored to stand for the log, all of the engine's.
+        let live = coin_after(e.coin(), covered.unwrap_or(i64::MIN));
+        (report, live)
     };
     let stored = s
         .store
@@ -86,7 +93,7 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
     let mut all: std::collections::BTreeMap<CoinKind, u64> = Default::default();
     let mut days: std::collections::BTreeMap<i64, (u64, u64)> = Default::default();
     let mut zones: std::collections::HashMap<String, u64> = Default::default();
-    for r in stored.iter().chain(&live) {
+    for r in stored.iter().chain(&baseline).chain(&live) {
         let Some(kind) = CoinKind::parse(&r.kind) else {
             continue;
         };
@@ -121,6 +128,65 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
     zones.truncate(8);
     report.zones = zones;
     Json(report)
+}
+
+/// The engine's coin after `t`, by day, zone and kind.
+///
+/// A row wholly after `t` is taken as it is. One that straddles `t` (only
+/// `t`'s own day can) is split by the engine's moves, which have times
+/// but no zone: what that day's moves after `t` add up to, less the rows
+/// wholly after it, is filed under the straddling zone seen last. Coin in
+/// the very second of `t` counts as before it, so it is never counted
+/// twice.
+fn coin_after(coin: &norrlog_core::collect::CoinCollector, t: i64) -> Vec<crate::store::CoinRow> {
+    use norrlog_core::collect::CoinKind;
+    let row = |(day, zone, kind): &(i64, String, CoinKind),
+               c: &norrlog_core::collect::CoinTotal| crate::store::CoinRow {
+        day: *day,
+        zone: zone.clone(),
+        kind: kind.as_str().to_string(),
+        copper: c.copper,
+        times: c.times,
+        first: c.first,
+        last: c.last,
+    };
+    let mut out = Vec::new();
+    let mut straddling: std::collections::BTreeMap<CoinKind, crate::store::CoinRow> =
+        Default::default();
+    let mut after_on_day: std::collections::BTreeMap<CoinKind, u64> = Default::default();
+    let day = norrlog_core::collect::log_day(t);
+    for (key, c) in coin.totals() {
+        if c.last <= t {
+            continue;
+        }
+        if c.first > t {
+            if key.0 == day {
+                *after_on_day.entry(key.2).or_default() += c.copper;
+            }
+            out.push(row(key, c));
+        } else if straddling.get(&key.2).is_none_or(|r| c.last > r.last) {
+            straddling.insert(key.2, row(key, c));
+        }
+    }
+    if !straddling.is_empty() {
+        let (from, to) = (
+            coin.by_kind_since(t + 1),
+            coin.by_kind_since((day + 1) * 86_400),
+        );
+        for (kind, r) in straddling {
+            let on_day =
+                from.get(&kind).copied().unwrap_or(0) - to.get(&kind).copied().unwrap_or(0);
+            let rest = on_day.saturating_sub(after_on_day.get(&kind).copied().unwrap_or(0));
+            if rest > 0 {
+                out.push(crate::store::CoinRow {
+                    copper: rest,
+                    first: t + 1,
+                    ..r
+                });
+            }
+        }
+    }
+    out
 }
 
 pub(super) fn coin_split(

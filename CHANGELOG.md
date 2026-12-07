@@ -75,6 +75,15 @@
   other log's reading takes its place. Fights already stored keep their
   figures.
 
+- **All-time coin no longer shrinks when the daemon starts with a
+  shorter window.** Started with `--since`, the daemon counted only the
+  window's coin for the log it follows and left out what the history
+  had stored for the whole of that log, so a one-hour window turned
+  5,000 copper on file into 3,000. The stored log now stands for itself
+  and the window adds only the coin after it. A window over a log with
+  nothing stored still has only the window to count, until the log is
+  read whole.
+
 ## 0.3.0 (2026-12-07)
 
 - **Packet collection has left this repository.** The capture crates,

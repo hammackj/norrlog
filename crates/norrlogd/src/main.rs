@@ -1649,6 +1649,7 @@ fn spawn_follower_since(
         });
         // Only a log read from its start may replace what is stored for it.
         let whole = cutoff.is_none();
+        life.set_window(cutoff);
         // A checkpoint stands for the whole log, so a window never uses or
         // writes one.
         let saving = reading
