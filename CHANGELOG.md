@@ -83,6 +83,16 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **Item ids saved by one process are no longer erased by another.**
+  The daemon and the one-shot commands (`--bundle-out`,
+  `--adopt-item-ids`) each kept their own copy of the item-id record and
+  wrote it over the file whole, so a daemon that had read the record
+  before an adoption erased the adopted ids on its next save, and two
+  writers at once shared one staging file. Every write now takes a lock
+  beside the record, reads what is on disk, folds on top of it and saves
+  through a staging file of its own; a daemon also picks up what another
+  process saved at its next sweep.
+
 - **A bundle export no longer deletes a staging file it did not make.**
   `--bundle-out` staged its file under a name made of the destination and
   the process id, and when that name was already taken (left by an

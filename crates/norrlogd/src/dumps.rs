@@ -25,6 +25,15 @@
 //! the accumulator it replaces was once torn in half by two writers and the
 //! only symptom was a JSON error naming a file nobody was looking at.
 //!
+//! # More than one process writes it
+//!
+//! The daemon sweeps on a timer, and `--bundle-out` and `--adopt-item-ids`
+//! sweep or adopt from processes of their own. Each holds the record in
+//! memory, and a save used to write that copy over the file — so a daemon
+//! that had read the record before an adoption erased the adopted ids on its
+//! next save. Every write now happens under an interprocess lock, on top of
+//! what is on disk at that moment: read, fold, save, then let go.
+//!
 //! # What it does not do
 //!
 //! It does not delete. A fold adds ids, adds grades, adds names and adds
@@ -34,8 +43,8 @@
 use norrlog_core::game::Game;
 use norrlog_core::itemids::{Change, Registry, Source};
 use sha2::{Digest, Sha256};
-use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// How often the game folder is re-examined while the daemon runs.
 ///
@@ -80,10 +89,18 @@ pub struct Ids {
     path: PathBuf,
     game_dir: Option<PathBuf>,
     reg: Registry,
+    game: Game,
     /// The registry in memory has changes the file does not: a save failed.
     /// The sources' digests are already updated, so the next sweep finds
     /// nothing new and would not save again; this is what makes it.
     unsaved: bool,
+    /// The file as this process last read or wrote it. Different on disk
+    /// means another process has saved since, and the next sweep reads it
+    /// again rather than working from what it remembers.
+    seen: Option<(SystemTime, u64)>,
+    /// Make the next save fail, to test what happens after one does.
+    #[cfg(test)]
+    fail_save: bool,
 }
 
 impl Ids {
@@ -99,42 +116,33 @@ impl Ids {
     }
 
     fn open_at(path: PathBuf, game_dir: Option<&Path>, game: Game) -> Option<Ids> {
-        let mut reg = match std::fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<Registry>(&text) {
-                Ok(r) => r,
-                Err(e) => {
-                    // Loudly, and without overwriting it. The file is the only
-                    // copy of ids whose dumps are gone; starting fresh here
-                    // would delete them on the next fold.
-                    eprintln!(
-                        "[norrlogd] {} will not parse ({e}); item ids are not being \
-                         folded until it is fixed or moved aside",
-                        path.display()
-                    );
-                    return None;
-                }
-            },
-            // Only a registry that is not there starts empty. One that is
-            // there but cannot be read (permissions, a disk error, bytes
-            // that are not UTF-8) is the same case as one that will not
-            // parse: the only copy of ids whose dumps are gone, which an
-            // empty registry would be saved over on the next fold.
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Registry::default(),
+        let mut reg = match read_registry(&path) {
+            Ok(Some(r)) => r,
+            // Only a registry that is not there starts empty.
+            Ok(None) => Registry::default(),
+            // One that is there but cannot be read (permissions, a disk
+            // error, bytes that are not UTF-8) or will not parse is loudly
+            // left alone. The file is the only copy of ids whose dumps are
+            // gone; starting fresh here would delete them on the next fold.
             Err(e) => {
                 eprintln!(
-                    "[norrlogd] {} cannot be read ({e}); item ids are not being \
-                     folded until it is fixed or moved aside",
-                    path.display()
+                    "[norrlogd] {e}; item ids are not being folded until it is fixed or \
+                     moved aside"
                 );
                 return None;
             }
         };
         reg.declare_game(game);
+        let seen = stamp(&path);
         Some(Ids {
             path,
             game_dir: game_dir.map(Path::to_path_buf),
             reg,
+            game,
             unsaved: false,
+            seen,
+            #[cfg(test)]
+            fail_save: false,
         })
     }
 
@@ -227,6 +235,27 @@ impl Ids {
             failures,
             ..Default::default()
         };
+        let moved = stamp(&self.path) != self.seen;
+        if !moved && !self.unsaved && !found.iter().any(|c| c.change.worth_folding()) {
+            return sweep;
+        }
+        // Something to do: take the lock, and do it on top of the record as
+        // it is now, which another process may have written since this one
+        // last read it. Surveyed again for the same reason.
+        let _turn = match crate::files::lock_beside(&self.path) {
+            Ok(l) => l,
+            Err(e) => {
+                sweep.failures.push(format!("{}: {e}", self.path.display()));
+                return sweep;
+            }
+        };
+        if let Err(e) = self.reload() {
+            sweep.failures.push(e.to_string());
+            return sweep;
+        }
+        let (found, failures) = self.survey();
+        sweep.looked_at = found.len();
+        sweep.failures = failures;
         for c in found.into_iter().filter(|c| c.change.worth_folding()) {
             let Ok(bytes) = std::fs::read(&c.path) else {
                 sweep
@@ -289,6 +318,8 @@ impl Ids {
     pub fn adopt(&mut self, legacy: &Path) -> anyhow::Result<(usize, usize)> {
         let text = std::fs::read_to_string(legacy)?;
         let old: Registry = serde_json::from_str(&text)?;
+        let _turn = crate::files::lock_beside(&self.path)?;
+        self.reload()?;
         let mut corrected = 0;
         let mut taken = 0;
         for mut e in old.items {
@@ -320,11 +351,34 @@ impl Ids {
         Ok((taken, corrected))
     }
 
-    /// Save, and remember a failure, so the next sweep tries again.
+    /// Take on whatever another process has saved since this one last read
+    /// the file. Called with the lock held.
+    ///
+    /// Anything this process folded but failed to save is carried over on
+    /// top, so a failed save is not undone by the read that follows it.
+    fn reload(&mut self) -> anyhow::Result<()> {
+        let Some(mut disk) = read_registry(&self.path)? else {
+            // Gone, or never written: what this process holds is all there
+            // is, and the next save puts it back.
+            self.seen = None;
+            return Ok(());
+        };
+        disk.declare_game(self.game);
+        if self.unsaved {
+            merge(&mut disk, &self.reg);
+        }
+        self.reg = disk;
+        self.seen = stamp(&self.path);
+        Ok(())
+    }
+
+    /// Save, and remember a failure, so the next sweep tries again. Called
+    /// with the lock held.
     fn commit(&mut self) -> anyhow::Result<()> {
         self.unsaved = true;
         self.save()?;
         self.unsaved = false;
+        self.seen = stamp(&self.path);
         Ok(())
     }
 
@@ -337,23 +391,88 @@ impl Ids {
     /// window the item reader looked at afterwards failed with a JSON error
     /// naming a line in a file nobody was looking at.
     ///
-    /// Beside the target rather than in the temp directory, because a rename
-    /// is only atomic within a filesystem and across one it is a copy — which
-    /// is the thing being avoided.
-    pub fn save(&self) -> anyhow::Result<()> {
+    /// Staged beside the target rather than in the temp directory, because a
+    /// rename is only atomic within a filesystem and across one it is a copy
+    /// — which is the thing being avoided. Under a name of this write's own;
+    /// see [`crate::files`].
+    fn save(&mut self) -> anyhow::Result<()> {
+        #[cfg(test)]
+        if std::mem::take(&mut self.fail_save) {
+            anyhow::bail!("a save made to fail");
+        }
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = self.path.with_extension("json.new");
-        {
-            let mut f = std::fs::File::create(&tmp)?;
-            f.write_all(serde_json::to_string_pretty(&self.reg)?.as_bytes())?;
-            f.write_all(b"\n")?;
-            f.sync_all()?;
-        }
-        std::fs::rename(&tmp, &self.path)?;
+        let mut bytes = serde_json::to_vec_pretty(&self.reg)?;
+        bytes.push(b'\n');
+        crate::files::replace_file(&self.path, &bytes)?;
         Ok(())
     }
+}
+
+/// The record at `path`; `None` only when there is no file there.
+fn read_registry(path: &Path) -> anyhow::Result<Option<Registry>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => anyhow::bail!("{} cannot be read ({e})", path.display()),
+    };
+    match serde_json::from_str::<Registry>(&text) {
+        Ok(r) => Ok(Some(r)),
+        Err(e) => anyhow::bail!("{} will not parse ({e})", path.display()),
+    }
+}
+
+/// When the file was last written, and how long it is: enough to notice
+/// another process saving it.
+fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+
+/// Add everything `ours` knows to `into`, removing nothing.
+///
+/// Used only for what a failed save left in memory. Where the two disagree
+/// on something only one can be — an item's canonical name, its icon, a
+/// file's latest digest — what is on disk stands, and a name of ours that
+/// differs is kept as another name for the id.
+fn merge(into: &mut Registry, ours: &Registry) {
+    for e in &ours.items {
+        let Some(have) = into.items.iter_mut().find(|h| h.item_id == e.item_id) else {
+            into.items.push(e.clone());
+            continue;
+        };
+        have.grades_held.extend(&e.grades_held);
+        have.grades_seen.extend(&e.grades_seen);
+        have.sources.extend(e.sources.iter().cloned());
+        for name in e.names() {
+            if name != have.item && !have.also_known_as.iter().any(|a| a == name) {
+                have.also_known_as.push(name.to_string());
+            }
+        }
+        have.icon_id = have.icon_id.or(e.icon_id);
+        for list in [&mut have.grades_held, &mut have.grades_seen] {
+            list.sort_unstable();
+            list.dedup();
+        }
+        have.sources.sort();
+        have.sources.dedup();
+    }
+    into.items.sort_by_key(|e| e.item_id);
+    into.reindex();
+    for s in &ours.sources {
+        let Some(have) = into.sources.iter_mut().find(|h| h.file == s.file) else {
+            into.sources.push(s.clone());
+            continue;
+        };
+        for f in &s.folds {
+            if !have.folds.iter().any(|h| h.sha == f.sha) {
+                have.folds.push(f.clone());
+            }
+        }
+        have.new_ids = have.folds.iter().map(|f| f.new_ids).sum();
+    }
+    into.sources.sort_by(|a, b| a.file.cmp(&b.file));
 }
 
 /// The same digest the record has always used: sha256, truncated. Short enough
@@ -397,7 +516,10 @@ mod tests {
             path: dir.join(FILE),
             game_dir: Some(game.to_path_buf()),
             reg,
+            game: Game::EverQuestLegends,
             unsaved: false,
+            seen: None,
+            fail_save: false,
         }
     }
 
@@ -424,15 +546,12 @@ mod tests {
         let game = a_game_folder("retry");
         let dir = tmpdir("retry-cfg");
         let mut ids = ids_at(&dir, &game);
-        // The staging file's name taken by a directory: the save fails.
-        let tmp = ids.path().with_extension("json.new");
-        std::fs::create_dir_all(&tmp).unwrap();
+        ids.fail_save = true;
         let first = ids.sweep("2026-09-06");
         assert_eq!(first.added, 2);
         assert!(!first.failures.is_empty(), "the save should have failed");
         assert!(!ids.path().exists());
 
-        std::fs::remove_dir(&tmp).unwrap();
         let second = ids.sweep("2026-09-06");
         assert!(!second.changed_anything(), "nothing new to fold");
         assert!(second.failures.is_empty(), "{:?}", second.failures);
@@ -545,10 +664,86 @@ mod tests {
         ids.sweep("2026-09-06");
         let text = std::fs::read_to_string(ids.path()).unwrap();
         serde_json::from_str::<Registry>(&text).expect("a saved registry parses");
-        assert!(
-            !dir.join("item-ids.json.new").exists(),
-            "no leftover temp file"
-        );
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty(), "no leftover staging file");
+    }
+
+    /// Two processes on one record: what one saves, the other's next save
+    /// keeps, though it read the record before that save happened.
+    #[test]
+    fn a_save_keeps_what_another_process_saved_since() {
+        let game = a_game_folder("two-writers");
+        let dir = tmpdir("two-writers-cfg");
+        // The daemon, holding the record as it was when it started.
+        let mut daemon = ids_at(&dir, &game);
+        daemon.sweep("2026-09-06");
+        // A one-shot adoption, in another process, adds an id.
+        let legacy = dir.join("legacy.json");
+        std::fs::write(
+            &legacy,
+            r#"{"note":"","game":"everquest-legends","key":"item_id","sources":[],"items":[
+                {"item_id":1002,"item":"Cloth Veil","grades_held":[],
+                 "sources":["LF_Tharn_freeport.ini"]}]}"#,
+        )
+        .unwrap();
+        let mut oneshot = ids_at(&dir, &game);
+        oneshot.adopt(&legacy).unwrap();
+        // Then a new dump turns up and the daemon folds it.
+        std::fs::write(
+            game.join("Tharn_halas-Inventory.txt"),
+            "Location\tName\tID\tCount\tSlots\r\nAny Slot\tRusty Hammer\t9001\t1\t10\r\n",
+        )
+        .unwrap();
+        daemon.sweep("2026-09-07");
+        let saved: Registry =
+            serde_json::from_str(&std::fs::read_to_string(daemon.path()).unwrap()).unwrap();
+        let held: Vec<u32> = saved.items.iter().map(|e| e.item_id).collect();
+        assert!(held.contains(&1002), "the adopted id survived: {held:?}");
+        assert!(held.contains(&9001), "and the new one was added: {held:?}");
+        assert!(held.contains(&177708), "{held:?}");
+    }
+
+    /// Writers that run at once, each from its own view of the record,
+    /// lose nothing between them.
+    #[test]
+    fn interleaved_writers_lose_nothing() {
+        let game = a_game_folder("interleaved");
+        let dir = tmpdir("interleaved-cfg");
+        let writers: Vec<_> = (0..8u32)
+            .map(|n| {
+                let (dir, game) = (dir.clone(), game.clone());
+                std::thread::spawn(move || {
+                    let legacy = dir.join(format!("legacy-{n}.json"));
+                    std::fs::write(
+                        &legacy,
+                        format!(
+                            r#"{{"note":"","game":"everquest-legends","key":"item_id",
+                                "sources":[],"items":[{{"item_id":{},"item":"Thing {n}",
+                                "sources":[]}}]}}"#,
+                            50_000 + n
+                        ),
+                    )
+                    .unwrap();
+                    let mut ids = ids_at(&dir, &game);
+                    ids.adopt(&legacy).unwrap();
+                })
+            })
+            .collect();
+        for w in writers {
+            w.join().unwrap();
+        }
+        let saved: Registry =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(FILE)).unwrap()).unwrap();
+        for n in 0..8u32 {
+            assert!(
+                saved.items.iter().any(|e| e.item_id == 50_000 + n),
+                "writer {n}'s id is missing"
+            );
+        }
     }
 
     /// Adoption is the one place a grade moves between the two lists.

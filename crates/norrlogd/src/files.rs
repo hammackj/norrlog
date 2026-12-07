@@ -1,8 +1,9 @@
-//! Replacing a file in one step.
+//! Replacing a file in one step, and taking turns at it across processes.
 //!
 //! The exports and the item-id record are written by more than one process:
 //! the daemon on its timer, and the one-shot commands (`--bundle-out`,
-//! `--record-out`, `--adopt-item-ids`) whenever somebody runs one.
+//! `--record-out`, `--adopt-item-ids`) whenever somebody runs one. Two rules
+//! keep them from damaging each other's work.
 //!
 //! **A staging file is this write's own.** Named for the process and for the
 //! write, created with `create_new`, so a second writer can neither truncate
@@ -10,6 +11,11 @@
 //! left by an earlier process that had the same id — is stepped past and
 //! never removed: this write did not make it, so it is not this write's to
 //! clean up.
+//!
+//! **A read-modify-write holds a lock.** [`lock_beside`] takes an exclusive
+//! lock on a sibling file, so the read, the merge and the rename happen with
+//! nobody else in the middle of them. Released when the handle drops, and by
+//! the operating system if the process dies holding it.
 
 use std::fs::File;
 use std::io::Write;
@@ -65,6 +71,28 @@ fn stage(path: &Path) -> std::io::Result<(File, PathBuf)> {
     }
 }
 
+/// Hold an exclusive lock on `<path>.lock`, waiting for any other holder.
+///
+/// The lock file is never removed: removing it would let a waiter that
+/// opened the old one and a newcomer that created a new one both believe
+/// they hold the lock.
+pub fn lock_beside(path: &Path) -> std::io::Result<File> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".lock");
+    let lock = PathBuf::from(name);
+    if let Some(dir) = lock.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let f = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock)?;
+    f.lock()?;
+    Ok(f)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,6 +138,23 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
             .collect();
         assert!(left.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The lock is exclusive between handles, as between processes.
+    #[test]
+    fn the_lock_is_exclusive() {
+        let dir = tmpdir("lock");
+        let target = dir.join("skills.json");
+        let held = lock_beside(&target).unwrap();
+        let other = File::options()
+            .read(true)
+            .write(true)
+            .open(dir.join("skills.json.lock"))
+            .unwrap();
+        assert!(other.try_lock().is_err(), "taken while held");
+        drop(held);
+        assert!(other.try_lock().is_ok(), "free once dropped");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
