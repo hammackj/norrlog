@@ -39,12 +39,10 @@ impl State {
             let _ = std::fs::create_dir_all(d);
         }
         // Written beside and renamed over, so a crash mid-write leaves the
-        // old file rather than half of a new one.
-        let tmp = p.with_extension("json.tmp");
-        if let Ok(b) = serde_json::to_vec_pretty(self)
-            && std::fs::write(&tmp, b).is_ok()
-        {
-            let _ = std::fs::rename(&tmp, &p);
+        // old file rather than half of a new one; beside under a name of
+        // its own, so a second window saving at once cannot cut it short.
+        if let Ok(b) = serde_json::to_vec_pretty(self) {
+            let _ = crate::config::replace_file(&p, &b);
         }
     }
 }

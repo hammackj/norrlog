@@ -190,30 +190,108 @@ async fn download(url: &str, to: &Path, limit: u64) -> Result<PathBuf, String> {
     if !resp.status().is_success() {
         return Err(format!("download failed: {}", resp.status()));
     }
-    let part = to.with_extension("part");
-    let mut file = std::fs::File::create(&part).map_err(|e| format!("{}: {e}", part.display()))?;
-    let mut got: u64 = 0;
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| format!("download failed: {e}"))?
-    {
-        got += chunk.len() as u64;
-        if got > limit {
-            let _ = std::fs::remove_file(&part);
-            return Err("the download is larger than any release".into());
+    // One download to a destination at a time; a second is refused rather
+    // than left waiting on a file lock in the runtime.
+    let _held = hold(to)?;
+    let part = part_for(to);
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&part)
+        .map_err(|e| format!("{}: {e}", part.display()))?;
+    let fetched: Result<(), String> = async {
+        let mut got: u64 = 0;
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| format!("download failed: {e}"))?
+        {
+            got += chunk.len() as u64;
+            if got > limit {
+                return Err("the download is larger than any release".into());
+            }
+            file.write_all(&chunk).map_err(|e| e.to_string())?;
         }
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())
     }
-    file.sync_all().map_err(|e| e.to_string())?;
+    .await;
     drop(file);
-    std::fs::rename(&part, to).map_err(|e| e.to_string())?;
+    // Nothing half-downloaded is left behind, whatever stopped it.
+    if let Err(e) = fetched.and_then(|()| std::fs::rename(&part, to).map_err(|e| e.to_string())) {
+        let _ = std::fs::remove_file(&part);
+        return Err(e);
+    }
     Ok(to.to_path_buf())
+}
+
+/// Where a download to `to` is written until it is complete: the whole
+/// file name kept (`.with_extension` made `x.AppImage` and `x.exe` the same
+/// `x.part`) and this process's and this download's own, so two at once
+/// never share one.
+fn part_for(to: &Path) -> PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static DOWNLOADS: AtomicU64 = AtomicU64::new(0);
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    to.with_file_name(format!(
+        "{name}.{}.{}.part",
+        std::process::id(),
+        DOWNLOADS.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+/// The lock on downloads to `to`, or why it cannot be had: another is under
+/// way. Released when the returned file goes.
+fn hold(to: &Path) -> Result<std::fs::File, String> {
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let at = to.with_file_name(format!("{name}.lock"));
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&at)
+        .map_err(|e| format!("{}: {e}", at.display()))?;
+    match f.try_lock() {
+        Ok(()) => Ok(f),
+        Err(std::fs::TryLockError::WouldBlock) => {
+            Err("this update is already being downloaded".into())
+        }
+        Err(std::fs::TryLockError::Error(e)) => Err(format!("{}: {e}", at.display())),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two downloads never share a staging file, even of one name, and
+    /// files that differ only in extension no longer collide.
+    #[test]
+    fn every_download_stages_to_a_file_of_its_own() {
+        let a = Path::new("/d/norrlog-0.3.0-x86_64.AppImage");
+        let b = Path::new("/d/norrlog-0.3.0-x86_64.exe");
+        let (pa, pa2, pb) = (part_for(a), part_for(a), part_for(b));
+        assert_ne!(pa, pa2);
+        assert_ne!(pa, pb);
+        let name = pa.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.starts_with("norrlog-0.3.0-x86_64.AppImage."), "{name}");
+        assert!(name.ends_with(".part"), "{name}");
+    }
+
+    /// A second download to the same place is refused while one holds it,
+    /// and allowed once it is done.
+    #[test]
+    fn one_download_to_a_destination_at_a_time() {
+        let dir = std::env::temp_dir().join(format!("norrlogd-update-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let to = dir.join("norrlog.AppImage");
+        let first = hold(&to).unwrap();
+        let e = hold(&to).unwrap_err();
+        assert!(e.contains("already being downloaded"), "{e}");
+        drop(first);
+        assert!(hold(&to).is_ok());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn only_plain_names_name_files() {

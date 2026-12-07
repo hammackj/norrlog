@@ -79,10 +79,55 @@ pub fn save_patch(patch: serde_json::Map<String, serde_json::Value>) -> std::io:
     save_patch_at(&p, patch)
 }
 
+/// Replace `p` with `bytes` in one step: written to a sibling of its own
+/// (named for this process and write, created fresh, so a concurrent
+/// writer can neither truncate nor rename it), then renamed over `p`. The
+/// sibling is removed if anything fails.
+pub(crate) fn replace_file(p: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = p.with_file_name(format!(
+        ".{name}.{}.{}.tmp",
+        std::process::id(),
+        WRITES.fetch_add(1, Ordering::Relaxed)
+    ));
+    let written = (|| {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, p)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
 fn save_patch_at(
     p: &std::path::Path,
     patch: serde_json::Map<String, serde_json::Value>,
 ) -> std::io::Result<()> {
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // One patch at a time, across processes: two windows patching
+    // different keys each read the file, and the second to write put back
+    // what it read, undoing the first. The lock is on a file of its own,
+    // since the config itself is replaced, not written in place; it is
+    // released when `_held` goes.
+    let lock_path = p.with_extension("json.lock");
+    let _held = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)?;
+    _held.lock()?;
     let mut v = match std::fs::read(p) {
         Ok(b) => serde_json::from_slice::<serde_json::Value>(&b)
             .map_err(|e| std::io::Error::other(format!("{} is not JSON: {e}", p.display())))?,
@@ -93,16 +138,13 @@ fn save_patch_at(
         .as_object_mut()
         .ok_or_else(|| std::io::Error::other(format!("{} is not an object", p.display())))?;
     obj.extend(patch);
-    if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = p.with_extension("json.norrlog-tmp");
     // Two-space indent, as `saveConfig` writes it.
-    std::fs::write(
-        &tmp,
-        serde_json::to_string_pretty(&v).map_err(std::io::Error::other)?,
-    )?;
-    std::fs::rename(&tmp, p)
+    replace_file(
+        p,
+        serde_json::to_string_pretty(&v)
+            .map_err(std::io::Error::other)?
+            .as_bytes(),
+    )
 }
 
 impl ParserConfig {
@@ -405,6 +447,42 @@ fn install_of(logs: &std::path::Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows patching different keys at once all land: the lock makes
+    /// each read-merge-replace whole, so none writes back a file from
+    /// before another's patch.
+    #[test]
+    fn concurrent_patches_all_land() {
+        let dir = std::env::temp_dir().join(format!("norrlog-config-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = dir.join("config.json");
+        let threads: Vec<_> = (0..8)
+            .map(|t| {
+                let p = p.clone();
+                std::thread::spawn(move || {
+                    for i in 0..25 {
+                        let mut m = serde_json::Map::new();
+                        m.insert(format!("k{t}_{i}"), serde_json::json!(i));
+                        save_patch_at(&p, m).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 8 * 25);
+        // No staging file is left behind.
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn switching_games_follows_the_newest_log_and_comes_back_to_the_old_one() {
