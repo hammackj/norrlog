@@ -6,9 +6,16 @@
 //! in step with a file the game is still writing.
 //!
 //! The scan works on large chunks rather than line by line. The regex finds a
-//! match in the chunk, the line around it is cut out, and newlines are counted
-//! only up to each hit, so the cost is the regex's own, which for a plain word
-//! is a vectorised substring search.
+//! candidate in the chunk, the line around it is cut out, and newlines are
+//! counted only up to each hit, so the cost is the regex's own, which for a
+//! plain word is a vectorised substring search.
+//!
+//! A hit is a line the pattern matches on its own, without its line ending.
+//! Typed text cannot reach past its line, so for it the chunk's matches are
+//! exactly the lines', each still checked against its line. A regular
+//! expression can (`alpha\s+beta` across two lines, `\z` at the end of a
+//! chunk rather than of each line), so it is matched one line at a time:
+//! slower, and the same answer wherever a chunk ends.
 
 use norrlog_api::{SearchHit, SearchReply};
 use regex::bytes::{Regex, RegexBuilder};
@@ -27,7 +34,7 @@ const CHUNK: usize = 8 << 20;
 /// with rather than after it, where nothing typed can reach. Without Unicode
 /// classes: the log is bytes, mostly ASCII, and a line that
 /// is not UTF-8 still has to be searchable.
-pub fn pattern(q: &str, regex: bool, case: bool) -> Result<Regex, String> {
+pub fn pattern(q: &str, regex: bool, case: bool) -> Result<Pattern, String> {
     let src = if regex {
         q.to_string()
     } else {
@@ -40,12 +47,25 @@ pub fn pattern(q: &str, regex: bool, case: bool) -> Result<Regex, String> {
         .unicode(false)
         .size_limit(1 << 22)
         .build()
+        .map(|re| Pattern {
+            re,
+            per_line: regex,
+        })
         .map_err(|e| e.to_string())
+}
+
+/// A compiled query, and how it has to be run.
+pub struct Pattern {
+    pub re: Regex,
+    /// Matched one line at a time, because it could match across lines or
+    /// lean on where a chunk ends. Typed text cannot.
+    pub per_line: bool,
 }
 
 /// The newest `limit` lines of `path` that `re` matches, among lines before
 /// `before` (1-based) when given, and how many matched in all.
-pub fn search(path: &Path, re: &Regex, limit: usize, before: Option<u64>) -> SearchReply {
+pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> SearchReply {
+    let re = &pat.re;
     let started = std::time::Instant::now();
     let log = path
         .file_name()
@@ -83,18 +103,43 @@ pub fn search(path: &Path, re: &Regex, limit: usize, before: Option<u64>) -> Sea
         };
         bytes += n as u64;
         eof = n == 0;
+        // `buf` holds no newline before `fresh` (it starts after the last
+        // one), so only what was just read needs looking at: a long line
+        // read in pieces is not rescanned from its start each time.
+        let fresh = buf.len();
         buf.extend_from_slice(&chunk[..n]);
         // Whole lines only, unless the file has ended without a newline.
         let end = if eof {
             buf.len()
         } else {
-            match memchr::memrchr(b'\n', &buf) {
-                Some(i) => i + 1,
+            match memchr::memrchr(b'\n', &buf[fresh..]) {
+                Some(i) => fresh + i + 1,
                 None => continue,
             }
         };
         let block = &buf[..end];
         let (mut pos, mut counted, mut line_no) = (0usize, 0usize, lines_before);
+        if pat.per_line {
+            let mut from = 0usize;
+            while from < block.len() {
+                let stop = memchr::memchr(b'\n', &block[from..]).map_or(block.len(), |i| from + i);
+                line_no += 1;
+                let line = line_body(&block[from..stop]);
+                from = stop + 1;
+                if before.is_some_and(|b| line_no >= b) {
+                    break 'read;
+                }
+                if !re.is_match(line) {
+                    continue;
+                }
+                total += 1;
+                if hits.len() == limit {
+                    hits.pop_front();
+                }
+                hits.push_back(hit(re, line_no, line));
+            }
+            pos = block.len();
+        }
         while pos < block.len() {
             let Some(m) = re.find_at(block, pos) else {
                 break;
@@ -102,6 +147,14 @@ pub fn search(path: &Path, re: &Regex, limit: usize, before: Option<u64>) -> Sea
             let start = memchr::memrchr(b'\n', &block[..m.start()]).map_or(0, |i| i + 1);
             let stop =
                 memchr::memchr(b'\n', &block[m.start()..]).map_or(block.len(), |i| m.start() + i);
+            // An empty match (`^`, say) must not find the same place again,
+            // and a candidate that did not hold on its line moves on to the
+            // next one.
+            pos = stop + 1;
+            let line = line_body(&block[start..stop]);
+            if !re.is_match(line) {
+                continue;
+            }
             line_no += memchr::memchr_iter(b'\n', &block[counted..start]).count() as u64;
             counted = start;
             let number = line_no + 1;
@@ -112,9 +165,7 @@ pub fn search(path: &Path, re: &Regex, limit: usize, before: Option<u64>) -> Sea
             if hits.len() == limit {
                 hits.pop_front();
             }
-            hits.push_back(hit(re, number, &block[start..stop]));
-            // An empty match (`^`, say) must not find the same place again.
-            pos = stop + 1;
+            hits.push_back(hit(re, number, line));
         }
         lines_before += memchr::memchr_iter(b'\n', block).count() as u64;
         buf.drain(..end);
@@ -127,6 +178,12 @@ pub fn search(path: &Path, re: &Regex, limit: usize, before: Option<u64>) -> Sea
         seconds: started.elapsed().as_secs_f64(),
         error: None,
     }
+}
+
+/// A line without its ending: the `\r` the Windows client writes before
+/// each newline is not part of what was said.
+fn line_body(raw: &[u8]) -> &[u8] {
+    raw.strip_suffix(b"\r").unwrap_or(raw)
 }
 
 /// `[Fri Nov 13 13:36:13 2026] text` split at the bracket, with where `re`
@@ -271,6 +328,40 @@ mod tests {
             marks,
             "the last line has no newline and is still found"
         );
+    }
+
+    /// A hit is a line the pattern matches by itself. Across two lines,
+    /// `alpha\s+beta` matches nothing, and was reported as the first line
+    /// with no highlight.
+    #[test]
+    fn a_match_does_not_run_from_one_line_into_the_next() {
+        let f = log(&[
+            "[Fri Nov 13 13:36:13 2026] say alpha",
+            "[Fri Nov 13 13:36:14 2026] beta said",
+            "[Fri Nov 13 13:36:15 2026] alpha  beta on one line",
+        ]);
+        let r = search(
+            &f.0,
+            &pattern(r"alpha\s+beta", true, false).unwrap(),
+            10,
+            None,
+        );
+        assert_eq!(r.total, 1);
+        assert_eq!(r.hits[0].line, 3);
+        assert_eq!(r.hits[0].marks, [[0, 11]]);
+    }
+
+    /// The end of input is the end of each line, wherever a chunk ends: a
+    /// pattern anchored with `\z` used to hit only the last line of each
+    /// chunk, after its newline.
+    #[test]
+    fn an_end_anchor_means_the_same_on_every_line() {
+        let line = "[Fri Nov 13 13:00:00 2026] ".to_string() + &"x".repeat(180) + " alpha";
+        let n = 2 * CHUNK / line.len() + 7;
+        let f = tempfile_path::Temp::with(vec![line; n].join("\n") + "\n");
+        let r = search(&f.0, &pattern(r"alpha\s*\z", true, false).unwrap(), 5, None);
+        assert_eq!(r.total, n as u64, "every line, not one per chunk");
+        assert_eq!(r.hits[0].line, n as u64);
     }
 
     /// The client writes CRLF, and `$` matched only after the `\r`: an
