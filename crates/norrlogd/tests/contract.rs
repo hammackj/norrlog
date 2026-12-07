@@ -381,7 +381,15 @@ async fn a_page_from_another_site_is_refused() {
 fn a_record_export_reads_the_recipe_books() {
     let s = scratch("record-books");
     let home = s.dir.join("home");
-    let books = home.join(".config/norrlog/recipe-books/everquest");
+    // The config directory, where each platform keeps it (paths::config_base).
+    let config = if cfg!(target_os = "windows") {
+        home.join("AppData/Roaming")
+    } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        home.join(".config")
+    };
+    let books = config.join("norrlog/recipe-books/everquest");
     std::fs::create_dir_all(&books).unwrap();
     std::fs::write(
         books.join("test.json"),
