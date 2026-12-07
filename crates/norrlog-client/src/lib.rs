@@ -544,6 +544,10 @@ impl Client {
     ///
     /// The stream ends when the daemon goes. An item that fails to decode is
     /// yielded as an error and the stream carries on.
+    ///
+    /// [`Event::Missed`] says this stream fell behind and lost events:
+    /// anything a client builds from events should then be read again from
+    /// the API.
     pub async fn events(&self) -> Result<impl Stream<Item = Result<Event>> + Unpin + use<>> {
         let url = format!("ws://127.0.0.1:{}/api/events", self.port);
         let (ws, _) = tokio_tungstenite::connect_async(url)
