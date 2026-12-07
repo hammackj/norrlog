@@ -29,7 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The whole history, not just the tree: a file deleted from the
+          # tree is still published in the commits that held it.
+          fetch-depth: 0
       - run: python3 tools/check-private.py
+      - run: python3 tools/check-private.py --refs HEAD
 
   # Clippy at a fixed version, so a new lint in a later release cannot fail
   # a commit that changed nothing. Raise it on purpose, fixing what the new
