@@ -2,6 +2,10 @@
 //! reports built from it.
 
 use super::*;
+use crate::record::{
+    Adjustment, ConsiderRow, FactionHit, FactionTurnIn, ForageZoneRow, ForagedItem, LevelSeen,
+    MarkerRow, PlayerRow, SkillRow, SpotRow, ZoneRow,
+};
 
 impl Store {
     /// Write the record — considers, faction, players, skills, markers and
@@ -398,341 +402,16 @@ impl Store {
         use crate::record::*;
         const SOURCE: &str = "history";
 
-        // Forage, pooled across every log. The empty-item row is the
-        // failures; see the schema.
-        let mut forage_zones: Vec<ForageZoneRow> = Vec::new();
-        {
-            let mut stmt = self.conn.prepare(
-                "SELECT zone, item, SUM(times), MIN(NULLIF(first_seen,0)), MAX(last_seen)
-                 FROM forage WHERE game = ?1
-                 GROUP BY zone, item ORDER BY zone, item",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, i64>(2)?,
-                        r.get::<_, Option<i64>>(3)?.unwrap_or(0),
-                        r.get::<_, i64>(4)?,
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            for (zone, item, times, first, last) in rows {
-                let row = match forage_zones.last_mut() {
-                    Some(r) if r.zone == zone => r,
-                    _ => {
-                        forage_zones.push(ForageZoneRow {
-                            zone: zone.clone(),
-                            game: tag.into(),
-                            attempts: 0,
-                            hits: 0,
-                            empty: 0,
-                            first_seen: first,
-                            last_seen: last,
-                            items: Vec::new(),
-                        });
-                        forage_zones.last_mut().expect("just pushed")
-                    }
-                };
-                if item.is_empty() {
-                    row.empty += times as u64;
-                } else {
-                    row.hits += times as u64;
-                    row.items.push(ForagedItem {
-                        item,
-                        times: times as u64,
-                    });
-                }
-                row.attempts = row.hits + row.empty;
-                if first != 0 && (row.first_seen == 0 || first < row.first_seen) {
-                    row.first_seen = first;
-                }
-                row.last_seen = row.last_seen.max(last);
-            }
-        }
-
-        let mut considers: Vec<ConsiderRow> = Vec::new();
-        {
-            let mut stmt = self.conn.prepare(
-                "SELECT creature, level, SUM(times), MAX(rare), MAX(raid)
-                 FROM considers WHERE game = ?1
-                 GROUP BY creature, level ORDER BY creature, level",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, i64>(1)?,
-                        r.get::<_, i64>(2)?,
-                        r.get::<_, i64>(3)? != 0,
-                        r.get::<_, i64>(4)? != 0,
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            for (creature, level, times, rare, raid) in rows {
-                let row = match considers.last_mut() {
-                    Some(r) if r.creature == creature => r,
-                    _ => {
-                        considers.push(ConsiderRow {
-                            creature,
-                            game: tag,
-                            levels: Vec::new(),
-                            rare: false,
-                            raid: false,
-                            considers: 0,
-                        });
-                        considers.last_mut().expect("just pushed")
-                    }
-                };
-                row.rare |= rare;
-                row.raid |= raid;
-                // Minus one is the placeholder for a creature with no levels
-                // at all; it carries the marks above and nothing else. Every
-                // value the column can actually hold is a real level. See
-                // `put_record`.
-                if level >= 0 {
-                    row.levels.push(LevelSeen {
-                        level: level as u32,
-                        times: times as u64,
-                    });
-                    row.considers += times as u64;
-                }
-            }
-        }
-
-        let mut hits: Vec<FactionHit> = Vec::new();
-        {
-            let mut stmt = self.conn.prepare(
-                "SELECT creature, zone, faction, amount, SUM(times)
-                 FROM faction_hits WHERE game = ?1
-                 GROUP BY creature, zone, faction, amount
-                 ORDER BY creature, zone, faction, amount",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, i64>(3)?,
-                        r.get::<_, i64>(4)?,
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            for (creature, zone, faction, amount, times) in rows {
-                let row = match hits.last_mut() {
-                    Some(h) if h.creature == creature && h.zone == zone && h.faction == faction => {
-                        h
-                    }
-                    _ => {
-                        hits.push(FactionHit {
-                            creature,
-                            zone,
-                            faction,
-                            adjustments: Vec::new(),
-                            kills: 0,
-                            game: tag,
-                        });
-                        hits.last_mut().expect("just pushed")
-                    }
-                };
-                row.adjustments.push(Adjustment {
-                    amount,
-                    times: times as u64,
-                });
-                row.kills += times as u64;
-            }
-        }
-
-        let mut turnins: Vec<FactionTurnIn> = Vec::new();
-        {
-            let mut stmt = self.conn.prepare(
-                "SELECT npc, item, faction, amount, SUM(times)
-                 FROM faction_turnins WHERE game = ?1
-                 GROUP BY npc, item, faction, amount
-                 ORDER BY npc, item, faction, amount",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, i64>(3)?,
-                        r.get::<_, i64>(4)?,
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            for (npc, item, faction, amount, times) in rows {
-                let row = match turnins.last_mut() {
-                    Some(t) if t.npc == npc && t.item == item && t.faction == faction => t,
-                    _ => {
-                        turnins.push(FactionTurnIn {
-                            npc,
-                            item,
-                            faction,
-                            adjustments: Vec::new(),
-                            offered: 0,
-                            handins: 0,
-                            game: tag,
-                        });
-                        turnins.last_mut().expect("just pushed")
-                    }
-                };
-                row.adjustments.push(Adjustment {
-                    amount,
-                    times: times as u64,
-                });
-            }
-            let mut stmt = self.conn.prepare(
-                "SELECT npc, item, SUM(offered), SUM(handins)
-                 FROM faction_offers WHERE game = ?1 GROUP BY npc, item",
-            )?;
-            let counts = stmt
-                .query_map(params![tag], |r| {
-                    Ok((
-                        (r.get::<_, String>(0)?, r.get::<_, String>(1)?),
-                        (r.get::<_, i64>(2)?, r.get::<_, i64>(3)?),
-                    ))
-                })?
-                .collect::<rusqlite::Result<std::collections::BTreeMap<_, _>>>()?;
-            for t in &mut turnins {
-                if let Some((offered, handins)) = counts.get(&(t.npc.clone(), t.item.clone())) {
-                    t.offered = *offered as u64;
-                    t.handins = *handins as u64;
-                }
-            }
-        }
-
-        let (bursts_seen, bursts_attributed, bursts_to_turnins) = self.conn.query_row(
-            "SELECT COALESCE(SUM(seen),0), COALESCE(SUM(attributed),0),
-                    COALESCE(SUM(to_turnins),0) FROM faction_bursts WHERE game = ?1",
-            params![tag],
-            |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, i64>(1)?,
-                    r.get::<_, i64>(2)?,
-                ))
-            },
-        )?;
-
-        let players = {
-            // The highest reading of each player wins. A groupmate seen at 51
-            // in one log and 52 in another is one person who levelled, and the
-            // later reading is the true one; [ANONYMOUS] reads as 0 and so
-            // never displaces a stated level.
-            let mut stmt = self.conn.prepare(
-                "SELECT name, level, classes, race FROM players WHERE game = ?1
-                 ORDER BY name, level",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok(PlayerRow {
-                        name: r.get(0)?,
-                        level: r.get::<_, i64>(1)? as u32,
-                        classes: split_packed(&r.get::<_, String>(2)?),
-                        race: r.get(3)?,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            let mut best: std::collections::BTreeMap<String, PlayerRow> =
-                std::collections::BTreeMap::new();
-            for row in rows {
-                match best.get_mut(&row.name) {
-                    Some(prev) => {
-                        if row.level >= prev.level {
-                            *prev = row;
-                        }
-                    }
-                    None => {
-                        best.insert(row.name.clone(), row);
-                    }
-                }
-            }
-            best.into_values().collect()
-        };
-
-        let skills = {
-            let mut stmt = self.conn.prepare(
-                "SELECT skill, MAX(at_least) FROM skills WHERE game = ?1
-                 GROUP BY skill ORDER BY skill",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok(SkillRow {
-                        skill: r.get(0)?,
-                        at_least: r.get::<_, i64>(1)? as u32,
-                        game: tag,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            rows
-        };
-
-        let markers = {
-            let mut stmt = self.conn.prepare(
-                "SELECT DISTINCT name, kind, role, zone, zone_short, x, y, z, level
-                 FROM markers WHERE game = ?1 ORDER BY zone, name, x, y",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok(MarkerRow {
-                        name: r.get(0)?,
-                        kind: crate::record::kind_of(&r.get::<_, String>(1)?),
-                        role: r.get(2)?,
-                        zone: r.get(3)?,
-                        zone_short: r.get(4)?,
-                        x: r.get(5)?,
-                        y: r.get(6)?,
-                        z: r.get(7)?,
-                        level: r.get::<_, Option<i64>>(8)?.map(|l| l as u32),
-                        game: tag,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            rows
-        };
-
-        let zones = {
-            let mut stmt = self
-                .conn
-                .prepare("SELECT zone, zone_short FROM map_zones WHERE game = ?1 ORDER BY zone")?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok(ZoneRow {
-                        zone: r.get(0)?,
-                        zone_short: r.get(1)?,
-                        game: tag,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            rows
-        };
-
-        let spots = {
-            let mut stmt = self.conn.prepare(
-                "SELECT name, zone, zone_short, x, y, z, at, gap FROM spots
-                 WHERE game = ?1 ORDER BY name, at",
-            )?;
-            let rows = stmt
-                .query_map(params![tag], |r| {
-                    Ok(SpotRow {
-                        name: r.get(0)?,
-                        zone: r.get(1)?,
-                        zone_short: r.get(2)?,
-                        x: r.get(3)?,
-                        y: r.get(4)?,
-                        z: r.get(5)?,
-                        at: r.get(6)?,
-                        gap: r.get(7)?,
-                        game: tag,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            rows
-        };
+        let forage_zones = self.read_forage(tag)?;
+        let considers = self.read_considers(tag)?;
+        let hits = self.read_faction_hits(tag)?;
+        let turnins = self.read_faction_turnins(tag)?;
+        let (bursts_seen, bursts_attributed, bursts_to_turnins) = self.read_faction_bursts(tag)?;
+        let players = self.read_players(tag)?;
+        let skills = self.read_skills(tag)?;
+        let markers = self.read_markers(tag)?;
+        let zones = self.read_map_zones(tag)?;
+        let spots = self.read_spots(tag)?;
 
         Ok(Reports {
             players: PlayersReport {
@@ -782,5 +461,357 @@ impl Store {
                 skills,
             },
         })
+    }
+
+    /// Forage, pooled across every log, a row per zone.
+    fn read_forage(&self, tag: &'static str) -> Result<Vec<ForageZoneRow>> {
+        // Forage, pooled across every log. The empty-item row is the
+        // failures; see the schema.
+        let mut forage_zones: Vec<ForageZoneRow> = Vec::new();
+        let mut stmt = self.conn.prepare(
+            "SELECT zone, item, SUM(times), MIN(NULLIF(first_seen,0)), MAX(last_seen)
+             FROM forage WHERE game = ?1
+             GROUP BY zone, item ORDER BY zone, item",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, Option<i64>>(3)?.unwrap_or(0),
+                    r.get::<_, i64>(4)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (zone, item, times, first, last) in rows {
+            let row = match forage_zones.last_mut() {
+                Some(r) if r.zone == zone => r,
+                _ => {
+                    forage_zones.push(ForageZoneRow {
+                        zone: zone.clone(),
+                        game: tag.into(),
+                        attempts: 0,
+                        hits: 0,
+                        empty: 0,
+                        first_seen: first,
+                        last_seen: last,
+                        items: Vec::new(),
+                    });
+                    forage_zones.last_mut().expect("just pushed")
+                }
+            };
+            if item.is_empty() {
+                row.empty += times as u64;
+            } else {
+                row.hits += times as u64;
+                row.items.push(ForagedItem {
+                    item,
+                    times: times as u64,
+                });
+            }
+            row.attempts = row.hits + row.empty;
+            if first != 0 && (row.first_seen == 0 || first < row.first_seen) {
+                row.first_seen = first;
+            }
+            row.last_seen = row.last_seen.max(last);
+        }
+        Ok(forage_zones)
+    }
+
+    /// Considers, a row per creature with the levels it was seen at.
+    fn read_considers(&self, tag: &'static str) -> Result<Vec<ConsiderRow>> {
+        let mut considers: Vec<ConsiderRow> = Vec::new();
+        let mut stmt = self.conn.prepare(
+            "SELECT creature, level, SUM(times), MAX(rare), MAX(raid)
+             FROM considers WHERE game = ?1
+             GROUP BY creature, level ORDER BY creature, level",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, i64>(3)? != 0,
+                    r.get::<_, i64>(4)? != 0,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (creature, level, times, rare, raid) in rows {
+            let row = match considers.last_mut() {
+                Some(r) if r.creature == creature => r,
+                _ => {
+                    considers.push(ConsiderRow {
+                        creature,
+                        game: tag,
+                        levels: Vec::new(),
+                        rare: false,
+                        raid: false,
+                        considers: 0,
+                    });
+                    considers.last_mut().expect("just pushed")
+                }
+            };
+            row.rare |= rare;
+            row.raid |= raid;
+            // Minus one is the placeholder for a creature with no levels
+            // at all; it carries the marks above and nothing else. Every
+            // value the column can actually hold is a real level. See
+            // `put_record`.
+            if level >= 0 {
+                row.levels.push(LevelSeen {
+                    level: level as u32,
+                    times: times as u64,
+                });
+                row.considers += times as u64;
+            }
+        }
+        Ok(considers)
+    }
+
+    /// Faction hits from kills, a row per creature, zone and faction.
+    fn read_faction_hits(&self, tag: &'static str) -> Result<Vec<FactionHit>> {
+        let mut hits: Vec<FactionHit> = Vec::new();
+        let mut stmt = self.conn.prepare(
+            "SELECT creature, zone, faction, amount, SUM(times)
+             FROM faction_hits WHERE game = ?1
+             GROUP BY creature, zone, faction, amount
+             ORDER BY creature, zone, faction, amount",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (creature, zone, faction, amount, times) in rows {
+            let row = match hits.last_mut() {
+                Some(h) if h.creature == creature && h.zone == zone && h.faction == faction => h,
+                _ => {
+                    hits.push(FactionHit {
+                        creature,
+                        zone,
+                        faction,
+                        adjustments: Vec::new(),
+                        kills: 0,
+                        game: tag,
+                    });
+                    hits.last_mut().expect("just pushed")
+                }
+            };
+            row.adjustments.push(Adjustment {
+                amount,
+                times: times as u64,
+            });
+            row.kills += times as u64;
+        }
+        Ok(hits)
+    }
+
+    /// Faction from turn-ins, with how often each was offered and handed in.
+    fn read_faction_turnins(&self, tag: &'static str) -> Result<Vec<FactionTurnIn>> {
+        let mut turnins: Vec<FactionTurnIn> = Vec::new();
+        let mut stmt = self.conn.prepare(
+            "SELECT npc, item, faction, amount, SUM(times)
+             FROM faction_turnins WHERE game = ?1
+             GROUP BY npc, item, faction, amount
+             ORDER BY npc, item, faction, amount",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (npc, item, faction, amount, times) in rows {
+            let row = match turnins.last_mut() {
+                Some(t) if t.npc == npc && t.item == item && t.faction == faction => t,
+                _ => {
+                    turnins.push(FactionTurnIn {
+                        npc,
+                        item,
+                        faction,
+                        adjustments: Vec::new(),
+                        offered: 0,
+                        handins: 0,
+                        game: tag,
+                    });
+                    turnins.last_mut().expect("just pushed")
+                }
+            };
+            row.adjustments.push(Adjustment {
+                amount,
+                times: times as u64,
+            });
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT npc, item, SUM(offered), SUM(handins)
+             FROM faction_offers WHERE game = ?1 GROUP BY npc, item",
+        )?;
+        let counts = stmt
+            .query_map(params![tag], |r| {
+                Ok((
+                    (r.get::<_, String>(0)?, r.get::<_, String>(1)?),
+                    (r.get::<_, i64>(2)?, r.get::<_, i64>(3)?),
+                ))
+            })?
+            .collect::<rusqlite::Result<std::collections::BTreeMap<_, _>>>()?;
+        for t in &mut turnins {
+            if let Some((offered, handins)) = counts.get(&(t.npc.clone(), t.item.clone())) {
+                t.offered = *offered as u64;
+                t.handins = *handins as u64;
+            }
+        }
+        Ok(turnins)
+    }
+
+    /// Faction bursts: seen, attributed to a kill, and to turn-ins.
+    fn read_faction_bursts(&self, tag: &'static str) -> Result<(i64, i64, i64)> {
+        self.conn
+            .query_row(
+                "SELECT COALESCE(SUM(seen),0), COALESCE(SUM(attributed),0),
+                    COALESCE(SUM(to_turnins),0) FROM faction_bursts WHERE game = ?1",
+                params![tag],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+            .map_err(Into::into)
+    }
+
+    /// Players seen, each at the highest level read.
+    fn read_players(&self, tag: &'static str) -> Result<Vec<PlayerRow>> {
+        // The highest reading of each player wins. A groupmate seen at 51
+        // in one log and 52 in another is one person who levelled, and the
+        // later reading is the true one; [ANONYMOUS] reads as 0 and so
+        // never displaces a stated level.
+        let mut stmt = self.conn.prepare(
+            "SELECT name, level, classes, race FROM players WHERE game = ?1
+             ORDER BY name, level",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok(PlayerRow {
+                    name: r.get(0)?,
+                    level: r.get::<_, i64>(1)? as u32,
+                    classes: split_packed(&r.get::<_, String>(2)?),
+                    race: r.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut best: std::collections::BTreeMap<String, PlayerRow> =
+            std::collections::BTreeMap::new();
+        for row in rows {
+            match best.get_mut(&row.name) {
+                Some(prev) => {
+                    if row.level >= prev.level {
+                        *prev = row;
+                    }
+                }
+                None => {
+                    best.insert(row.name.clone(), row);
+                }
+            }
+        }
+        Ok(best.into_values().collect())
+    }
+
+    /// Skills, each at the highest value read.
+    fn read_skills(&self, tag: &'static str) -> Result<Vec<SkillRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT skill, MAX(at_least) FROM skills WHERE game = ?1
+             GROUP BY skill ORDER BY skill",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok(SkillRow {
+                    skill: r.get(0)?,
+                    at_least: r.get::<_, i64>(1)? as u32,
+                    game: tag,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Map markers.
+    fn read_markers(&self, tag: &'static str) -> Result<Vec<MarkerRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT name, kind, role, zone, zone_short, x, y, z, level
+             FROM markers WHERE game = ?1 ORDER BY zone, name, x, y",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok(MarkerRow {
+                    name: r.get(0)?,
+                    kind: crate::record::kind_of(&r.get::<_, String>(1)?),
+                    role: r.get(2)?,
+                    zone: r.get(3)?,
+                    zone_short: r.get(4)?,
+                    x: r.get(5)?,
+                    y: r.get(6)?,
+                    z: r.get(7)?,
+                    level: r.get::<_, Option<i64>>(8)?.map(|l| l as u32),
+                    game: tag,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Zones with a map name.
+    fn read_map_zones(&self, tag: &'static str) -> Result<Vec<ZoneRow>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT zone, zone_short FROM map_zones WHERE game = ?1 ORDER BY zone")?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok(ZoneRow {
+                    zone: r.get(0)?,
+                    zone_short: r.get(1)?,
+                    game: tag,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Where named creatures were seen standing.
+    fn read_spots(&self, tag: &'static str) -> Result<Vec<SpotRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT name, zone, zone_short, x, y, z, at, gap FROM spots
+             WHERE game = ?1 ORDER BY name, at",
+        )?;
+        let rows = stmt
+            .query_map(params![tag], |r| {
+                Ok(SpotRow {
+                    name: r.get(0)?,
+                    zone: r.get(1)?,
+                    zone_short: r.get(2)?,
+                    x: r.get(3)?,
+                    y: r.get(4)?,
+                    z: r.get(5)?,
+                    at: r.get(6)?,
+                    gap: r.get(7)?,
+                    game: tag,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 }
