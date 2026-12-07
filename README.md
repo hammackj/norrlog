@@ -162,11 +162,25 @@ Open **Settings** and pick your log file and your game folder. The log file is
 game with `/log on`. The game folder is what gives buff timers and class
 detection, which need the game's `spells_us.txt`.
 
-Norrlog keeps its history in `~/.config/norrlog` (or your platform's usual
-place). Nothing leaves your machine except item look-ups: tooltips and icons are
-fetched from eqldb.hammackj.com (EverQuest Legends) or eqdb.hammackj.com
-(EverQuest). Turn that off in Settings ("Item info"), or start the daemon with
-`--eqdb off`; tooltips then use the item data bundled with the app.
+Norrlog keeps two kinds of file. What you made by hand (marks, task and quest
+definitions, settings) is in the config directory: `~/.config/norrlog` on
+Linux (`$XDG_CONFIG_HOME`), `~/Library/Application Support/norrlog` on macOS,
+`%APPDATA%\norrlog` on Windows. What it worked out from your logs (the history
+database, `history.db`, and the checkpoints that make a restart quick) is in
+the data directory: `~/.local/share/norrlog` on Linux (`$XDG_DATA_HOME`), and
+the same place as the config on macOS and Windows. One exception: an install
+that already has `history.db` in `~/.config/norrlog`, from before the split,
+keeps everything there.
+
+Two things use the network, and nothing else leaves your machine:
+
+- **Look-ups.** Item, spell and quest details for tooltips and the quest
+  panels come from eqldb.hammackj.com (EverQuest Legends) or eqdb.hammackj.com
+  (EverQuest). Turn them off in Settings ("Item info"), or start the daemon
+  with `--eqdb off`. With them off, a spell card still shows the classes and
+  levels from your own `spells_us.txt`, but item cards have nothing to show:
+  no item data ships with the app.
+- **The update check**, in installed copies only: see [Updates](#updates).
 
 To run the daemon on its own, for the overlay alone:
 

@@ -111,8 +111,8 @@ eqldb also supplies item icons and links, the giver's recorded dialogue for
 quests this character has never hailed, and observed drop counts per creature
 under each island. Those counts are a floor — what has been seen across
 contributed logs — so they are written as "seen N times", never as a rate.
-The bundled wiki data stays behind all of it for anything the site has not
-reached yet.
+No item data ships with the app, so anything the site has not reached yet
+has no card.
 
 ## The record, and the bundle
 

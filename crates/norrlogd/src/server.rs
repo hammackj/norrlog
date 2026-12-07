@@ -467,8 +467,9 @@ async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
 // Static assets
 // ---------------------------------------------------------------------------
 
-/// Assets are embedded so the binary runs from anywhere, including when
-/// launched as a child process by Electron with an arbitrary CWD.
+// Assets are embedded so the binary runs from anywhere, including when
+// launched as a child process with an arbitrary working directory.
+
 /// The bundled item data, now empty.
 ///
 /// It was a copy of 220 eqlwiki.com item pages (stats and icons), compiled in
