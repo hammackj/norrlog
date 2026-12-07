@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Class panels time AAs from their first use** (live EverQuest). The
+  server keeps AA recasts to itself, so a panel used to learn one only
+  after the game said "You can use the ability … again in". The daemon
+  now reads the played class's AA recasts from eqdb.hammackj.com
+  (`/api/aa`), once per class, and the panel counts an AA down from its
+  first use; a recast learnt in play still wins. With `--eqdb off`, or
+  for Legends, nothing is fetched. Engine `b085b72`.
+
 ## 0.3.1 (2026-12-07)
 
 - **An older stated class level no longer overrules a class the log

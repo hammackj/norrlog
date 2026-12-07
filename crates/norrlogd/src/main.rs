@@ -529,6 +529,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     if let Some(ids) = &ids {
         spawn_id_sweep(Arc::clone(ids), events.clone());
     }
+    spawn_aa_recasts(Arc::clone(&engine), Arc::clone(&itemdb));
     start_catchup(&cfg, &log_path, game);
 
     let screenshots_dir = cfg
@@ -1495,6 +1496,51 @@ fn spawn_log_catchup(
                 );
             }
             tokio::time::sleep(catchup::SWEEP_INTERVAL).await;
+        }
+    });
+}
+
+/// How often the class being played is looked at for its AA recasts.
+const AA_LOOK: std::time::Duration = std::time::Duration::from_secs(30);
+/// How long to wait before asking again for a class eqdb did not answer
+/// for (no AA section yet, or unreachable).
+const AA_RETRY: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Give the engine the AA recasts of the class being played, from eqdb,
+/// once per class: the server holds AA recasts and the log says them only
+/// after an ability is pressed early. The engine is only tried, never
+/// waited on, as the tray's zone is: the first read holds it for minutes.
+fn spawn_aa_recasts(engine: Arc<Mutex<Engine>>, itemdb: Arc<crate::itemdb::ItemDb>) {
+    if itemdb.off() {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut given = std::collections::HashSet::new();
+        let mut asked: std::collections::HashMap<norrlog_core::class::Class, std::time::Instant> =
+            std::collections::HashMap::new();
+        loop {
+            tokio::time::sleep(AA_LOOK).await;
+            let class = match engine.try_lock() {
+                Ok(e) => e.played_class(),
+                Err(_) => continue,
+            };
+            let Some(class) = class.filter(|c| !given.contains(c)) else {
+                continue;
+            };
+            if asked.get(&class).is_some_and(|at| at.elapsed() < AA_RETRY) {
+                continue;
+            }
+            asked.insert(class, std::time::Instant::now());
+            let Some(recasts) = itemdb.aa_recasts(class.index() + 1).await else {
+                continue;
+            };
+            let engine = Arc::clone(&engine);
+            let set = tokio::task::spawn_blocking(move || {
+                engine.locked("engine").set_aa_recasts(class, recasts);
+            });
+            if set.await.is_ok() {
+                given.insert(class);
+            }
         }
     });
 }

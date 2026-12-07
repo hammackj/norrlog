@@ -222,6 +222,29 @@ pub struct ItemDb {
     by_path: bool,
 }
 
+/// Each AA's recast from eqdb's `/api/aa` answer: the recast of the
+/// highest rank seen, which is the one an active character most likely
+/// has. An AA with no recast (a passive one) is left out.
+pub fn aa_recasts_from(v: &Value) -> HashMap<String, i64> {
+    let mut out = HashMap::new();
+    for aa in v.get("aas").and_then(Value::as_array).into_iter().flatten() {
+        let Some(name) = aa.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let top = aa
+            .get("ranks")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|r| Some((r.get("rank")?.as_i64()?, r.get("recast")?.as_i64()?)))
+            .max_by_key(|(rank, _)| *rank);
+        if let Some((_, recast)) = top.filter(|(_, recast)| *recast > 0) {
+            out.insert(name.to_string(), recast);
+        }
+    }
+    out
+}
+
 impl ItemDb {
     /// `bases` are origins to try in order, e.g. the local instance followed
     /// by the published site.
@@ -419,6 +442,22 @@ impl ItemDb {
     /// One request answers what would otherwise be one per quest. The Plane of
     /// Sky alone carries 84 of them, and asking for each by slug would be 84
     /// round trips to learn the same thing.
+    /// The AA recasts eqdb knows for a class (1 warrior .. 16 berserker), by
+    /// AA name, in seconds. None when lookups are off, the site is not live
+    /// EverQuest's, or it has no AA section (yet). Only ranks someone has
+    /// been seen with are known; see [`aa_recasts_from`].
+    pub async fn aa_recasts(&self, class: usize) -> Option<HashMap<String, i64>> {
+        if self.off() || !self.by_path || !(1..=16).contains(&class) {
+            return None;
+        }
+        let (v, _) = self
+            .payload(&format!("/api/aa?class={class}"), false, |v| {
+                v.get("aas").is_some_and(Value::is_array)
+            })
+            .await?;
+        Some(aa_recasts_from(&v))
+    }
+
     pub async fn zone(&self, slug: &str, force: bool) -> Option<(Value, u64)> {
         if slug.is_empty() || slug.contains('/') || slug.contains("..") {
             return None;
@@ -691,6 +730,38 @@ mod tests {
 
     /// Configuring one origin must not leave the defaults behind it: having
     /// named a site, silently falling back to another is not what was meant.
+    #[test]
+    fn an_aas_recast_is_its_top_seen_ranks() {
+        let v = serde_json::json!({"aas": [
+            {"name": "Twisted Shank", "ranks": [
+                {"rank": 34, "recast": 120}, {"rank": 43, "recast": 90}, {"rank": 40, "recast": 100}
+            ]},
+            {"name": "Passive", "ranks": [{"rank": 1, "recast": 0}]},
+            {"name": "No ranks", "ranks": []},
+            {"ranks": [{"rank": 1, "recast": 5}]}
+        ]});
+        let r = aa_recasts_from(&v);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert_eq!(r["Twisted Shank"], 90);
+    }
+
+    #[tokio::test]
+    async fn aa_recasts_are_asked_only_of_live_everquests_site() {
+        let off = ItemDb::for_game(vec![], norrlog_core::game::Game::EverQuest);
+        assert_eq!(off.aa_recasts(9).await, None);
+        let legends = ItemDb::for_game(
+            vec!["http://127.0.0.1:1".into()],
+            norrlog_core::game::Game::EverQuestLegends,
+        );
+        assert_eq!(legends.aa_recasts(9).await, None);
+        let eq = ItemDb::for_game(
+            vec!["http://127.0.0.1:1".into()],
+            norrlog_core::game::Game::EverQuest,
+        );
+        assert_eq!(eq.aa_recasts(0).await, None, "no class 0");
+        assert_eq!(eq.aa_recasts(9).await, None, "nothing answers");
+    }
+
     #[test]
     fn base_reports_the_first_configured_origin_before_anything_answers() {
         let db = ItemDb::new(vec![
