@@ -1526,8 +1526,15 @@ pub(crate) fn flush_history(
             e.record(),
         )
     };
-    let source = path.to_string_lossy().to_string();
+    let source = store::source_key(path);
     let mut st = store.locked("history");
+    // A whole read stands for the file, whatever it was called before.
+    if let Some(mark) = &read {
+        if let Err(e) = st.adopt_aliases(&source, mark) {
+            eprintln!("[norrlogd] history write failed: {e}");
+            return Err(e.to_string());
+        }
+    }
     // A bar reading carried over a level-up, so that a restart that does
     // not read back past the level-up still starts from it. Marked saved
     // only once it is; a failed save is tried at the next flush.

@@ -43,7 +43,7 @@ pub(super) async fn loot(
 /// This session's coin and rate, and the total across every log on file.
 pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinReport> {
     use norrlog_core::collect::CoinKind;
-    let source = s.log_path.to_string_lossy().to_string();
+    let source = crate::store::source_key(&s.log_path);
     let (mut report, live, game) = {
         let e = s.engine.locked("engine");
         let (start, now) = (e.session_start(), e.now());
@@ -199,7 +199,7 @@ pub(super) async fn bestiary(
         norrlog_core::bestiary::attach_considers(&mut live.npcs, &seen);
         return Json(live);
     };
-    let source = s.log_path.to_string_lossy().to_string();
+    let source = crate::store::source_key(&s.log_path);
     // Rows for other games are left out rather than pooled: the same creature
     // need not have the same health or hit as hard in both.
     let Ok((stored, stored_health)) = st.bestiary_excluding(game.slug(), &source) else {

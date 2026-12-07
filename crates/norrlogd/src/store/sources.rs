@@ -3,6 +3,23 @@
 
 use super::*;
 
+/// The name a log is stored under: its path made absolute, with `.` and
+/// doubled separators gone.
+///
+/// Every row read from a log carries this, and a log read again replaces
+/// what is stored under it, so two spellings of one file were two logs:
+/// `eqlog_X.txt` and `./eqlog_X.txt` each kept their own copy, and one
+/// loot counted twice. A bare name from two working folders was the
+/// opposite, two files taken for one. Links are not followed, so a log
+/// keeps the name it was always stored under; one reached through a link
+/// is reconciled by [`Store::adopt_aliases`] instead.
+pub fn source_key(path: &Path) -> String {
+    std::path::absolute(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .into_owned()
+}
+
 impl Store {
     /// Note that `path` was read just now without moving how far it is
     /// known to be read: a windowed read stored only some of it.
@@ -45,6 +62,66 @@ impl Store {
             ],
         )?;
         Ok(())
+    }
+
+    /// Take over what is stored for `source`'s file under another name,
+    /// before a whole read of it is written.
+    ///
+    /// Another name is another `sources` row for the same file (its
+    /// identity at `mark`) with the same file name: a folder reached
+    /// through a link, or a relative path an older daemon stored. Its rows
+    /// are moved to `source`, keeping `source`'s own where both have one,
+    /// and the whole read then replaces them as it does any of its own.
+    ///
+    /// The file name has to match as well as the identity, so a log
+    /// renamed when it was archived -- the same file, under the name the
+    /// client no longer writes to -- keeps its own history: the mark at the
+    /// old name is about a file now somewhere else, which is how rotation
+    /// is told apart from growth. A copy is another file, and stays apart.
+    pub fn adopt_aliases(&mut self, source: &str, mark: &crate::tail::Mark) -> Result<usize> {
+        let Some((dev, ino)) = mark.ident else {
+            return Ok(0);
+        };
+        let name = Path::new(source).file_name();
+        let aliases: Vec<String> = self
+            .conn
+            .prepare(
+                "SELECT path FROM sources WHERE path <> ?1 AND ident_dev = ?2 AND ident_ino = ?3",
+            )?
+            .query_map(params![source, dev as i64, ino as i64], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?
+            .into_iter()
+            .filter(|p| Path::new(p).file_name() == name)
+            .collect();
+        if aliases.is_empty() {
+            return Ok(0);
+        }
+        // Every table keyed by the log, found by its column so a new one is
+        // covered: the same rule `played_only` finds them by.
+        let tables: Vec<String> = self
+            .conn
+            .prepare(
+                "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
+                  WHERE m.type = 'table' AND p.name = 'source'",
+            )?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let tx = self.conn.transaction()?;
+        for alias in &aliases {
+            for t in &tables {
+                tx.execute(
+                    &format!("UPDATE OR IGNORE \"{t}\" SET source = ?1 WHERE source = ?2"),
+                    params![source, alias],
+                )?;
+                tx.execute(
+                    &format!("DELETE FROM \"{t}\" WHERE source = ?1"),
+                    params![alias],
+                )?;
+            }
+            tx.execute("DELETE FROM sources WHERE path = ?1", params![alias])?;
+        }
+        tx.commit()?;
+        Ok(aliases.len())
     }
 
     /// Every log's mark, by path.

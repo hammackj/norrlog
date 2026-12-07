@@ -55,6 +55,15 @@
   one vanished from the list only to come back. Now a change is made
   live only once it is saved; one that is not is an error, the rule
   stays as the database has it, and the Alerts tab says why.
+- **One log is one log in the history, however its path is written.**
+  Each log's rows were stored under the path exactly as given, so
+  `eqlog_X.txt` and `./eqlog_X.txt` were two logs, each with its own
+  copy of the loot, coin and kills, and a bare file name from two
+  folders was taken for one log. Paths are now made absolute before
+  anything is stored, and a whole read of a log takes over what was
+  stored for the same file under another name (through a link, or a
+  relative path from before). A log renamed when archived, or a copy of
+  one, keeps its own history.
 
 ## 0.3.0 (2026-12-07)
 

@@ -255,7 +255,7 @@ pub fn sweep(
         if same {
             continue;
         }
-        let mark = marks(&path.to_string_lossy());
+        let mark = marks(&store::source_key(&path));
         if let Some(c) = catch_up_one(&path, db, game_dir, game, mark) {
             out.push(c);
         }
@@ -298,7 +298,7 @@ pub fn status(dir: &Path, followed: &Path, marks: &dyn Fn(&str) -> (u64, i64)) -
         let (player, server) = Parser::identity_from_filename(&path.to_string_lossy())
             .unwrap_or_else(|| (String::new(), String::new()));
         let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let (parsed, last_seen) = marks(&path.to_string_lossy());
+        let (parsed, last_seen) = marks(&store::source_key(&path));
         out.push(LogStatus {
             followed: path.canonicalize().map(|p| p == canon).unwrap_or(false),
             path: path.to_string_lossy().to_string(),
@@ -787,5 +787,61 @@ mod tests {
             rows[0].behind, 0,
             "a rotated log reported a gap it does not have"
         );
+    }
+
+    /// The rows stored for each log, by the path they are stored under.
+    fn sources_of(db: &Path) -> Vec<String> {
+        let mut v: Vec<String> = watermarks(db).into_keys().collect();
+        v.sort();
+        v
+    }
+
+    /// One log named two ways, relative and with `./`, was two logs to the
+    /// history: two marks, and its loot counted twice.
+    #[test]
+    fn one_log_under_two_spellings_is_stored_once() {
+        let d = scratch("spellings");
+        let p = d.join("eqlog_Mirela_freeport.txt");
+        let db = d.join("history.db");
+        write(&p, &bread(1));
+        // The same file relative to where the tests run, and through `./`.
+        let cwd = std::env::current_dir().unwrap();
+        let up: PathBuf = cwd.components().skip(1).map(|_| "..").collect();
+        let relative = up.join(p.strip_prefix("/").unwrap());
+        let dotted = d.join(".").join("eqlog_Mirela_freeport.txt");
+        for spelling in [&p, &relative, &dotted] {
+            catch_up_one(spelling, &db, None, Game::Unknown, Mark::default())
+                .expect("a whole read");
+        }
+        assert_eq!(stale_bread(&db), 1, "one loot counted once per spelling");
+        assert_eq!(sources_of(&db), [p.to_string_lossy().to_string()]);
+    }
+
+    /// A log stored under another name for the same file -- a folder
+    /// reached through a link, or a relative path from an older daemon --
+    /// is taken over by the next whole read of it rather than kept beside.
+    #[cfg(unix)]
+    #[test]
+    fn a_whole_read_takes_over_an_alias_of_its_file() {
+        let d = scratch("alias");
+        std::fs::create_dir_all(d.join("real")).unwrap();
+        std::os::unix::fs::symlink(d.join("real"), d.join("link")).unwrap();
+        let real = d.join("real").join("eqlog_Mirela_freeport.txt");
+        let linked = d.join("link").join("eqlog_Mirela_freeport.txt");
+        let db = d.join("history.db");
+        write(&real, &bread(1));
+        catch_up_one(&linked, &db, None, Game::Unknown, Mark::default()).expect("via the link");
+        catch_up_one(&real, &db, None, Game::Unknown, Mark::default()).expect("directly");
+        assert_eq!(stale_bread(&db), 1, "the alias's loot was kept beside");
+        assert_eq!(sources_of(&db), [real.to_string_lossy().to_string()]);
+
+        // Another file of the same name elsewhere is another log: an
+        // archived copy keeps its own rows.
+        std::fs::create_dir_all(d.join("archive")).unwrap();
+        let copy = d.join("archive").join("eqlog_Mirela_freeport.txt");
+        std::fs::copy(&real, &copy).unwrap();
+        catch_up_one(&copy, &db, None, Game::Unknown, Mark::default()).expect("the copy");
+        assert_eq!(stale_bread(&db), 2);
+        assert_eq!(sources_of(&db).len(), 2);
     }
 }

@@ -38,6 +38,8 @@ mod schema;
 mod sources;
 mod vendors;
 
+pub use sources::source_key;
+
 use anyhow::Result;
 use norrlog_core::game::Game;
 pub use norrlog_engine::stored::{StoredEncounter, StoredGrant, StoredKill, StoredLevel};
