@@ -37,23 +37,53 @@ pub struct Imported {
     pub notes: Vec<String>,
 }
 
+/// The most an import reads from disk. Trigger files are kilobytes; a
+/// large package with sounds is a few megabytes.
+pub(crate) const MAX_SOURCE: u64 = 16 << 20;
+
+/// The most a compressed import may expand to: a package's XML, or an
+/// EQLogParser export's JSON. Text compresses well, so this is the bound
+/// that matters for a damaged or hostile file, which can claim gigabytes.
+pub(crate) const MAX_EXPANDED: u64 = 64 << 20;
+
+/// Read all of `r`, or say it is over `cap` bytes without holding more
+/// than one byte past it.
+pub(crate) fn read_capped(r: impl Read, cap: u64, what: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    r.take(cap.saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|e| e.to_string())?;
+    if out.len() as u64 > cap {
+        return Err(format!(
+            "{what} is over {} MB, more than any trigger file; not read",
+            cap >> 20
+        ));
+    }
+    Ok(out)
+}
+
 /// Read a `.gtp` package or a GINA XML file, or an EQLogParser trigger
 /// export (`.tgf.gz`, or the JSON inside one); see [`crate::eqlogparser`].
+///
+/// Bounded: the file to [`MAX_SOURCE`], what it expands to to
+/// [`MAX_EXPANDED`].
 pub fn read_file(path: &std::path::Path) -> Result<Imported, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let bytes = read_capped(file, MAX_SOURCE, "the file")?;
     if let Some(got) = crate::eqlogparser::read_bytes(&bytes) {
         return got;
     }
     let xml = if bytes.starts_with(b"PK") {
-        from_zip(&bytes)?
+        from_zip(&bytes, MAX_EXPANDED)?
     } else {
         String::from_utf8_lossy(&bytes).into_owned()
     };
     from_xml(&xml)
 }
 
-/// The XML inside a package: `ShareData.xml`, or failing that its only XML.
-fn from_zip(bytes: &[u8]) -> Result<String, String> {
+/// The XML inside a package: `ShareData.xml`, or failing that its only XML,
+/// to at most `cap` bytes.
+fn from_zip(bytes: &[u8], cap: u64) -> Result<String, String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
     let names: Vec<String> = zip
         .file_names()
@@ -65,9 +95,16 @@ fn from_zip(bytes: &[u8]) -> Result<String, String> {
         .or_else(|| names.iter().find(|n| n.to_lowercase().ends_with(".xml")))
         .ok_or("the package holds no XML")?
         .clone();
-    let mut f = zip.by_name(&pick).map_err(|e| e.to_string())?;
-    let mut raw = Vec::new();
-    f.read_to_end(&mut raw).map_err(|e| e.to_string())?;
+    let f = zip.by_name(&pick).map_err(|e| e.to_string())?;
+    // The size the archive declares, refused before anything is inflated;
+    // and the read is capped as well, since a damaged archive can lie.
+    if f.size() > cap {
+        return Err(format!(
+            "{pick} would expand to {} MB, more than any trigger file; not read",
+            f.size() >> 20
+        ));
+    }
+    let raw = read_capped(f, cap, &pick)?;
     Ok(String::from_utf8_lossy(&raw).into_owned())
 }
 
@@ -478,6 +515,37 @@ pub(crate) fn fnv(s: &str) -> u64 {
 mod tests {
     use super::*;
 
+    /// Exactly the budget is read; a byte over is refused.
+    #[test]
+    fn a_capped_read_stops_at_the_boundary() {
+        let at = vec![b'x'; 1000];
+        assert_eq!(read_capped(&at[..], 1000, "it").unwrap().len(), 1000);
+        let over = vec![b'x'; 1001];
+        let e = read_capped(&over[..], 1000, "the file").unwrap_err();
+        assert!(e.contains("the file"), "{e}");
+    }
+
+    /// A package whose XML expands past the budget is refused, whether the
+    /// archive says so up front or not.
+    #[test]
+    fn a_package_that_expands_too_far_is_not_read() {
+        use std::io::Write;
+        let xml = format!("<SharedData>{}</SharedData>", " ".repeat(5000));
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut buf);
+            z.start_file("ShareData.xml", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(xml.as_bytes()).unwrap();
+            z.finish().unwrap();
+        }
+        let bytes = buf.into_inner();
+        assert!(bytes.len() < 1000, "it compresses well");
+        assert!(from_zip(&bytes, xml.len() as u64).is_ok());
+        let e = from_zip(&bytes, 4096).unwrap_err();
+        assert!(e.contains("ShareData.xml"), "{e}");
+    }
+
     const SHARE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <SharedData>
   <TriggerGroups>
@@ -732,7 +800,7 @@ mod tests {
         }
         let pkg = to_package(&rules).unwrap();
         assert!(pkg.bytes.starts_with(b"PK"));
-        assert_eq!(from_zip(&pkg.bytes).unwrap(), xml);
+        assert_eq!(from_zip(&pkg.bytes, MAX_EXPANDED).unwrap(), xml);
     }
 
     #[test]

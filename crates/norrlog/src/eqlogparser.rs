@@ -24,7 +24,6 @@
 use crate::gina::{Imported, convert, fnv};
 use norrlog_api::{AlertRule, Sound};
 use serde::Deserialize;
-use std::io::Read;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
@@ -68,12 +67,24 @@ fn some(s: &Option<String>) -> Option<&str> {
 /// An EQLogParser export, if `bytes` is one: gzipped, or the JSON inside.
 /// `None` for anything else, so the caller can try GINA's formats.
 pub fn read_bytes(bytes: &[u8]) -> Option<Result<Imported, String>> {
+    read_bytes_within(bytes, crate::gina::MAX_EXPANDED)
+}
+
+/// [`read_bytes`], with the gzip inflated to at most `cap` bytes.
+fn read_bytes_within(bytes: &[u8], cap: u64) -> Option<Result<Imported, String>> {
     let json = if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut out = String::new();
-        if let Err(e) = flate2::read::GzDecoder::new(bytes).read_to_string(&mut out) {
-            return Some(Err(format!("not a readable .tgf.gz ({e})")));
+        let raw = match crate::gina::read_capped(
+            flate2::read::GzDecoder::new(bytes),
+            cap,
+            "the export, unpacked,",
+        ) {
+            Ok(raw) => raw,
+            Err(e) => return Some(Err(format!("not a readable .tgf.gz ({e})"))),
+        };
+        match String::from_utf8(raw) {
+            Ok(s) => s,
+            Err(e) => return Some(Err(format!("not a readable .tgf.gz ({e})"))),
         }
-        out
     } else {
         let text = String::from_utf8_lossy(bytes);
         let text = text.trim_start_matches('\u{feff}').trim_start();
@@ -244,6 +255,21 @@ mod tests {
     use super::*;
     use norrlog_api::Trigger;
     use std::io::Write;
+
+    /// A gzip that inflates past the budget is refused, holding no more
+    /// than the budget: the shape of a decompression bomb.
+    #[test]
+    fn an_export_that_inflates_too_far_is_not_read() {
+        let json = format!("[{}]", " ".repeat(100_000));
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        gz.write_all(json.as_bytes()).unwrap();
+        let bytes = gz.finish().unwrap();
+        assert!(bytes.len() < 1000);
+        let e = read_bytes_within(&bytes, 10_000).unwrap().unwrap_err();
+        assert!(e.contains("over"), "{e}");
+        // Within the budget it is read (and is simply an empty export).
+        assert!(read_bytes_within(&bytes, json.len() as u64).is_some());
+    }
 
     /// The shape EQLogParser writes: folders of triggers, an overlay beside.
     const EXPORT: &str = r#"[
