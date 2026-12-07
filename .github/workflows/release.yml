@@ -16,8 +16,24 @@ env:
   NORRLOG_BUILD_NUMBER: "0"
 
 jobs:
+  # The same gate as CI, so nothing ships with a known advisory open:
+  # RustSec advisories against Cargo.lock: a vulnerability, an unsound
+  # crate or a yanked version fails the job. Unmaintained crates are
+  # reported and allowed: the ones left (chrono, paste, the font and D-Bus
+  # stacks) come in through GPUI and its platform crates, not by choice.
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --deny unsound --deny yanked
+
   appimage:
     name: Linux AppImage
+    needs: audit
     # An AppImage runs where glibc is at least the build machine's, so the
     # oldest supported runner, not the newest.
     runs-on: ubuntu-22.04
@@ -84,6 +100,7 @@ jobs:
   # hardware. The packaging follows Bard's (github.com/hammackj/bard).
   macos:
     name: macOS disk image
+    needs: audit
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -162,6 +179,7 @@ jobs:
 
   windows:
     name: Windows installer
+    needs: audit
     runs-on: windows-2025
     defaults:
       run:
