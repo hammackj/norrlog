@@ -148,6 +148,12 @@ pub(super) struct XpBarRequest {
 /// gains, never the bar, so its count falls short of a level it did not see
 /// begin; this sets the figure the count goes on from, until the level
 /// changes. Answers with the experience summary as it now stands.
+///
+/// Set for this run either way; a reading the history database refused is
+/// an error status saying so ("Changed for now, but not saved"), as the
+/// settings endpoints answer, so a client can tell it from a saved one. The
+/// database is held from the change to the save, so two readings at once
+/// are saved in the order they were made.
 pub(super) async fn put_xp_bar(
     State(s): State<AppState>,
     Json(req): Json<XpBarRequest>,
@@ -159,6 +165,8 @@ pub(super) async fn put_xp_bar(
         )
             .into_response();
     }
+    // History, then the engine: nothing takes them the other way round.
+    let mut history = s.store.as_ref().map(|st| st.lock());
     let (bar, snap) = {
         let mut engine = s.engine.locked("engine");
         let bar = engine.set_xp_bar(req.percent);
@@ -169,16 +177,25 @@ pub(super) async fn put_xp_bar(
     // minutes away.
     *s.snapshot.writing("snapshot") = snap;
     let _ = s.updates.send(());
-    if let Some(store) = &s.store {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        if let Err(e) = store.locked("history").put_xp_bar(bar, now) {
-            return (StatusCode::OK, format!("set, but not saved: {e}")).into_response();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let saved = match history.as_mut() {
+        None => Err("no history is kept, so it lasts until norrlogd stops".to_string()),
+        Some(Ok(st)) => st.put_xp_bar(bar, now).map_err(|e| e.to_string()),
+        Some(Err(_)) => {
+            Err("the history database is unavailable after an earlier failure".to_string())
         }
+    };
+    drop(history);
+    match saved {
+        Ok(()) => Json(exp).into_response(),
+        Err(e) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Changed for now, but not saved: {e}"),
+        ),
     }
-    Json(exp).into_response()
 }
 
 /// Assigned tasks with step counts, and achievements earned.

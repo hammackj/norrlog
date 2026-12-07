@@ -360,6 +360,53 @@ async fn a_class_level_is_shown_only_once_saved() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// An XP bar the history database refuses is set for now and answered as
+/// not saved, an error status a client can tell from a saved one.
+#[tokio::test]
+async fn an_xp_bar_that_was_not_saved_says_so() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-xpbar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("history.db");
+    let mut s = state_with(&[]);
+    let store = Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+    ));
+    s.store = Some(Arc::clone(&store));
+    let post = |s: &AppState, percent: f64| {
+        put_xp_bar(
+            State(s.clone()),
+            Json(XpBarRequest {
+                percent: Some(percent),
+            }),
+        )
+    };
+    let shown = |s: &AppState| s.engine.locked("engine").snapshot(1).exp.percent;
+
+    assert_eq!(post(&s, 40.0).await.status(), StatusCode::OK);
+    assert!(store.locked("history").xp_bar().unwrap().is_some());
+
+    {
+        let held = Arc::clone(&store);
+        let _ = std::thread::spawn(move || {
+            let _guard = held.lock().unwrap();
+            panic!("poison the store");
+        })
+        .join();
+    }
+    let resp = post(&s, 55.5).await;
+    assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let body = axum::body::to_bytes(resp.into_body(), 1 << 16)
+        .await
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&body).contains("not saved"),
+        "{}",
+        String::from_utf8_lossy(&body)
+    );
+    assert!((shown(&s) - 55.5).abs() < 1e-9, "set for now all the same");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Two corrections to one class at once: A is saved, then B is let in
 /// before A is applied. Whichever the database ends with is the level
 /// shown, so the live view and a restart agree.

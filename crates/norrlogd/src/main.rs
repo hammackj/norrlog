@@ -1460,18 +1460,22 @@ pub(crate) fn flush_history(
             e.record(),
         )
     };
-    // A bar reading carried over a level-up, so that a restart that does
-    // not read back past the level-up still starts from it.
-    let moved_bar = { engine.locked("engine").take_moved_xp_bar() };
     let source = path.to_string_lossy().to_string();
     let mut st = store.locked("history");
+    // A bar reading carried over a level-up, so that a restart that does
+    // not read back past the level-up still starts from it. Marked saved
+    // only once it is; a failed save is tried at the next flush.
+    let moved_bar = { engine.locked("engine").moved_xp_bar() };
     if let Some(bar) = moved_bar {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        if let Err(e) = st.put_xp_bar(bar, now) {
-            eprintln!("[norrlogd] could not save the carried XP bar: {e}");
+        match st.put_xp_bar(bar, now) {
+            Ok(()) => engine.locked("engine").moved_xp_bar_saved(bar),
+            Err(e) => {
+                eprintln!("[norrlogd] could not save the carried XP bar (tried again later): {e}")
+            }
         }
     }
     let keyed = st
@@ -1923,6 +1927,56 @@ mod tests {
         super::save_checkpoint(&engine, &good, &reading, mark, &committed);
         assert!(settle(&committed, mark.bytes), "saved, so committed");
         assert!(good.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A bar carried over a level-up that the database refuses stays to be
+    /// saved, and the next flush saves it.
+    #[test]
+    fn a_carried_bar_the_database_refused_is_saved_at_the_next_flush() {
+        let dir = std::env::temp_dir().join(format!("norrlogd-carried-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("history.db");
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        let store = Arc::new(Mutex::new(
+            store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+        ));
+        let engine = Arc::new(Mutex::new(Engine::new(
+            "Tharn".to_string(),
+            norrlog_core::spell::SpellDb::empty(),
+        )));
+        {
+            let mut e = engine.locked("engine");
+            for l in [
+                "[Tue Jul 28 14:00:00 2026] You have gained a level! Welcome to level 20!",
+                "[Tue Jul 28 14:01:00 2026] You gain experience! (3.000%)",
+            ] {
+                e.push_line(l);
+            }
+            e.set_xp_bar(Some(97.0));
+            for l in [
+                "[Tue Jul 28 14:05:00 2026] You have gained a level! Welcome to level 21!",
+                "[Tue Jul 28 14:05:00 2026] You gain experience! (4.000%)",
+            ] {
+                e.push_line(l);
+            }
+            assert!(e.moved_xp_bar().is_some(), "carried over the level");
+        }
+        let raw = rusqlite::Connection::open(&db).unwrap();
+        raw.execute_batch("ALTER TABLE stated_values RENAME TO hidden")
+            .unwrap();
+        let _ = flush_history(&engine, &store, &log, None);
+        assert!(
+            engine.locked("engine").moved_xp_bar().is_some(),
+            "refused, so still to be saved"
+        );
+        raw.execute_batch("ALTER TABLE hidden RENAME TO stated_values")
+            .unwrap();
+        let _ = flush_history(&engine, &store, &log, None);
+        assert_eq!(engine.locked("engine").moved_xp_bar(), None);
+        let saved = store.locked("history").xp_bar().unwrap().unwrap();
+        assert_eq!(saved.level, 21);
         let _ = std::fs::remove_dir_all(dir);
     }
 
