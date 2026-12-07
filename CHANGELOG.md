@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Settings says when a class module change was not saved.** Adding or
+  removing a module's preset alert, or switching a module on or off,
+  ignored the daemon's answer, so a change the history database refused
+  looked done until the list reloaded, and the reason was shown nowhere.
+  The daemon's reason now shows under the Class modules list, as the
+  Alerts tab shows a refused alert, until the next change there works.
+
 - **Sky turn-ins in the same second are both kept.** Two complete
   turn-ins of one quest within a second counted two while the log was
   read but were stored as one, so the history (and the count after a

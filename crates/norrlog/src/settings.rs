@@ -103,6 +103,8 @@ pub struct SettingsView {
     /// a module's presets show whether they have been taken.
     modules: Vec<ModuleRow>,
     alert_ids: std::collections::HashSet<String>,
+    /// Why the daemon refused the last module switch or preset alert change.
+    modules_err: Option<String>,
     /// Why the last theme or scale change could not be saved.
     display_err: Option<String>,
     /// Bumped by every status message, so a timer clears only its own.
@@ -207,6 +209,7 @@ impl SettingsView {
             marks: Vec::new(),
             modules: Vec::new(),
             alert_ids: Default::default(),
+            modules_err: None,
             display_err: None,
             cfg_gen: 0,
             exp_gen: 0,
@@ -318,8 +321,11 @@ impl SettingsView {
         let Some(api) = self.api.clone() else { return };
         self.track(cx.spawn(async move |this, cx| {
             let body = serde_json::json!({ "class": class, "enabled": enabled });
-            let _ = api.post_json("/api/class-modules".into(), body).await;
-            let _ = this.update(cx, |v, cx| v.load_modules(cx));
+            let got = api.post_json("/api/class-modules".into(), body).await;
+            let _ = this.update(cx, |v, cx| {
+                v.modules_err = refusal(&class, got);
+                v.load_modules(cx)
+            });
         }));
     }
 
@@ -327,7 +333,7 @@ impl SettingsView {
     fn take_preset(&mut self, rule: norrlog_api::AlertRule, take: bool, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
         self.track(cx.spawn(async move |this, cx| {
-            let _ = if take {
+            let got = if take {
                 api.post_json("/api/alerts".into(), serde_json::json!(rule))
                     .await
             } else {
@@ -337,7 +343,12 @@ impl SettingsView {
                 )
                 .await
             };
-            let _ = this.update(cx, |v, cx| v.load_modules(cx));
+            // A refusal stays on screen, as on the Alerts tab: the reload
+            // shows the preset as it still is, and this says why.
+            let _ = this.update(cx, |v, cx| {
+                v.modules_err = refusal(&rule.name, got);
+                v.load_modules(cx)
+            });
         }));
     }
 
@@ -855,6 +866,15 @@ const THEME_HINT: &str = "The default matches eqldb and hammackj.com, so the too
     this window; the overlay keeps its own palette, tuned against game footage rather than a desktop.";
 const SCALE_HINT: &str =
     "Scales the whole window, text and spacing alike, to taste. Applies immediately.";
+
+/// What to show under the class modules after a change to `what` (a class
+/// or a preset alert's name): the daemon's reason when it refused, so the
+/// list's reload does not pass a failed save off as done; else nothing,
+/// clearing an earlier refusal.
+fn refusal(what: &str, got: Result<(), String>) -> Option<String> {
+    got.err().map(|why| format!("{what}: {why}"))
+}
+
 const MODULES_HINT: &str = "A module shows on the Dashboard while you play its class: the \
 buffs to keep up, the ability timers and the class's own panel. An added alert is an ordinary \
 rule on the Alerts tab, to change or switch off there.";
@@ -1542,7 +1562,12 @@ impl SettingsView {
                     .child(presets),
             );
         }
-        card("Class modules").child(list).child(hint(MODULES_HINT))
+        card("Class modules")
+            .child(list)
+            .child(hint(MODULES_HINT))
+            .when_some(self.modules_err.clone(), |d, e| {
+                d.child(div().text_sm().text_color(hex(ERR)).child(e))
+            })
     }
 
     fn render_marks(&self, cx: &mut Context<Self>) -> Div {
@@ -1675,8 +1700,20 @@ mod tests {
     // Not `super::*`: that brings in `gpui::test`, which shadows `#[test]`.
     use super::{
         HistoryBrief, LogFile, builds, bytes, eqdb_mode_of, file_time, log_option_at,
-        markdown_rows, scale_json,
+        markdown_rows, refusal, scale_json,
     };
+
+    /// A module switch or preset alert the daemon refused shows its reason,
+    /// named; one that worked clears the line.
+    #[test]
+    fn a_refused_module_change_says_why() {
+        let why = "Not saved: the history database is unavailable".to_string();
+        assert_eq!(
+            refusal("Evade ready", Err(why)).as_deref(),
+            Some("Evade ready: Not saved: the history database is unavailable")
+        );
+        assert_eq!(refusal("Evade ready", Ok(())), None);
+    }
 
     #[test]
     fn formats_follow_settings_js() {
