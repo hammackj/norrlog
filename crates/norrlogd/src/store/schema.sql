@@ -582,3 +582,18 @@ CREATE TABLE IF NOT EXISTS spots (
     gap        INTEGER NOT NULL,
     PRIMARY KEY (game, character, server, source, name, at)
 );
+
+-- One log's tradeskill report, whole, as the engine gave it after reading
+-- the log from its first byte. Kept whole rather than in rows: a bundle
+-- takes one character's report (the costs are that character's averages,
+-- and do not sum), and the report's own JSON is what eqldb reads too.
+-- `attempts` is successes plus failures, for picking the fullest.
+CREATE TABLE IF NOT EXISTS tradeskill_reports (
+    game       TEXT NOT NULL,
+    character  TEXT NOT NULL,
+    server     TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    attempts   INTEGER NOT NULL,
+    report     TEXT NOT NULL,
+    PRIMARY KEY (game, character, server, source)
+);

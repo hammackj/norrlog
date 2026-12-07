@@ -352,6 +352,13 @@ pub fn build(
     let (profiles, health) = store.bestiary_excluding(Game::EverQuestLegends.slug(), "")?;
     b.creatures = norrlog_core::bestiary::merge(profiles, &health);
 
+    // What was made, from the one fullest report: costs are one character's
+    // averages and do not sum, as eqldb's own export has it.
+    b.observed_recipes = store
+        .fullest_tradeskills(Game::EverQuestLegends.slug())?
+        .map(|r| norrlog_core::bundle::ObservedRecipe::from_report(&r))
+        .unwrap_or_default();
+
     // Claiming nothing, deliberately.
     //
     // `sources` used to be this bundle's declaration of what it was

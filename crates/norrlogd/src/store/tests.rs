@@ -1807,3 +1807,50 @@ fn stored_sky_turn_ins_gain_an_occurrence() {
         [("Nature".to_string(), 2, 100)]
     );
 }
+
+/// A bundle carries what was made, from the fullest report of its game:
+/// one report, never a sum, and never another game's.
+#[test]
+fn a_bundle_takes_the_fullest_tradeskill_report_of_its_game() {
+    use norrlog_core::tradeskill::{CraftRecord, TradeskillTracker};
+    let report = |item: &str, made: u32| {
+        let mut r = TradeskillTracker::new().report();
+        r.crafts = vec![CraftRecord {
+            item: item.into(),
+            skill: Some("Baking".into()),
+            successes: made,
+            failures: 1,
+            last_attempt: 0,
+            skill_ups: 0,
+        }];
+        r.total_successes = made;
+        r.total_failures = 1;
+        r
+    };
+    let mut st = Store::in_memory().unwrap();
+    // A played server: "test" is left out of bundles.
+    st.server = "freeport".into();
+    st.put_tradeskills("everquest-legends", "log-a", &report("Bread", 3))
+        .unwrap();
+    st.put_tradeskills("everquest-legends", "log-b", &report("Pie", 9))
+        .unwrap();
+    st.put_tradeskills("everquest", "log-c", &report("Cake", 50))
+        .unwrap();
+    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
+    let made: Vec<_> = b
+        .observed_recipes
+        .iter()
+        .map(|r| (r.product.as_str(), r.basis.as_str(), r.combines))
+        .collect();
+    assert_eq!(made, [("Pie", "combines", 10)]);
+
+    // A whole read that made nothing takes the log's report away.
+    st.put_tradeskills("everquest-legends", "log-b", &report("Pie", 0))
+        .unwrap();
+    let mut none = TradeskillTracker::new().report();
+    none.prices.clear();
+    st.put_tradeskills("everquest-legends", "log-b", &none)
+        .unwrap();
+    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
+    assert_eq!(b.observed_recipes[0].product, "Bread");
+}

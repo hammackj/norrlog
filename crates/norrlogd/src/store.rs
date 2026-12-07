@@ -36,6 +36,7 @@ mod history;
 mod record;
 mod schema;
 mod sources;
+mod tradeskills;
 mod vendors;
 
 pub use sources::source_key;

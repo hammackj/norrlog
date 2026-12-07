@@ -1632,11 +1632,11 @@ pub(crate) fn flush_history(
     let (kills, encs, levels, aa) = { engine.locked("engine").history_to_persist() };
     let sky_turn_ins = { engine.locked("engine").sky_turn_ins() };
     let grants = { engine.locked("engine").grants_to_persist() };
-    let (drops, prices, game, bestiary, health, record) = {
+    let (drops, tradeskills, game, bestiary, health, record) = {
         let e = engine.locked("engine");
         (
             e.drop_report(),
-            e.tradeskill_report().prices,
+            e.tradeskill_report(),
             e.game(),
             e.bestiary_report(),
             e.bestiary_health_samples(),
@@ -1686,7 +1686,8 @@ pub(crate) fn flush_history(
     let written = if whole {
         keyed
             .and_then(|_| st.put_drops(game.slug(), &source, &drops))
-            .and_then(|_| st.put_vendors(game.slug(), &source, &prices))
+            .and_then(|_| st.put_vendors(game.slug(), &source, &tradeskills.prices))
+            .and_then(|_| st.put_tradeskills(game.slug(), &source, &tradeskills))
             .and_then(|_| st.put_bestiary(game.slug(), &source, &bestiary, &health))
             .and_then(|_| st.put_record(game, &source, &record))
     } else {

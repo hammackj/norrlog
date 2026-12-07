@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Bundles carry what was made** (Legends). A whole read keeps the log's
+  tradeskill report in the history, and `--bundle-out` puts the fullest
+  one into `observed_recipes`: costed recipes, and every other product
+  made with its combines, successes, failures and skill-ups. One report,
+  not a sum, as eqldb's own export does: the costs are one character's
+  averages. Before, bundles never carried them.
+- **A long log's first read no longer slows down as it goes.** With the
+  spell file loaded, every line tallied all the class evidence seen so
+  far. Four Legends logs (380 MB) that took hours now read in about a
+  minute. Engine `8c8486c`.
 - **Class panels time AAs from their first use** (live EverQuest). The
   server keeps AA recasts to itself, so a panel used to learn one only
   after the game said "You can use the ability … again in". The daemon
