@@ -23,336 +23,21 @@ impl Store {
         let (c, sv) = (self.character.clone(), self.server.clone());
         let tag = crate::record::tag(game);
         let tx = self.conn.transaction()?;
+        let o = Owner {
+            tag,
+            c: &c,
+            sv: &sv,
+            source,
+        };
         let mut n = 0usize;
-        {
-            // Considers. A creature with no levels at all still gets a row,
-            // at level -1 and with `times` 0, so its rare and raid marks
-            // survive. See the schema for why -1 rather than 0, and for why
-            // this path does not fire against today's grammar. `times` is
-            // zero because the collector's own count is the sum over levels,
-            // so a placeholder carrying a count would inflate every total.
-            tx.execute(
-                "DELETE FROM considers WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO considers
-                 (game, character, server, source, creature, level, times, rare, raid)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )?;
-            for con in r.consider.seen().values() {
-                if con.levels.is_empty() {
-                    if con.rare || con.raid {
-                        stmt.execute(params![
-                            tag,
-                            c,
-                            sv,
-                            source,
-                            con.name,
-                            -1i64,
-                            0i64,
-                            con.rare as i64,
-                            con.raid as i64
-                        ])?;
-                        n += 1;
-                    }
-                    continue;
-                }
-                for (level, times) in &con.levels {
-                    stmt.execute(params![
-                        tag,
-                        c,
-                        sv,
-                        source,
-                        con.name,
-                        *level as i64,
-                        *times as i64,
-                        con.rare as i64,
-                        con.raid as i64
-                    ])?;
-                    n += 1;
-                }
-            }
-        }
-        {
-            // Coin.
-            tx.execute(
-                "DELETE FROM coin WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO coin
-                 (game, character, server, source, day, zone, kind, copper, times,
-                  first_seen, last_seen)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
-            )?;
-            for ((day, zone, kind), t) in r.coin.totals() {
-                stmt.execute(params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    day,
-                    zone,
-                    kind.as_str(),
-                    t.copper as i64,
-                    t.times as i64,
-                    t.first,
-                    t.last
-                ])?;
-                n += 1;
-            }
-        }
-        {
-            // Forage. The empty-item row carries the failures — see the
-            // schema. Written even when a zone yielded nothing at all, which
-            // is the only way "foraged here, got nothing" is recorded.
-            tx.execute(
-                "DELETE FROM forage WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO forage
-                 (game, character, server, source, zone, item, times, first_seen, last_seen)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )?;
-            for (zone, z) in r.forage.zones() {
-                for (item, times) in &z.found {
-                    stmt.execute(params![
-                        tag,
-                        c,
-                        sv,
-                        source,
-                        zone,
-                        item,
-                        *times as i64,
-                        z.first,
-                        z.last
-                    ])?;
-                    n += 1;
-                }
-                if z.empty > 0 {
-                    stmt.execute(params![
-                        tag,
-                        c,
-                        sv,
-                        source,
-                        zone,
-                        "",
-                        z.empty as i64,
-                        z.first,
-                        z.last
-                    ])?;
-                    n += 1;
-                }
-            }
-        }
-        {
-            // Faction. Three tables; see the schema for why the offer counts
-            // are not columns on the adjustments.
-            for t in [
-                "faction_hits",
-                "faction_turnins",
-                "faction_offers",
-                "faction_bursts",
-            ] {
-                tx.execute(
-                    &format!(
-                        "DELETE FROM {t} WHERE game=?1 AND character=?2 AND server=?3 AND source=?4"
-                    ),
-                    params![tag, c, sv, source],
-                )?;
-            }
-            let f = &r.faction;
-            let mut hit = tx.prepare(
-                "INSERT OR REPLACE INTO faction_hits
-                 (game, character, server, source, creature, zone, faction, amount, times)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )?;
-            let mut turn = tx.prepare(
-                "INSERT OR REPLACE INTO faction_turnins
-                 (game, character, server, source, npc, item, faction, amount, times)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )?;
-            for ((cause, faction), moves) in f.moves() {
-                for (amount, times) in &moves.amounts {
-                    match cause {
-                        norrlog_core::collect::FactionCause::Kill { creature, zone } => {
-                            hit.execute(params![
-                                tag,
-                                c,
-                                sv,
-                                source,
-                                f.creature_display(creature).unwrap_or(creature),
-                                f.zone_display(zone).unwrap_or(zone),
-                                faction,
-                                *amount,
-                                *times as i64
-                            ])?;
-                        }
-                        norrlog_core::collect::FactionCause::TurnIn { npc, item } => {
-                            turn.execute(params![
-                                tag,
-                                c,
-                                sv,
-                                source,
-                                npc,
-                                item,
-                                faction,
-                                *amount,
-                                *times as i64
-                            ])?;
-                        }
-                    }
-                    n += 1;
-                }
-            }
-            let mut offer = tx.prepare(
-                "INSERT OR REPLACE INTO faction_offers
-                 (game, character, server, source, npc, item, offered, handins)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-            )?;
-            let mut pairs: std::collections::BTreeSet<(String, String)> =
-                f.offered.keys().cloned().collect();
-            pairs.extend(f.handins.keys().cloned());
-            for (npc, item) in pairs {
-                offer.execute(params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    npc,
-                    item,
-                    f.offered
-                        .get(&(npc.clone(), item.clone()))
-                        .copied()
-                        .unwrap_or(0) as i64,
-                    f.handins
-                        .get(&(npc.clone(), item.clone()))
-                        .copied()
-                        .unwrap_or(0) as i64
-                ])?;
-                n += 1;
-            }
-            tx.execute(
-                "INSERT OR REPLACE INTO faction_bursts
-                 (game, character, server, source, seen, attributed, to_turnins)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7)",
-                params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    f.bursts as i64,
-                    f.to_kill as i64,
-                    f.to_turnin as i64
-                ],
-            )?;
-        }
-        {
-            tx.execute(
-                "DELETE FROM players WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO players
-                 (game, character, server, source, name, level, classes, race)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-            )?;
-            for p in r.players.seen().values() {
-                stmt.execute(params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    p.name,
-                    p.level as i64,
-                    p.classes.join("|"),
-                    p.race
-                ])?;
-                n += 1;
-            }
-        }
-        {
-            // MAX, not REPLACE: a skill only goes up, so a lower reading is an
-            // older one. This is also why there is no DELETE above it -- a
-            // ceiling is not a per-log running total.
-            let mut stmt = tx.prepare(
-                "INSERT INTO skills (game, character, server, skill, at_least)
-                 VALUES (?1,?2,?3,?4,?5)
-                 ON CONFLICT (game, character, server, skill)
-                 DO UPDATE SET at_least = MAX(at_least, excluded.at_least)",
-            )?;
-            for (skill, at_least) in r.skills.best() {
-                stmt.execute(params![tag, c, sv, skill, *at_least as i64])?;
-                n += 1;
-            }
-        }
-        {
-            tx.execute(
-                "DELETE FROM markers WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO markers
-                 (game, character, server, source, name, kind, role, zone, zone_short,
-                  x, y, z, level)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
-            )?;
-            for m in r.markers.spawn_points(crate::record::SPAWN_RADIUS) {
-                stmt.execute(params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    m.name,
-                    crate::record::marker_kind(m.kind),
-                    m.role,
-                    m.zone,
-                    m.zone_short,
-                    m.x,
-                    m.y,
-                    m.z,
-                    m.level.map(|l| l as i64)
-                ])?;
-                n += 1;
-            }
-            let mut zone = tx.prepare(
-                "INSERT OR REPLACE INTO map_zones (game, zone, zone_short) VALUES (?1,?2,?3)",
-            )?;
-            for (z, short) in r.markers.zones() {
-                zone.execute(params![tag, z, short])?;
-                n += 1;
-            }
-        }
-        {
-            tx.execute(
-                "DELETE FROM spots WHERE game=?1 AND character=?2 AND server=?3 AND source=?4",
-                params![tag, c, sv, source],
-            )?;
-            let mut stmt = tx.prepare(
-                "INSERT OR REPLACE INTO spots
-                 (game, character, server, source, name, zone, zone_short, x, y, z, at, gap)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
-            )?;
-            for sp in r.spots.spots() {
-                stmt.execute(params![
-                    tag,
-                    c,
-                    sv,
-                    source,
-                    sp.name,
-                    sp.zone,
-                    sp.zone_short,
-                    sp.x,
-                    sp.y,
-                    sp.z,
-                    sp.at,
-                    sp.gap
-                ])?;
-                n += 1;
-            }
-        }
+        n += put_considers(&tx, &o, r)?;
+        n += put_coin(&tx, &o, r)?;
+        n += put_forage(&tx, &o, r)?;
+        n += put_faction(&tx, &o, r)?;
+        n += put_players(&tx, &o, r)?;
+        n += put_skills(&tx, &o, r)?;
+        n += put_markers(&tx, &o, r)?;
+        n += put_spots(&tx, &o, r)?;
         tx.commit()?;
         Ok(n)
     }
@@ -814,4 +499,362 @@ impl Store {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
+}
+
+// ---- writing the record, a table at a time --------------------------------
+
+/// Whose rows a record write replaces: one log's, for one character on one
+/// server of one game. Every other log's rows are left alone.
+#[derive(Clone, Copy)]
+struct Owner<'a> {
+    tag: &'a str,
+    c: &'a str,
+    sv: &'a str,
+    source: &'a str,
+}
+
+/// Remove `o`'s rows from `table`, before they are written afresh.
+fn clear(tx: &Connection, o: &Owner, table: &str) -> Result<()> {
+    tx.execute(
+        &format!("DELETE FROM {table} WHERE game=?1 AND character=?2 AND server=?3 AND source=?4"),
+        params![o.tag, o.c, o.sv, o.source],
+    )?;
+    Ok(())
+}
+
+fn put_considers(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    // Considers. A creature with no levels at all still gets a row,
+    // at level -1 and with `times` 0, so its rare and raid marks
+    // survive. See the schema for why -1 rather than 0, and for why
+    // this path does not fire against today's grammar. `times` is
+    // zero because the collector's own count is the sum over levels,
+    // so a placeholder carrying a count would inflate every total.
+    clear(tx, o, "considers")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO considers
+         (game, character, server, source, creature, level, times, rare, raid)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+    )?;
+    for con in r.consider.seen().values() {
+        if con.levels.is_empty() {
+            if con.rare || con.raid {
+                stmt.execute(params![
+                    tag,
+                    c,
+                    sv,
+                    source,
+                    con.name,
+                    -1i64,
+                    0i64,
+                    con.rare as i64,
+                    con.raid as i64
+                ])?;
+                n += 1;
+            }
+            continue;
+        }
+        for (level, times) in &con.levels {
+            stmt.execute(params![
+                tag,
+                c,
+                sv,
+                source,
+                con.name,
+                *level as i64,
+                *times as i64,
+                con.rare as i64,
+                con.raid as i64
+            ])?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+fn put_coin(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    // Coin.
+    clear(tx, o, "coin")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO coin
+         (game, character, server, source, day, zone, kind, copper, times,
+          first_seen, last_seen)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+    )?;
+    for ((day, zone, kind), t) in r.coin.totals() {
+        stmt.execute(params![
+            tag,
+            c,
+            sv,
+            source,
+            day,
+            zone,
+            kind.as_str(),
+            t.copper as i64,
+            t.times as i64,
+            t.first,
+            t.last
+        ])?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn put_forage(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    // Forage. The empty-item row carries the failures — see the
+    // schema. Written even when a zone yielded nothing at all, which
+    // is the only way "foraged here, got nothing" is recorded.
+    clear(tx, o, "forage")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO forage
+         (game, character, server, source, zone, item, times, first_seen, last_seen)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+    )?;
+    for (zone, z) in r.forage.zones() {
+        for (item, times) in &z.found {
+            stmt.execute(params![
+                tag,
+                c,
+                sv,
+                source,
+                zone,
+                item,
+                *times as i64,
+                z.first,
+                z.last
+            ])?;
+            n += 1;
+        }
+        if z.empty > 0 {
+            stmt.execute(params![
+                tag,
+                c,
+                sv,
+                source,
+                zone,
+                "",
+                z.empty as i64,
+                z.first,
+                z.last
+            ])?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+fn put_faction(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    // Faction. Three tables; see the schema for why the offer counts
+    // are not columns on the adjustments.
+    for t in [
+        "faction_hits",
+        "faction_turnins",
+        "faction_offers",
+        "faction_bursts",
+    ] {
+        clear(tx, o, t)?;
+    }
+    let f = &r.faction;
+    let mut hit = tx.prepare(
+        "INSERT OR REPLACE INTO faction_hits
+         (game, character, server, source, creature, zone, faction, amount, times)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+    )?;
+    let mut turn = tx.prepare(
+        "INSERT OR REPLACE INTO faction_turnins
+         (game, character, server, source, npc, item, faction, amount, times)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+    )?;
+    for ((cause, faction), moves) in f.moves() {
+        for (amount, times) in &moves.amounts {
+            match cause {
+                norrlog_core::collect::FactionCause::Kill { creature, zone } => {
+                    hit.execute(params![
+                        tag,
+                        c,
+                        sv,
+                        source,
+                        f.creature_display(creature).unwrap_or(creature),
+                        f.zone_display(zone).unwrap_or(zone),
+                        faction,
+                        *amount,
+                        *times as i64
+                    ])?;
+                }
+                norrlog_core::collect::FactionCause::TurnIn { npc, item } => {
+                    turn.execute(params![
+                        tag,
+                        c,
+                        sv,
+                        source,
+                        npc,
+                        item,
+                        faction,
+                        *amount,
+                        *times as i64
+                    ])?;
+                }
+            }
+            n += 1;
+        }
+    }
+    let mut offer = tx.prepare(
+        "INSERT OR REPLACE INTO faction_offers
+         (game, character, server, source, npc, item, offered, handins)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+    )?;
+    let mut pairs: std::collections::BTreeSet<(String, String)> =
+        f.offered.keys().cloned().collect();
+    pairs.extend(f.handins.keys().cloned());
+    for (npc, item) in pairs {
+        offer.execute(params![
+            tag,
+            c,
+            sv,
+            source,
+            npc,
+            item,
+            f.offered
+                .get(&(npc.clone(), item.clone()))
+                .copied()
+                .unwrap_or(0) as i64,
+            f.handins
+                .get(&(npc.clone(), item.clone()))
+                .copied()
+                .unwrap_or(0) as i64
+        ])?;
+        n += 1;
+    }
+    tx.execute(
+        "INSERT OR REPLACE INTO faction_bursts
+         (game, character, server, source, seen, attributed, to_turnins)
+         VALUES (?1,?2,?3,?4,?5,?6,?7)",
+        params![
+            tag,
+            c,
+            sv,
+            source,
+            f.bursts as i64,
+            f.to_kill as i64,
+            f.to_turnin as i64
+        ],
+    )?;
+    Ok(n)
+}
+
+fn put_players(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    clear(tx, o, "players")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO players
+         (game, character, server, source, name, level, classes, race)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+    )?;
+    for p in r.players.seen().values() {
+        stmt.execute(params![
+            tag,
+            c,
+            sv,
+            source,
+            p.name,
+            p.level as i64,
+            p.classes.join("|"),
+            p.race
+        ])?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn put_skills(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, .. } = *o;
+    let mut n = 0usize;
+    // MAX, not REPLACE: a skill only goes up, so a lower reading is an
+    // older one. This is also why there is no DELETE above it -- a
+    // ceiling is not a per-log running total.
+    let mut stmt = tx.prepare(
+        "INSERT INTO skills (game, character, server, skill, at_least)
+         VALUES (?1,?2,?3,?4,?5)
+         ON CONFLICT (game, character, server, skill)
+         DO UPDATE SET at_least = MAX(at_least, excluded.at_least)",
+    )?;
+    for (skill, at_least) in r.skills.best() {
+        stmt.execute(params![tag, c, sv, skill, *at_least as i64])?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn put_markers(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    clear(tx, o, "markers")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO markers
+         (game, character, server, source, name, kind, role, zone, zone_short,
+          x, y, z, level)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+    )?;
+    for m in r.markers.spawn_points(crate::record::SPAWN_RADIUS) {
+        stmt.execute(params![
+            tag,
+            c,
+            sv,
+            source,
+            m.name,
+            crate::record::marker_kind(m.kind),
+            m.role,
+            m.zone,
+            m.zone_short,
+            m.x,
+            m.y,
+            m.z,
+            m.level.map(|l| l as i64)
+        ])?;
+        n += 1;
+    }
+    let mut zone =
+        tx.prepare("INSERT OR REPLACE INTO map_zones (game, zone, zone_short) VALUES (?1,?2,?3)")?;
+    for (z, short) in r.markers.zones() {
+        zone.execute(params![tag, z, short])?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn put_spots(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
+    let Owner { tag, c, sv, source } = *o;
+    let mut n = 0usize;
+    clear(tx, o, "spots")?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO spots
+         (game, character, server, source, name, zone, zone_short, x, y, z, at, gap)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+    )?;
+    for sp in r.spots.spots() {
+        stmt.execute(params![
+            tag,
+            c,
+            sv,
+            source,
+            sp.name,
+            sp.zone,
+            sp.zone_short,
+            sp.x,
+            sp.y,
+            sp.z,
+            sp.at,
+            sp.gap
+        ])?;
+        n += 1;
+    }
+    Ok(n)
 }
