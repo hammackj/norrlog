@@ -79,25 +79,44 @@ pub fn save_patch(patch: serde_json::Map<String, serde_json::Value>) -> std::io:
     save_patch_at(&p, patch)
 }
 
+/// Staging files made by [`replace_file`] in this process, for their names.
+static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many taken names [`replace_file`] steps past before giving up.
+const STAGING_TRIES: u32 = 64;
+
 /// Replace `p` with `bytes` in one step: written to a sibling of its own
 /// (named for this process and write, created fresh, so a concurrent
-/// writer can neither truncate nor rename it), then renamed over `p`. The
-/// sibling is removed if anything fails.
+/// writer can neither truncate nor rename it), then renamed over `p`.
+///
+/// A name that is already taken (a file left by an earlier process with
+/// the same id) is stepped past, not touched. Only a sibling this call
+/// created is removed if anything fails.
 pub(crate) fn replace_file(p: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static WRITES: AtomicU64 = AtomicU64::new(0);
+    use std::sync::atomic::Ordering;
     let name = p.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = p.with_file_name(format!(
-        ".{name}.{}.{}.tmp",
-        std::process::id(),
-        WRITES.fetch_add(1, Ordering::Relaxed)
-    ));
-    let written = (|| {
-        let mut f = std::fs::OpenOptions::new()
+    let mut tries = 0;
+    let (mut f, tmp) = loop {
+        let tmp = p.with_file_name(format!(
+            ".{name}.{}.{}.tmp",
+            std::process::id(),
+            WRITES.fetch_add(1, Ordering::Relaxed)
+        ));
+        match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&tmp)?;
+            .open(&tmp)
+        {
+            Ok(f) => break (f, tmp),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < STAGING_TRIES => {
+                tries += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    // From here the sibling is this call's own.
+    let written = (|| {
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);
@@ -481,6 +500,30 @@ mod tests {
             .filter(|n| n.ends_with(".tmp"))
             .collect();
         assert!(left.is_empty(), "{left:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A staging name left by another process with this id is stepped past
+    /// and left alone: the save succeeds and the old file keeps its bytes.
+    #[test]
+    fn a_taken_staging_name_is_left_alone() {
+        use std::sync::atomic::Ordering;
+        let dir = std::env::temp_dir().join(format!("norrlog-staging-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("config.json");
+        let next = WRITES.load(Ordering::Relaxed);
+        let taken: Vec<_> = (next..next + 3)
+            .map(|n| dir.join(format!(".config.json.{}.{n}.tmp", std::process::id())))
+            .collect();
+        for t in &taken {
+            std::fs::write(t, b"not mine").unwrap();
+        }
+        replace_file(&p, b"{}").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"{}");
+        for t in &taken {
+            assert_eq!(std::fs::read(t).unwrap(), b"not mine", "{}", t.display());
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
