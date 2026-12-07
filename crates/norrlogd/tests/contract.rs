@@ -373,3 +373,63 @@ async fn a_page_from_another_site_is_refused() {
     gone(port).await;
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// `--record-out` reads the game's recipe books as the daemon does: a tool
+/// a book names is handed back, not made, and a product it names is
+/// attributed to its tradeskill.
+#[test]
+fn a_record_export_reads_the_recipe_books() {
+    let s = scratch("record-books");
+    let home = s.dir.join("home");
+    let books = home.join(".config/norrlog/recipe-books/everquest");
+    std::fs::create_dir_all(&books).unwrap();
+    std::fs::write(
+        books.join("test.json"),
+        r#"{"tools": ["Tharn's Whittler"],
+            "recipes": [{"product": "Tharn's Arrow", "skill": "Fletching"}]}"#,
+    )
+    .unwrap();
+    let made = "You have fashioned the items together to create something new:";
+    std::fs::write(
+        &s.log,
+        format!(
+            "[Tue Jul 28 12:00:00 2026] You have entered West Commonlands.\n\
+             [Tue Jul 28 12:00:10 2026] {made} Tharn's Arrow.\n\
+             [Tue Jul 28 12:00:10 2026] {made} Tharn's Whittler.\n"
+        ),
+    )
+    .unwrap();
+    let out = s.dir.join("record");
+    let run = std::process::Command::new(env!("CARGO_BIN_EXE_norrlogd"))
+        .arg("--log")
+        .arg(&s.log)
+        .args(["--game", "eq", "--record-out"])
+        .arg(&out)
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("APPDATA", home.join("AppData/Roaming"))
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(out.join("tradeskills.eqlog_Tharn_freeport.json")).unwrap(),
+    )
+    .unwrap();
+    let crafts = report["crafts"].as_array().unwrap();
+    let names: Vec<&str> = crafts.iter().filter_map(|c| c["item"].as_str()).collect();
+    assert!(
+        !names.contains(&"Tharn's Whittler"),
+        "a tool counted as made: {names:?}"
+    );
+    let arrow = crafts
+        .iter()
+        .find(|c| c["item"] == "Tharn's Arrow")
+        .unwrap();
+    assert_eq!(arrow["skill"], "Fletching");
+    let _ = std::fs::remove_dir_all(&s.dir);
+}

@@ -892,6 +892,9 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         )
     });
 
+    // The game's recipe books on disk, as for the daemon and --record-out.
+    recipes::load(game);
+
     // Parsed one at a time rather than into one engine: the engine is built
     // around a character, and history rows are keyed on character and server
     // so an alt keeps its own. One log, one identity, one flush.
@@ -1061,6 +1064,10 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
                 .flatten(),
         )
     });
+    // The game's recipe books, as the daemon names them, so the tradeskill
+    // report tells tools from products the same way. Only those on disk: an
+    // export stays offline.
+    recipes::load(game);
     // The spell database matters here even though none of the six collectors
     // reads one: class detection does, and the Sky report is gated on which
     // classes you have played. Skipping it would make this run answer a
