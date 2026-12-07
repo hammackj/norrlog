@@ -37,9 +37,14 @@ pub(crate) fn ident(file: &File) -> Ident {
         use windows_sys::Win32::Storage::FileSystem::{
             GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
         };
-        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-        // SAFETY: the handle is open for as long as `file` is borrowed, and
-        // `info` is a valid out-pointer of the right type.
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: GetFileInformationByHandle reads the handle and writes one
+        // BY_HANDLE_FILE_INFORMATION through the pointer, nothing else. The
+        // handle is valid: `file` is borrowed for the whole call, so it
+        // cannot be closed under it. The pointer is to a live, initialised,
+        // properly aligned struct of exactly that type, borrowed mutably and
+        // not otherwise touched until the call returns. On failure (`ok` is
+        // 0) the struct is not read.
         let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) };
         (ok != 0).then(|| {
             (

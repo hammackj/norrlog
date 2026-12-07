@@ -20,6 +20,12 @@
 set -eu
 dir=${1:-"$HOME/.minisign"}
 mkdir -p "$dir"
+# Never inside a Git checkout, where one `git add -A` publishes it.
+if git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    rmdir "$dir" 2>/dev/null || true
+    echo "refusing: $dir is inside a Git repository; choose a directory outside it" >&2
+    exit 1
+fi
 umask 077
 minisign -G -W -s "$dir/norrlog-release.key" -p "$dir/norrlog-release.pub"
 echo

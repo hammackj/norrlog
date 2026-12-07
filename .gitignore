@@ -18,6 +18,16 @@ tmp/
 *.pcap
 *.pcapng
 
+# Secrets that must never be committed: the release signing key
+# (packaging/release-key.sh refuses to write inside the repository, but a
+# copy can still be made here), and local credential files.
+norrlog-release.key
+*.key
+*.pem
+.env
+.env.*
+credentials.json
+
 # Byte-compiled helpers in tools/.
 __pycache__/
 

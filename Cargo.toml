@@ -7,6 +7,13 @@ version = "0.2.0"
 edition = "2021"
 license = "MIT"
 authors = ["Jacob Hammack <172781+hammackj@users.noreply.github.com>"]
+# Checked in CI (the msrv job). The engine's own baseline; nothing here
+# needs newer.
+rust-version = "1.96"
+
+[workspace.lints.clippy]
+# Every unsafe block says why it is sound, right above it.
+undocumented_unsafe_blocks = "deny"
 
 [workspace.dependencies]
 regex = "1"

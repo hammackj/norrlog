@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+rust-version.workspace = true
+description = "The shared daemon: follows an EverQuest log and serves what it read"
+publish = false
+
+[lints]
+workspace = true
 
 [dependencies]
 norrlog-core = { workspace = true }

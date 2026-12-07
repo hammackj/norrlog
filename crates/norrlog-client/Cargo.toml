@@ -4,7 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+rust-version.workspace = true
+publish = false
 description = "Attach to the shared norrlogd, starting it if nobody has"
+
+[lints]
+workspace = true
 
 [dependencies]
 norrlog-api = { workspace = true }

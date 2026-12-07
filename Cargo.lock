@@ -4160,7 +4160,6 @@ dependencies = [
 name = "norrlog"
 version = "0.2.0"
 dependencies = [
- "anyhow",
  "async-channel",
  "base64",
  "chrono",
