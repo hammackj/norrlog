@@ -1,8 +1,9 @@
 //! `norrlogd` — the EverQuest Legends log analysis daemon.
 //!
 //! Parses a character's log, follows it live, and serves both a REST/WebSocket
-//! API and the overlay page. The Electron GUI and OBS both talk to this one
-//! process, so there is a single source of truth for what is happening in game.
+//! API and the overlay page. The native desktop app (`norrlog`, built on GPUI)
+//! and OBS both talk to this one process, so there is a single source of
+//! truth for what is happening in game.
 
 // Clippy 1.100.0 overflows its stack running this lint over this crate
 // (1.97.1 did not; a 256 MiB stack does not help, so it recurses without

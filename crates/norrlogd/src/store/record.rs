@@ -42,15 +42,6 @@ impl Store {
         Ok(n)
     }
 
-    /// The whole record on file, merged across every log and character.
-    ///
-    /// This is what a bundle is built from. The per-log reports the engine
-    /// serves are one log's reading; this is the accumulation, which is the
-    /// only thing that can honestly be sent — the daemon follows one log at a
-    /// time and the site is owed everything ever seen.
-    ///
-    /// `source` on each report reads `history` rather than a log's stem, for
-    /// the same reason: there is no one log this came from.
     /// This character's coin rows from every log but `except` (the one being
     /// followed, whose live count is fresher than its last flush).
     pub fn coin_rows(&self, game: Game, except: &str) -> Result<Vec<CoinRow>> {
@@ -82,6 +73,15 @@ impl Store {
         Ok(rows)
     }
 
+    /// The whole record on file, merged across every log and character.
+    ///
+    /// This is what a bundle is built from. The per-log reports the engine
+    /// serves are one log's reading; this is the accumulation, which is the
+    /// only thing that can honestly be sent — the daemon follows one log at a
+    /// time and the site is owed everything ever seen.
+    ///
+    /// `source` on each report reads `history` rather than a log's stem, for
+    /// the same reason: there is no one log this came from.
     pub fn record_reports(&self, game: Game) -> Result<crate::record::Reports> {
         let tag = crate::record::tag(game);
         use crate::record::*;
