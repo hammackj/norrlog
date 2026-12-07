@@ -447,22 +447,15 @@ fn newest_log(dir: &Path) -> Option<PathBuf> {
         .map(|(_, p)| p)
 }
 
-/// The install a Logs folder belongs to: its parent, when that holds the
-/// game's spell file. Anything else is not taken as an install.
 /// Whether `raw` is a load window the daemon takes: "all", nothing, or a
-/// whole number of hours or days.
+/// whole number of hours or days up to its maximum. The daemon's own rules
+/// ([`norrlog_client::since`]), so a window passed here never stops it.
 pub fn window_ok(raw: &str) -> bool {
-    let s = raw.trim();
-    if s.is_empty() || s.eq_ignore_ascii_case("all") {
-        return true;
-    }
-    let num = s.strip_suffix(['h', 'd', 'H', 'D']).unwrap_or("");
-    !num.is_empty()
-        && num.len() <= 6
-        && num.bytes().all(|b| b.is_ascii_digit())
-        && num.bytes().any(|b| b != b'0')
+    norrlog_client::since::parse(raw).is_some()
 }
 
+/// The install a Logs folder belongs to: its parent, when that holds the
+/// game's spell file. Anything else is not taken as an install.
 fn install_of(logs: &std::path::Path) -> Option<PathBuf> {
     let name = logs.file_name()?.to_string_lossy().to_lowercase();
     let dir = logs.parent()?;
@@ -802,14 +795,26 @@ mod tests {
         assert_eq!(a, ["--logs-dir", "/l", "--game-dir", "/g", "--since", "2d"]);
         // A saved window the daemon would refuse is left out, not passed on
         // to stop it at every start.
-        for bad in ["2026-09-01", "é", "0h", "-2h", "9999999999h", "h"] {
+        // The daemon's ten-year limit included: 3651 days, or the same in
+        // hours, used to pass here and then stop it at every start.
+        for bad in [
+            "2026-09-01",
+            "é",
+            "0h",
+            "-2h",
+            "9999999999h",
+            "h",
+            "3651d",
+            "87624h",
+            "999999d",
+        ] {
             let c = ParserConfig {
                 since: bad.into(),
                 ..Default::default()
             };
             assert_eq!(c.since_arg(), None, "{bad}");
         }
-        for good in ["2h", "1D", " 8h "] {
+        for good in ["2h", "1D", " 8h ", "3650d", "87600h"] {
             let c = ParserConfig {
                 since: good.into(),
                 ..Default::default()

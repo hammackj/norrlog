@@ -19,6 +19,7 @@
 //! polls keeps the daemon alive by polling more often than the idle timeout.
 
 pub mod install;
+pub mod since;
 use futures_util::{Stream, StreamExt};
 use norrlog_api::{Bags, Event, Hello, Pickups, API_VERSION, IDENTITY, OLD_IDENTITY};
 use serde::de::DeserializeOwned;

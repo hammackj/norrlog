@@ -89,35 +89,12 @@ struct Config {
     contributor: Option<String>,
 }
 
-/// Parse a load window: `2h`, `4h`, `8h`, `1d`, `2d`, `all`.
-///
-/// Deliberately a small vocabulary rather than a duration parser. The choice
-/// is offered as a handful of buttons, and accepting `90m` here would mean a
-/// setting the window picker cannot show.
+/// Parse a load window: `2h`, `4h`, `8h`, `1d`, `2d`, `all`. Shared with
+/// the app, which checks a saved window by the same rules before passing it
+/// on: see [`norrlog_client::since`].
 fn parse_since(raw: &str) -> Option<Option<i64>> {
-    let r = raw.trim().to_lowercase();
-    if r == "all" || r.is_empty() {
-        return Some(None);
-    }
-    let (num, unit) = if let Some(n) = r.strip_suffix('h') {
-        (n, 3600)
-    } else {
-        let n = r.strip_suffix('d')?;
-        (n, 86_400)
-    };
-    // Digits only: `parse` would take a sign, and byte slicing split "é".
-    if num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let seconds = num.parse::<i64>().ok()?.checked_mul(unit)?;
-    (1..=MAX_SINCE_SECONDS)
-        .contains(&seconds)
-        .then_some(Some(seconds))
+    norrlog_client::since::parse(raw)
 }
-
-/// The longest load window taken: ten years, which is the whole log for
-/// any log there is, and keeps "now minus the window" far from overflow.
-const MAX_SINCE_SECONDS: i64 = 3650 * 86_400;
 
 /// Where to look for the companion site when nothing says otherwise.
 ///

@@ -42,6 +42,13 @@
   to follow, and a whole-folder `--logs-dir` export stopped with "Is a
   directory". Only files (or links to files) count now, in the daemon,
   its log list and the desktop app alike.
+- **A load window too long for the daemon no longer stops it.** The app
+  took any whole number of hours or days up to six digits, but the
+  daemon refuses anything over ten years, so a saved `3651d` stopped the
+  daemon at every start. The app now checks a saved window with the
+  daemon's own rules, and one it would refuse is left out (the whole log
+  is read) and flagged in Settings.
+
 - **An alert edit or delete that was not saved says so.** When the
   history database refused a change, the daemon still answered as if it
   had worked: an edited rule ran until the next restart, and a deleted
