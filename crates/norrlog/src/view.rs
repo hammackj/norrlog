@@ -228,237 +228,256 @@ impl Shell {
                 hello,
                 started,
                 client,
-            } => {
-                crate::features::set(hello.features.clone());
-                crate::features::set_collect(hello.collect);
-                // A tab this game does not have (the Quest Tracker, for live
-                // EverQuest)
-                // gives way to the Dashboard.
-                if crate::features::of_tab(self.tab).is_some_and(|f| !crate::features::has(f)) {
-                    self.tab = "dashboard";
-                }
-                self.link = Link::Attached { hello, started };
-                let api = crate::api::Api {
-                    rt: self.rt.clone(),
-                    client: *client,
-                };
-                self.api = Some(api.clone());
-                self.update.update(cx, |u, cx| u.attached(api.clone(), cx));
-                let base = api.base();
-                let controls = self.settings.read(cx).overlay.clone();
-                controls.update(cx, |c, cx| c.set_base(Some(base), cx));
-                for (_, _, o) in &self.overlays {
-                    o.update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-                }
-                let open = self.tab;
-                self.encounters.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "encounters" {
-                        v.load(false, cx);
-                    }
-                });
-                self.character
-                    .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-                self.experience.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "experience" {
-                        v.show(window, cx);
-                    }
-                });
-                self.tradeskills.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "tradeskills" {
-                        v.load(cx);
-                    }
-                });
-                self.forage.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "forage" {
-                        v.load(cx);
-                    }
-                });
-                self.bestiary.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "bestiary" {
-                        v.load(cx);
-                    }
-                });
-                self.alerts.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    // A fresh attach loads the tab afresh if it is open.
-                    v.set_visible(false, cx);
-                    v.set_visible(open == "alerts", cx);
-                });
-                self.dashboard
-                    .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-                self.settings.update(cx, |v, cx| {
-                    v.set_visible(open == "settings", cx);
-                    v.set_api(Some(api.clone()), cx);
-                });
-                self.search
-                    .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-                self.tells.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "tells" {
-                        v.load(cx);
-                    }
-                });
-                self.sky.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "quests" {
-                        v.load(false, cx);
-                    }
-                });
-                self.questlines.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "quests" {
-                        v.load(cx);
-                    }
-                });
-                self.achievements.update(cx, |v, cx| {
-                    v.set_api(Some(api.clone()), cx);
-                    if open == "achievements" {
-                        v.load(cx);
-                    }
-                });
-                self.loot.update(cx, |v, cx| {
-                    v.set_api(Some(api), cx);
-                    if open == "loot" {
-                        v.load_open(cx);
-                    }
-                });
-            }
-            Msg::Snapshot(s) => {
-                // The id of the newest *closed* fight: `totals.encounters`
-                // counts the one in progress too, and so moves at the wrong
-                // moment.
-                let newest = s
-                    .get("recent")
-                    .and_then(|r| r.get(0))
-                    .and_then(|e| e.get("id"))
-                    .and_then(Value::as_u64);
-                let visible = self.tab == "encounters";
-                self.encounters
-                    .update(cx, |v, cx| v.newest_closed(newest, visible, cx));
-                let totals = s.get("totals");
-                let played = totals
-                    .and_then(|t| t.get("played_seconds"))
-                    .and_then(Value::as_i64)
-                    .unwrap_or(0);
-                let sessions = totals
-                    .and_then(|t| t.get("sessions"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                let loot_open = self.tab == "loot";
-                self.loot
-                    .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
-                // Every push, whichever tab is open, as renderSnapshot does.
-                let classes = s
-                    .get("classes")
-                    .and_then(|c| serde_json::from_value(c.clone()).ok())
-                    .unwrap_or_default();
-                self.classes.update(cx, |v, cx| v.on_snapshot(classes, cx));
-                let totals = s
-                    .get("totals")
-                    .and_then(|t| serde_json::from_value(t.clone()).ok());
-                self.character.update(cx, |v, cx| v.on_snapshot(totals, cx));
-                let experience_open = self.tab == "experience";
-                self.experience
-                    .update(cx, |v, cx| v.on_snapshot(experience_open, window, cx));
-                let tradeskills_open = self.tab == "tradeskills";
-                self.tradeskills
-                    .update(cx, |v, cx| v.on_snapshot(tradeskills_open, cx));
-                let forage_open = self.tab == "forage";
-                self.forage
-                    .update(cx, |v, cx| v.on_snapshot(forage_open, cx));
-                let bestiary_open = self.tab == "bestiary";
-                self.bestiary
-                    .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
-                let sky_open = self.tab == "quests" && self.quest_section() == "sky";
-                self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
-                let lines_open = self.tab == "quests" && self.quest_section() == "lines";
-                self.questlines
-                    .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
-                let ach_open = self.tab == "achievements";
-                self.achievements
-                    .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
-                let current = s
-                    .get("current")
-                    .filter(|c| !c.is_null())
-                    .and_then(|c| serde_json::from_value(c.clone()).ok());
-                let on_others = s
-                    .get("on_others")
-                    .and_then(|o| serde_json::from_value(o.clone()).ok())
-                    .unwrap_or_default();
-                let class_panel = s
-                    .get("class_panel")
-                    .filter(|p| !p.is_null())
-                    .and_then(|p| serde_json::from_value(p.clone()).ok());
-                self.dashboard.update(cx, |v, cx| {
-                    v.on_snapshot(current, on_others, class_panel, cx)
-                });
-                // Every snapshot, whichever tab is open: alerts are heard.
-                let fires = s
-                    .get("alerts")
-                    .and_then(|a| serde_json::from_value(a.clone()).ok())
-                    .unwrap_or_default();
-                let seq = s.get("alert_seq").and_then(Value::as_u64).unwrap_or(0);
-                let fresh = self.alerts.update(cx, |v, cx| v.on_fires(fires, seq, cx));
-                let tells_open = self.tab == "tells";
-                self.tells.update(cx, |v, cx| v.on_snapshot(tells_open, cx));
-                for (kind, _, o) in &self.overlays {
-                    o.update(cx, |v, cx| {
-                        // Alerts on the main overlay, where the eye already
-                        // is in game; the charm window has one job.
-                        if *kind == crate::overlay::Kind::Main {
-                            v.on_alerts(&fresh, cx);
-                        }
-                        v.on_snapshot(s.clone(), cx)
-                    });
-                }
-                self.snapshot = Some(s);
-            }
-            Msg::Unset | Msg::Lost(_) | Msg::Reading(_) => {
-                self.link = match msg {
-                    Msg::Reading(p) => Link::Reading(p),
-                    Msg::Lost(why) => {
-                        eprintln!("[norrlog] lost the daemon: {why}");
-                        Link::Lost(why)
-                    }
-                    _ => {
-                        // The first run: Settings is the only useful place.
-                        if !matches!(self.link, Link::Unset) {
-                            self.select("settings", window, cx);
-                        }
-                        Link::Unset
-                    }
-                };
-                self.snapshot = None;
-                self.api = None;
-                for (_, _, o) in &self.overlays {
-                    o.update(cx, |v, cx| v.set_api(None, cx));
-                }
-                self.encounters.update(cx, |v, cx| v.set_api(None, cx));
-                self.loot.update(cx, |v, cx| v.set_api(None, cx));
-                self.character.update(cx, |v, cx| v.set_api(None, cx));
-                self.experience.update(cx, |v, cx| v.set_api(None, cx));
-                self.tradeskills.update(cx, |v, cx| v.set_api(None, cx));
-                self.forage.update(cx, |v, cx| v.set_api(None, cx));
-                self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
-                self.sky.update(cx, |v, cx| v.set_api(None, cx));
-                self.questlines.update(cx, |v, cx| v.set_api(None, cx));
-                self.achievements.update(cx, |v, cx| v.set_api(None, cx));
-                self.tells.update(cx, |v, cx| v.set_api(None, cx));
-                self.search.update(cx, |v, cx| v.set_api(None, cx));
-                self.alerts.update(cx, |v, cx| v.set_api(None, cx));
-                self.settings.update(cx, |v, cx| v.set_api(None, cx));
-                if matches!(self.link, Link::Unset) {
-                    self.settings.update(cx, |v, cx| v.set_unset(cx));
-                }
-                self.dashboard.update(cx, |v, cx| v.set_api(None, cx));
-            }
+            } => self.on_attached(hello, started, client, window, cx),
+            Msg::Snapshot(s) => self.on_snapshot(s, window, cx),
+            Msg::Unset | Msg::Lost(_) | Msg::Reading(_) => self.on_detached(msg, window, cx),
         }
         cx.notify();
+    }
+
+    /// A daemon answered: take on what it says it is, and hand every view
+    /// the client, loading the open tab afresh.
+    fn on_attached(
+        &mut self,
+        hello: Box<norrlog_api::Hello>,
+        started: bool,
+        client: Box<norrlog_client::Client>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        crate::features::set(hello.features.clone());
+        crate::features::set_collect(hello.collect);
+        // A tab this game does not have (the Quest Tracker, for live
+        // EverQuest)
+        // gives way to the Dashboard.
+        if crate::features::of_tab(self.tab).is_some_and(|f| !crate::features::has(f)) {
+            self.tab = "dashboard";
+        }
+        self.link = Link::Attached { hello, started };
+        let api = crate::api::Api {
+            rt: self.rt.clone(),
+            client: *client,
+        };
+        self.api = Some(api.clone());
+        self.update.update(cx, |u, cx| u.attached(api.clone(), cx));
+        let base = api.base();
+        let controls = self.settings.read(cx).overlay.clone();
+        controls.update(cx, |c, cx| c.set_base(Some(base), cx));
+        for (_, _, o) in &self.overlays {
+            o.update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
+        }
+        let open = self.tab;
+        self.encounters.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "encounters" {
+                v.load(false, cx);
+            }
+        });
+        self.character
+            .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
+        self.experience.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "experience" {
+                v.show(window, cx);
+            }
+        });
+        self.tradeskills.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "tradeskills" {
+                v.load(cx);
+            }
+        });
+        self.forage.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "forage" {
+                v.load(cx);
+            }
+        });
+        self.bestiary.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "bestiary" {
+                v.load(cx);
+            }
+        });
+        self.alerts.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            // A fresh attach loads the tab afresh if it is open.
+            v.set_visible(false, cx);
+            v.set_visible(open == "alerts", cx);
+        });
+        self.dashboard
+            .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
+        self.settings.update(cx, |v, cx| {
+            v.set_visible(open == "settings", cx);
+            v.set_api(Some(api.clone()), cx);
+        });
+        self.search
+            .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
+        self.tells.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "tells" {
+                v.load(cx);
+            }
+        });
+        self.sky.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "quests" {
+                v.load(false, cx);
+            }
+        });
+        self.questlines.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "quests" {
+                v.load(cx);
+            }
+        });
+        self.achievements.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "achievements" {
+                v.load(cx);
+            }
+        });
+        self.loot.update(cx, |v, cx| {
+            v.set_api(Some(api), cx);
+            if open == "loot" {
+                v.load_open(cx);
+            }
+        });
+    }
+
+    /// A snapshot pushed by the daemon, passed to every view that follows
+    /// one, open or not, and to the overlays.
+    fn on_snapshot(&mut self, s: Arc<Value>, window: &mut Window, cx: &mut Context<Self>) {
+        // The id of the newest *closed* fight: `totals.encounters`
+        // counts the one in progress too, and so moves at the wrong
+        // moment.
+        let newest = s
+            .get("recent")
+            .and_then(|r| r.get(0))
+            .and_then(|e| e.get("id"))
+            .and_then(Value::as_u64);
+        let visible = self.tab == "encounters";
+        self.encounters
+            .update(cx, |v, cx| v.newest_closed(newest, visible, cx));
+        let totals = s.get("totals");
+        let played = totals
+            .and_then(|t| t.get("played_seconds"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let sessions = totals
+            .and_then(|t| t.get("sessions"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let loot_open = self.tab == "loot";
+        self.loot
+            .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
+        // Every push, whichever tab is open, as renderSnapshot does.
+        let classes = s
+            .get("classes")
+            .and_then(|c| serde_json::from_value(c.clone()).ok())
+            .unwrap_or_default();
+        self.classes.update(cx, |v, cx| v.on_snapshot(classes, cx));
+        let totals = s
+            .get("totals")
+            .and_then(|t| serde_json::from_value(t.clone()).ok());
+        self.character.update(cx, |v, cx| v.on_snapshot(totals, cx));
+        let experience_open = self.tab == "experience";
+        self.experience
+            .update(cx, |v, cx| v.on_snapshot(experience_open, window, cx));
+        let tradeskills_open = self.tab == "tradeskills";
+        self.tradeskills
+            .update(cx, |v, cx| v.on_snapshot(tradeskills_open, cx));
+        let forage_open = self.tab == "forage";
+        self.forage
+            .update(cx, |v, cx| v.on_snapshot(forage_open, cx));
+        let bestiary_open = self.tab == "bestiary";
+        self.bestiary
+            .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
+        let sky_open = self.tab == "quests" && self.quest_section() == "sky";
+        self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
+        let lines_open = self.tab == "quests" && self.quest_section() == "lines";
+        self.questlines
+            .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
+        let ach_open = self.tab == "achievements";
+        self.achievements
+            .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
+        let current = s
+            .get("current")
+            .filter(|c| !c.is_null())
+            .and_then(|c| serde_json::from_value(c.clone()).ok());
+        let on_others = s
+            .get("on_others")
+            .and_then(|o| serde_json::from_value(o.clone()).ok())
+            .unwrap_or_default();
+        let class_panel = s
+            .get("class_panel")
+            .filter(|p| !p.is_null())
+            .and_then(|p| serde_json::from_value(p.clone()).ok());
+        self.dashboard.update(cx, |v, cx| {
+            v.on_snapshot(current, on_others, class_panel, cx)
+        });
+        // Every snapshot, whichever tab is open: alerts are heard.
+        let fires = s
+            .get("alerts")
+            .and_then(|a| serde_json::from_value(a.clone()).ok())
+            .unwrap_or_default();
+        let seq = s.get("alert_seq").and_then(Value::as_u64).unwrap_or(0);
+        let fresh = self.alerts.update(cx, |v, cx| v.on_fires(fires, seq, cx));
+        let tells_open = self.tab == "tells";
+        self.tells.update(cx, |v, cx| v.on_snapshot(tells_open, cx));
+        for (kind, _, o) in &self.overlays {
+            o.update(cx, |v, cx| {
+                // Alerts on the main overlay, where the eye already
+                // is in game; the charm window has one job.
+                if *kind == crate::overlay::Kind::Main {
+                    v.on_alerts(&fresh, cx);
+                }
+                v.on_snapshot(s.clone(), cx)
+            });
+        }
+        self.snapshot = Some(s);
+    }
+
+    /// No daemon, a lost one, or one still reading: every view lets go of
+    /// its client. `msg` is one of those three.
+    fn on_detached(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
+        self.link = match msg {
+            Msg::Reading(p) => Link::Reading(p),
+            Msg::Lost(why) => {
+                eprintln!("[norrlog] lost the daemon: {why}");
+                Link::Lost(why)
+            }
+            _ => {
+                // The first run: Settings is the only useful place.
+                if !matches!(self.link, Link::Unset) {
+                    self.select("settings", window, cx);
+                }
+                Link::Unset
+            }
+        };
+        self.snapshot = None;
+        self.api = None;
+        for (_, _, o) in &self.overlays {
+            o.update(cx, |v, cx| v.set_api(None, cx));
+        }
+        self.encounters.update(cx, |v, cx| v.set_api(None, cx));
+        self.loot.update(cx, |v, cx| v.set_api(None, cx));
+        self.character.update(cx, |v, cx| v.set_api(None, cx));
+        self.experience.update(cx, |v, cx| v.set_api(None, cx));
+        self.tradeskills.update(cx, |v, cx| v.set_api(None, cx));
+        self.forage.update(cx, |v, cx| v.set_api(None, cx));
+        self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
+        self.sky.update(cx, |v, cx| v.set_api(None, cx));
+        self.questlines.update(cx, |v, cx| v.set_api(None, cx));
+        self.achievements.update(cx, |v, cx| v.set_api(None, cx));
+        self.tells.update(cx, |v, cx| v.set_api(None, cx));
+        self.search.update(cx, |v, cx| v.set_api(None, cx));
+        self.alerts.update(cx, |v, cx| v.set_api(None, cx));
+        self.settings.update(cx, |v, cx| v.set_api(None, cx));
+        if matches!(self.link, Link::Unset) {
+            self.settings.update(cx, |v, cx| v.set_unset(cx));
+        }
+        self.dashboard.update(cx, |v, cx| v.set_api(None, cx));
     }
 
     fn remember_bounds(&mut self, window: &Window) {
