@@ -363,6 +363,25 @@ impl Follower {
         Ok(None)
     }
 
+    /// Hand `read` the part of the file before [`Follower::position`],
+    /// through the handle this follower reads: the file it validated, even
+    /// if another has since taken its name. Reading on afterwards starts
+    /// where it would have, whatever `read` did.
+    pub fn read_prefix<T>(
+        &mut self,
+        read: impl FnOnce(&mut dyn BufRead) -> std::io::Result<T>,
+    ) -> std::io::Result<T> {
+        let resume_at = self.position + self.pending.len() as u64 + self.dropped;
+        let got = self
+            .reader
+            .seek(SeekFrom::Start(0))
+            .and_then(|_| read(&mut std::io::Read::take(&mut self.reader, self.position)));
+        let back = self.reader.seek(SeekFrom::Start(resume_at));
+        let got = got?;
+        back?;
+        Ok(got)
+    }
+
     /// The byte offset of the next line to read.
     pub fn position(&self) -> u64 {
         self.position
@@ -714,6 +733,31 @@ mod tests {
     }
 
     /// A half-written line must not be emitted; the client flushes in pieces.
+    /// The prefix comes from the file the follower holds, not whatever has
+    /// the name now, and reading goes on where it was.
+    #[test]
+    fn the_prefix_is_read_from_the_file_followed() {
+        let dir = tmpdir();
+        let path = dir.join("prefix.txt");
+        std::fs::write(&path, "one\ntwo\nthr").unwrap();
+        let mut f = Follower::open(&path).unwrap();
+        f.read_available(|_| {}).unwrap();
+        // Another file takes the name.
+        let other = dir.join("other.txt");
+        std::fs::write(&other, "something else entirely\n").unwrap();
+        std::fs::rename(&other, &path).unwrap();
+        let mut seen = String::new();
+        f.read_prefix(|r| r.read_to_string(&mut seen)).unwrap();
+        assert_eq!(seen, "one\ntwo\n");
+        assert_eq!(f.position(), 8);
+        assert_eq!(f.reader.stream_position().unwrap(), 8 + 3);
+        // A failing reader leaves the follower where it was, too.
+        let err = f.read_prefix(|_| -> std::io::Result<()> { Err(std::io::Error::other("no")) });
+        assert!(err.is_err());
+        assert_eq!(f.reader.stream_position().unwrap(), 8 + 3);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// An unfinished line is read once and kept: polls before its newline
     /// read nothing again (the reader is not wound back), and a rotation
     /// after it starts the new file from the top.

@@ -433,3 +433,79 @@ fn a_record_export_reads_the_recipe_books() {
     assert_eq!(arrow["skill"], "Fletching");
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// Every checkpoint under `dir`.
+fn checkpoints(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if p.extension().is_some_and(|x| x == "ckpt") {
+                found.push(p);
+            }
+        }
+    }
+    found
+}
+
+/// A class level and an XP bar set after the last checkpoint are what a
+/// restart that resumes from it shows: the checkpoint holds the engine as
+/// it was, and the history database what was said since.
+#[tokio::test(flavor = "multi_thread")]
+async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
+    let s = scratch("resume");
+    let port = free_port();
+    let sp = spawn(&s);
+    let a = Client::attach_or_spawn(port, &sp).await.unwrap();
+    eventually(30, "a checkpoint of the log", async || {
+        !checkpoints(&s.dir).is_empty()
+    })
+    .await;
+    a.post_json(
+        "/api/class-levels",
+        &serde_json::json!({"class": "WAR", "level": 20}),
+    )
+    .await
+    .unwrap();
+    a.post_json("/api/xp-bar", &serde_json::json!({"percent": 55.5}))
+        .await
+        .unwrap();
+    let said = |levels: serde_json::Value, exp: serde_json::Value| {
+        let war = levels["classes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["abbrev"] == "WAR")
+            .map(|c| c["level"].clone());
+        (
+            war,
+            exp["current_percent"].clone(),
+            exp["calibrated"].clone(),
+        )
+    };
+    let before = said(
+        a.get("/api/class-levels").await.unwrap(),
+        a.get("/api/experience").await.unwrap(),
+    );
+    assert_eq!(before.0, Some(serde_json::json!(20)));
+    drop(a);
+    gone(port).await;
+
+    let b = Client::attach_or_spawn(port, &sp).await.unwrap();
+    let mut b = b;
+    eventually(30, "the resumed parse finishing", async || {
+        b.refresh_hello().await.is_ok_and(|h| h.parsing.is_none())
+    })
+    .await;
+    let after = said(
+        b.get("/api/class-levels").await.unwrap(),
+        b.get("/api/experience").await.unwrap(),
+    );
+    assert_eq!(after, before);
+    drop(b);
+    gone(port).await;
+    let _ = std::fs::remove_dir_all(&s.dir);
+}

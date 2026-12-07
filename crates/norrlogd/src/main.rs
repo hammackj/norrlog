@@ -761,45 +761,103 @@ fn open_history(player: &str, server: &str) -> Option<Arc<Mutex<store::Store>>> 
 /// What the history database kept for the engine, applied before the log is
 /// read: stated class levels, the last known level, the XP bar and alerts.
 fn restore_saved(engine: &mut Engine, store: &Mutex<store::Store>) {
-    // Levels the player entered by hand, applied before the log is read so the
-    // parse can raise them but never start from scratch. A class that capped
-    // before this log began has nothing in it to say so.
-    if let Ok(store) = store.lock() {
-        match store.class_levels() {
-            Ok(rows) => {
-                for (abbrev, level, at) in rows {
-                    if let Some(class) = norrlog_core::class::parse_class_list(&abbrev)
-                        .into_iter()
-                        .next()
-                    {
-                        engine.set_stated_level(class, level, at);
-                    }
-                }
+    SavedCorrections::read(store).apply(engine);
+}
+
+/// What the player told the daemon, as the history database keeps it: read
+/// with only the database locked, then applied to an engine. Each part is
+/// `None` where it could not be read, and is then left as the engine has it.
+#[derive(Default)]
+struct SavedCorrections {
+    /// Levels the player entered by hand.
+    levels: Option<Vec<(norrlog_core::class::Class, u32, i64)>>,
+    /// The level the bestiary should assume until the log says otherwise;
+    /// see `Store::last_known_level` for where it comes from.
+    known_level: Option<u32>,
+    /// The XP bar, `Some(None)` where there is none (never set, or cleared).
+    xp_bar: Option<Option<crate::engine::XpBar>>,
+    /// Alerts are not scoped to a character, so these load whichever log is
+    /// being followed. They stay disarmed until the backlog is consumed; see
+    /// `Engine::set_live`.
+    alerts: Option<Vec<norrlog_core::alert::AlertRule>>,
+}
+
+impl SavedCorrections {
+    fn read(store: &Mutex<store::Store>) -> SavedCorrections {
+        let Ok(store) = store.lock() else {
+            return SavedCorrections::default();
+        };
+        let levels = match store.class_levels() {
+            Ok(rows) => Some(
+                rows.into_iter()
+                    .filter_map(|(abbrev, level, at)| {
+                        let class = norrlog_core::class::parse_class_list(&abbrev)
+                            .into_iter()
+                            .next()?;
+                        Some((class, level, at))
+                    })
+                    .collect(),
+            ),
+            Err(e) => {
+                eprintln!("[norrlogd] could not read stated class levels: {e}");
+                None
             }
-            Err(e) => eprintln!("[norrlogd] could not read stated class levels: {e}"),
-        }
-        // The level the bestiary should assume until this log says
-        // otherwise; see `Store::last_known_level` for where it comes from.
-        match store.last_known_level() {
-            Ok(level) => engine.set_known_level(level),
-            Err(e) => eprintln!("[norrlogd] could not read the last known level: {e}"),
-        }
-        match store.xp_bar() {
-            Ok(Some(bar)) => engine.restore_xp_bar(bar),
-            Ok(None) => {}
-            Err(e) => eprintln!("[norrlogd] could not read the saved XP bar: {e}"),
-        }
-        // Alerts are not scoped to a character, so these load whichever
-        // log is being followed. They stay disarmed until the backlog is
-        // consumed; see `Engine::set_live`.
-        match store.alerts() {
+        };
+        let known_level = match store.last_known_level() {
+            Ok(level) => Some(level),
+            Err(e) => {
+                eprintln!("[norrlogd] could not read the last known level: {e}");
+                None
+            }
+        };
+        let xp_bar = match store.xp_bar() {
+            Ok(bar) => Some(bar),
+            Err(e) => {
+                eprintln!("[norrlogd] could not read the saved XP bar: {e}");
+                None
+            }
+        };
+        let alerts = match store.alerts() {
             Ok(rules) => {
                 if !rules.is_empty() {
                     eprintln!("[norrlogd] {} alert rules loaded", rules.len());
                 }
-                engine.set_alert_rules(rules);
+                Some(rules)
             }
-            Err(e) => eprintln!("[norrlogd] could not read alert rules: {e}"),
+            Err(e) => {
+                eprintln!("[norrlogd] could not read alert rules: {e}");
+                None
+            }
+        };
+        SavedCorrections {
+            levels,
+            known_level,
+            xp_bar,
+            alerts,
+        }
+    }
+
+    /// Applied before the log is read, so the parse can raise a stated
+    /// level but never start from scratch (a class that capped before this
+    /// log began has nothing in it to say so); and again over a checkpoint,
+    /// which holds the engine as it was when it was written, not the
+    /// corrections made since.
+    fn apply(&self, engine: &mut Engine) {
+        for &(class, level, at) in self.levels.iter().flatten() {
+            engine.set_stated_level(class, level, at);
+        }
+        if let Some(level) = self.known_level {
+            engine.set_known_level(level);
+        }
+        match self.xp_bar {
+            Some(Some(bar)) => engine.restore_xp_bar(bar),
+            Some(None) => {
+                engine.set_xp_bar(None);
+            }
+            None => {}
+        }
+        if let Some(rules) = &self.alerts {
+            engine.set_alert_rules(rules.clone());
         }
     }
 }
@@ -1512,7 +1570,7 @@ fn spawn_follower_since(
             Some(c) => tail::Follower::open_since(&path, c),
             None => saving
                 .as_ref()
-                .and_then(|(at, r)| resume(&engine, at, r, &path))
+                .and_then(|(at, r)| resume(&engine, at, r, &path, store.as_deref()))
                 .map_or_else(|| tail::Follower::open(&path), Ok),
         };
         let mut follower = match opened {
@@ -1684,11 +1742,18 @@ const CHECKPOINT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 
 /// Load the checkpoint for `log` into `engine` and open the log where it
 /// stopped, when there is one that still holds; `None` reads the log whole.
+///
+/// The checkpoint is finished before it is adopted: its tells are read
+/// back through the follower's own handle (the file the mark was checked
+/// against), and a failure there reads the log whole rather than resume
+/// without them. Once adopted, the corrections in the history database are
+/// applied over it, since it holds the engine as it was when written.
 fn resume(
     engine: &Arc<Mutex<Engine>>,
     at: &Path,
     reading: &checkpoint::Reading,
     log: &Path,
+    store: Option<&Mutex<store::Store>>,
 ) -> Option<tail::Follower> {
     let started = std::time::Instant::now();
     let (mark, saved) = match checkpoint::load(at, &reading.key(), log) {
@@ -1699,17 +1764,20 @@ fn resume(
         }
     };
     match tail::Follower::open_at(log, &mark) {
-        Ok(Some(f)) => {
+        Ok(Some(mut f)) => {
+            let mut saved = saved;
+            if let Err(err) = finish_checkpoint(&mut f, &mut saved) {
+                eprintln!(
+                    "[norrlogd] checkpoint: could not read the tells back ({err}); reading the whole log"
+                );
+                return None;
+            }
+            // History, then the engine, as everywhere else.
+            let corrections = store.map(SavedCorrections::read);
             let mut e = engine.locked("engine");
             e.adopt(saved);
-            // Checkpoints leave private tells out: read them back from the
-            // part of the log the checkpoint covered.
-            let tells = std::fs::File::open(log).and_then(|file| {
-                use std::io::Read as _;
-                e.read_tells(std::io::BufReader::new(file.take(mark.bytes)))
-            });
-            if let Err(err) = tells {
-                eprintln!("[norrlogd] checkpoint: could not read the tells back: {err}");
+            if let Some(c) = &corrections {
+                c.apply(&mut e);
             }
             drop(e);
             eprintln!(
@@ -1730,6 +1798,12 @@ fn resume(
             None
         }
     }
+}
+
+/// Read back into a loaded checkpoint what checkpoints leave out, private
+/// tells, from the part of the log it covered, through `f`'s handle.
+fn finish_checkpoint(f: &mut tail::Follower, saved: &mut Engine) -> std::io::Result<u64> {
+    f.read_prefix(|prefix| saved.read_tells(prefix))
 }
 
 /// Checkpoint `engine` as read to `mark`. The state is taken under the lock,
