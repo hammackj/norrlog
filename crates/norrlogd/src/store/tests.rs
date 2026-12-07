@@ -1854,3 +1854,31 @@ fn a_bundle_takes_the_fullest_tradeskill_report_of_its_game() {
     let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
     assert_eq!(b.observed_recipes[0].product, "Bread");
 }
+
+/// A Legends bundle lists Legends' logs, not live EverQuest's beside them.
+#[test]
+fn a_bundle_lists_only_its_games_logs() {
+    let st = Store::in_memory().unwrap();
+    for path in [
+        "/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt",
+        "/g/EverQuest/Logs/eqlog_Tharn_drinal.txt",
+        "/elsewhere/eqlog_Orrin_freeport.txt",
+    ] {
+        st.conn
+            .execute(
+                "INSERT INTO sources (path, last_seen, bytes) VALUES (?1, 1, 1)",
+                params![path],
+            )
+            .unwrap();
+    }
+    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
+    let mut ids: Vec<_> = b.logs.iter().map(|l| l.id.as_str()).collect();
+    ids.sort();
+    assert_eq!(
+        ids,
+        [
+            "/elsewhere/eqlog_Orrin_freeport.txt",
+            "/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt"
+        ]
+    );
+}

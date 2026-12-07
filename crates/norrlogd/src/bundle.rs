@@ -255,9 +255,13 @@ pub fn build(
     // there. Nothing here declares a source any more --- see the module doc
     // for what this daemon holds only half of, which is the record that
     // outlived the allowlist.
+    // This game's logs only: the history holds live EverQuest's too, and
+    // the bundle is Legends'. A path that names neither game stays, as the
+    // rows from it do.
     b.logs = store
         .sources()?
         .into_iter()
+        .filter(|(path, _, _)| Game::from_path(std::path::Path::new(path)) != Game::EverQuest)
         .map(|(path, last_seen, bytes)| {
             let (character, server) =
                 norrlog_core::Parser::identity_from_filename(&path).unwrap_or_default();

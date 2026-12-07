@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A Legends bundle lists only Legends logs, and its recipes have their
+  skills.** `--bundle-out` named every log in the history, live
+  EverQuest's included, in `logs`; it now names only the game's own.
+  It also never fetched the game's recipe book, so a combine the log
+  gave no skill for came out with none; it now fetches it as the daemon
+  does.
 - **Bundles carry what was made** (Legends). A whole read keeps the log's
   tradeskill report in the history, and `--bundle-out` puts the fullest
   one into `observed_recipes`: costed recipes, and every other product

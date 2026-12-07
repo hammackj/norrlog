@@ -972,7 +972,15 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         )
     });
 
-    // The game's recipe books on disk, as for the daemon and --record-out.
+    // The game's recipe books, fetched as the daemon fetches them when there
+    // is no copy yet: a craft the log does not name a skill for takes it from
+    // the book, and without one a bundle's recipes came out skill-less.
+    let sites = if cfg.eqdb == DEFAULT_EQDB {
+        vec![norrlog_core::profile::profile(game).item_site.to_string()]
+    } else {
+        cfg.eqdb.clone()
+    };
+    recipes::prepare(game, sites).await;
     recipes::load(game);
 
     // Parsed one at a time rather than into one engine: the engine is built
