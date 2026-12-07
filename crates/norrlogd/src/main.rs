@@ -1201,6 +1201,9 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
                 .flatten(),
         )
     });
+    // Before anything is written: an aggregate that cannot be folded into
+    // fails the run now, not after the per-log files are out.
+    read_skills(&dir.join("skills.json"))?;
     // The game's recipe books, as the daemon names them, so the tradeskill
     // report tells tools from products the same way. Only those on disk: an
     // export stays offline.
@@ -1259,30 +1262,81 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
     // in its name and is folded into whatever is already there — the same
     // rule, and for the same reason, as the rebuild that wrote it before.
     let skills_path = dir.join("skills.json");
-    let mut best: std::collections::BTreeMap<String, u32> = reports
-        .skills
-        .skills
-        .iter()
-        .map(|s| (s.skill.clone(), s.at_least))
-        .collect();
-    if let Ok(text) = std::fs::read_to_string(&skills_path) {
-        if let Ok(old) = serde_json::from_str::<serde_json::Value>(&text) {
-            for row in old
-                .get("skills")
-                .and_then(|v| v.as_array())
-                .into_iter()
-                .flatten()
-            {
-                let (Some(name), Some(v)) = (
-                    row.get("skill").and_then(|v| v.as_str()),
-                    row.get("at_least").and_then(|v| v.as_u64()),
-                ) else {
-                    continue;
-                };
-                let e = best.entry(name.to_string()).or_insert(0);
-                *e = (*e).max(v as u32);
-            }
+    let skills = fold_skills(&skills_path, game, &reports.skills.skills)
+        .with_context(|| format!("folding this log's skills into {}", skills_path.display()))?;
+
+    eprintln!(
+        "[norrlogd] record: {tag} — {lines} lines in {:.2}s; {} consider(s), \
+         {} faction hit(s), {} turn-in(s), {} player(s), {} marker(s), {} spot(s), \
+         {} skill(s) into {}",
+        start.elapsed().as_secs_f64(),
+        reports.consider.considers.len(),
+        reports.faction.hits.len(),
+        reports.faction.turnins.len(),
+        reports.players.players.len(),
+        reports.carto.markers.len(),
+        reports.spots.spots.len(),
+        skills,
+        dir.display()
+    );
+    Ok(())
+}
+
+/// One row of a skills aggregate already on disk.
+#[derive(serde::Deserialize)]
+struct PriorSkill {
+    skill: String,
+    at_least: u32,
+}
+
+/// A skills aggregate already on disk: only the part that is merged.
+#[derive(serde::Deserialize)]
+struct PriorSkills {
+    skills: Vec<PriorSkill>,
+}
+
+/// The ceilings already in `path`, by skill.
+///
+/// Only a file that is not there is an empty aggregate. One that cannot be
+/// read, will not parse, or has a row without a name or a value in range is
+/// an error: it is the only copy of ceilings from logs that may be gone,
+/// and merging around it would write a smaller aggregate over it.
+fn read_skills(path: &Path) -> anyhow::Result<std::collections::BTreeMap<String, u32>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let prior: PriorSkills = serde_json::from_str(&text).with_context(|| {
+        format!(
+            "{} is not a skills aggregate this can fold into; move it aside",
+            path.display()
+        )
+    })?;
+    let mut best = std::collections::BTreeMap::new();
+    for row in prior.skills {
+        if row.skill.trim().is_empty() {
+            anyhow::bail!("{} has a row with no skill name", path.display());
         }
+        let e = best.entry(row.skill).or_insert(0);
+        *e = (*e).max(row.at_least);
+    }
+    Ok(best)
+}
+
+/// Fold `seen` into the skills aggregate at `path` and write it back,
+/// returning how many skills it holds.
+///
+/// The read, the merge and the write hold a lock beside the file, so two
+/// exports into one directory take turns rather than each writing what it
+/// read before the other wrote; the write goes through a staging file of
+/// its own and a rename, so a failed one leaves the old aggregate whole.
+fn fold_skills(path: &Path, game: Game, seen: &[record::SkillRow]) -> anyhow::Result<usize> {
+    let _turn = files::lock_beside(path)?;
+    let mut best = read_skills(path)?;
+    for s in seen {
+        let e = best.entry(s.skill.clone()).or_insert(0);
+        *e = (*e).max(s.at_least);
     }
     let skills = record::SkillsReport {
         note: record::SKILLS_NOTE,
@@ -1297,24 +1351,11 @@ fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<
             })
             .collect(),
     };
-    std::fs::write(&skills_path, serde_json::to_string_pretty(&skills)? + "\n")
-        .with_context(|| format!("writing {}", skills_path.display()))?;
-
-    eprintln!(
-        "[norrlogd] record: {tag} — {lines} lines in {:.2}s; {} consider(s), \
-         {} faction hit(s), {} turn-in(s), {} player(s), {} marker(s), {} spot(s), \
-         {} skill(s) into {}",
-        start.elapsed().as_secs_f64(),
-        reports.consider.considers.len(),
-        reports.faction.hits.len(),
-        reports.faction.turnins.len(),
-        reports.players.players.len(),
-        reports.carto.markers.len(),
-        reports.spots.spots.len(),
-        skills.skills.len(),
-        dir.display()
-    );
-    Ok(())
+    files::replace_file(
+        path,
+        (serde_json::to_string_pretty(&skills)? + "\n").as_bytes(),
+    )?;
+    Ok(skills.skills.len())
 }
 
 fn adopt_item_ids_once(cfg: &Config, legacy: &Path) -> anyhow::Result<()> {

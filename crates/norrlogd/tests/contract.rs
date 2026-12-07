@@ -641,3 +641,41 @@ fn a_bundle_is_not_written_over_the_item_record_or_a_dump() {
     assert!(kept.get("contributor").is_none(), "not a bundle");
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// Run `--record-out` into `out` for `game`, with skills.json seeded.
+fn record_over(s: &Scratch, out: &Path, game: &str, skills: &[u8]) -> std::process::Output {
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("skills.json"), skills).unwrap();
+    one_shot(
+        &s.dir.join("home"),
+        &[
+            "--log".as_ref(),
+            s.log.as_os_str(),
+            "--game".as_ref(),
+            game.as_ref(),
+            "--record-out".as_ref(),
+            out.as_os_str(),
+        ],
+    )
+}
+
+/// A skills aggregate that cannot be read whole is not replaced: the run
+/// fails and the file keeps its bytes.
+#[test]
+fn a_record_export_keeps_a_skills_file_it_cannot_read() {
+    let s = scratch("record-skills-bad");
+    for (n, bad) in [
+        &br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_le"#[..],
+        br#"{"game": "eq", "skills": [{"skill": "Foraging"}]}"#,
+        br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_least": 4294967296, "game": "eq"}]}"#,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let out = s.dir.join(format!("record-{n}"));
+        let run = record_over(&s, &out, "eq", bad);
+        assert!(!run.status.success(), "case {n} was accepted");
+        assert_eq!(std::fs::read(out.join("skills.json")).unwrap(), bad, "case {n}");
+    }
+    let _ = std::fs::remove_dir_all(&s.dir);
+}

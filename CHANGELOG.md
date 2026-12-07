@@ -83,6 +83,17 @@
   and the window adds only the coin after it. A window over a log with
   nothing stored still has only the window to count, until the log is
   read whole.
+- **A record export no longer replaces a skills file it could not read.**
+  `--record-out` folds each log's skill ceilings into `skills.json`, and
+  a file it could not read, that would not parse, or with a row it did
+  not understand was quietly treated as empty and written over; a value
+  too large for a skill was cut down without a word. Now only a missing
+  file starts empty. Anything else stops the run before it writes
+  anything, naming the file, and the aggregate is read, merged and
+  written under a lock (`skills.json.lock`) through a staging file and a
+  rename, so two exports into one directory take turns and a failed
+  write leaves the old file whole.
+
 - **A bundle export can no longer be written over the item-id record or
   an inventory dump.** `--bundle-out` refused a destination that was one
   of the logs or the history database, but not the item-id record or the
