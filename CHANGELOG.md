@@ -7,6 +7,16 @@
   read but were stored as one, so the history (and the count after a
   restart) lost one. Each is now stored with its place in that second;
   turn-ins already stored stay as they were.
+- **A line with no end no longer fills memory.** A damaged stretch of
+  log with no newline in it (a crash can leave megabytes of zeros) was
+  held whole while the daemon followed the log, looked for where a load
+  window starts, or searched it, before anything checked its size. Every
+  reader now keeps at most 64 KiB of a line and reads past the rest. A
+  longer line is cut there and still handed on, the way a full read of
+  the log has always cut it, so following and searching a log see the
+  same lines a full read does; before, following dropped a line over
+  1 MB whole.
+
 - **A folder named like a log is no longer taken for one.** A directory
   called `eqlog_<name>_<server>.txt` in the Logs folder counted as a log
   by its name and modified time, so it could be picked as the newest log

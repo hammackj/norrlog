@@ -197,18 +197,56 @@ pub struct Follower {
     /// Bytes read after `position` that do not end in a newline yet: the
     /// start of a line the game is still writing. Kept, not re-read: the
     /// reader stays after them, at `position + pending.len()`.
+    /// At most [`MAX_LINE`] bytes of it (and its line ending): a longer
+    /// line's rest is read past without being held.
     pending: Vec<u8>,
-    /// Inside a line longer than [`MAX_LINE`], dropped up to its newline,
-    /// and how many of its bytes have gone so far.
-    skipping: bool,
+    /// How many bytes of the line in `pending` were read past, not kept.
     dropped: u64,
 }
 
-/// The longest line kept. The client's are a few hundred bytes; anything
-/// past this is damage (a file of zeros, a binary written over the log),
-/// and holding it whole would grow without bound. It is dropped, up to its
-/// newline.
-pub const MAX_LINE: usize = 1 << 20;
+/// The longest line kept, the same limit a replay reads with. The client's
+/// are a few hundred bytes; anything past this is damage (a file of zeros, a
+/// binary written over the log), and holding it whole would grow without
+/// bound. Such a line is cut here and handed on, as a replay does, and the
+/// rest of it is read past a buffer at a time, never held.
+pub use norrlog_core::lines::MAX_LINE;
+
+/// Read one line of `r` through its newline, or to the end of what is there,
+/// keeping at most `max` bytes of it in `buf` (counting what `buf` already
+/// holds) and reading past the rest without holding it. Returns how many
+/// bytes were consumed, 0 at the end, and whether the newline was reached.
+///
+/// `read_until` would grow `buf` to the next newline whatever its distance,
+/// so a newline-free run of damage would be held whole before anything could
+/// check its size.
+pub(crate) fn read_line_bounded(
+    r: &mut impl BufRead,
+    buf: &mut Vec<u8>,
+    max: usize,
+) -> std::io::Result<(usize, bool)> {
+    let mut used = 0;
+    loop {
+        let chunk = match r.fill_buf() {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        if chunk.is_empty() {
+            return Ok((used, false));
+        }
+        let (take, done) = match memchr::memchr(b'\n', chunk) {
+            Some(i) => (i + 1, true),
+            None => (chunk.len(), false),
+        };
+        let room = max.saturating_sub(buf.len());
+        buf.extend_from_slice(&chunk[..take.min(room)]);
+        r.consume(take);
+        used += take;
+        if done {
+            return Ok((used, true));
+        }
+    }
+}
 
 impl Follower {
     pub fn open(path: impl Into<PathBuf>) -> anyhow::Result<Follower> {
@@ -222,7 +260,6 @@ impl Follower {
             ident,
             generation: 0,
             pending: Vec::new(),
-            skipping: false,
             dropped: 0,
         })
     }
@@ -339,17 +376,17 @@ impl Follower {
         let mut reader = BufReader::with_capacity(1 << 16, file);
         let mut line = Vec::new();
         let mut at = offset;
-        // Anything but the very start begins mid-line; discard the remainder.
+        // Anything but the very start begins mid-line; discard the remainder,
+        // holding none of it.
         if offset > 0 {
-            let n = reader.read_until(b'\n', &mut line)?;
+            let (n, _) = read_line_bounded(&mut reader, &mut line, 0)?;
             if n == 0 {
                 return Ok(None);
             }
             at += n as u64;
-            line.clear();
         }
         for _ in 0..64 {
-            let n = reader.read_until(b'\n', &mut line)?;
+            let (n, _) = read_line_bounded(&mut reader, &mut line, MAX_LINE)?;
             if n == 0 {
                 return Ok(None);
             }
@@ -414,8 +451,7 @@ impl Follower {
             // The reader may have consumed part of a line, or more; rewind
             // to what was handed on, and read the rest again.
             let _ = self.reader.seek(SeekFrom::Start(self.position));
-            self.pending.clear();
-            self.skipping = false;
+            self.pending = Vec::new();
             self.dropped = 0;
         }
         got
@@ -427,37 +463,32 @@ impl Follower {
         let mut count = 0;
         loop {
             // Appends to what an earlier poll left: only new bytes are read.
-            let n = self.reader.read_until(b'\n', &mut self.pending)?;
+            // Room for the line ending past the limit, so a line within it
+            // is kept whole.
+            let held = self.pending.len();
+            let (n, ended) = read_line_bounded(&mut self.reader, &mut self.pending, MAX_LINE + 2)?;
             if n == 0 {
                 break; // EOF; an unfinished line stays pending.
             }
-            let ended = self.pending.ends_with(b"\n");
-            if self.skipping || self.pending.len() > MAX_LINE {
-                if !self.skipping {
-                    eprintln!(
-                        "[norrlogd] {}: a line over {} bytes at byte {} is skipped",
-                        self.path.display(),
-                        MAX_LINE,
-                        self.position
-                    );
-                }
-                self.skipping = !ended;
-                // Dropped bytes still count as read once the line is over.
-                let held = self.pending.len() as u64;
-                self.pending.clear();
-                if ended {
-                    self.position += held + self.dropped;
-                    self.dropped = 0;
-                } else {
-                    self.dropped += held;
-                }
-                continue;
+            let past = (n - (self.pending.len() - held)) as u64;
+            if past > 0 && self.dropped == 0 {
+                eprintln!(
+                    "[norrlogd] {}: a line over {} bytes at byte {} is cut there",
+                    self.path.display(),
+                    MAX_LINE,
+                    self.position
+                );
             }
+            // Bytes read past still count as read once the line is over.
+            self.dropped += past;
             if !ended {
                 break; // The rest of the line has not been written yet.
             }
             let mut buf = std::mem::take(&mut self.pending);
-            self.position += buf.len() as u64;
+            self.position += buf.len() as u64 + self.dropped;
+            self.dropped = 0;
+            // Cut where a replay cuts it, so both read the same line.
+            buf.truncate(MAX_LINE);
 
             // The client writes CRLF; trim both terminators.
             while matches!(buf.last(), Some(b'\n' | b'\r')) {
@@ -493,8 +524,7 @@ impl Follower {
             self.reader = BufReader::with_capacity(1 << 20, file);
             self.position = 0;
             self.generation += 1;
-            self.pending.clear();
-            self.skipping = false;
+            self.pending = Vec::new();
             self.dropped = 0;
         }
         Ok(())
@@ -789,27 +819,55 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// A line past MAX_LINE is dropped up to its newline, not held, and the
-    /// lines after it are read as usual.
+    /// A line past MAX_LINE is cut there and handed on, as a replay cuts
+    /// it, and the rest of it is read past without being held, however far
+    /// it runs before its newline. The lines after it are read as usual.
     #[test]
-    fn an_oversized_line_is_skipped() {
+    fn an_oversized_line_is_cut_not_held() {
         let dir = tmpdir();
         let path = dir.join("huge.txt");
-        std::fs::write(&path, format!("ok\n{}", "x".repeat(MAX_LINE + 10))).unwrap();
+        let run = 8 << 20;
+        std::fs::write(&path, format!("ok\n{}", "x".repeat(run))).unwrap();
         let mut f = Follower::open(&path).unwrap();
         let mut got = Vec::new();
         f.read_available(|l| got.push(l.to_string())).unwrap();
         assert_eq!(got, ["ok"]);
-        assert!(f.pending.len() <= MAX_LINE);
+        assert!(
+            f.pending.capacity() <= 2 * (MAX_LINE + 2),
+            "held {} bytes of an unfinished line",
+            f.pending.capacity()
+        );
         let mut file = std::fs::OpenOptions::new()
             .append(true)
             .open(&path)
             .unwrap();
-        write!(file, "{}\nnext\n", "x".repeat(100)).unwrap();
+        write!(file, "{}\r\nnext\n", "x".repeat(100)).unwrap();
         got.clear();
         f.read_available(|l| got.push(l.to_string())).unwrap();
-        assert_eq!(got, ["next"]);
+        assert_eq!(got, ["x".repeat(MAX_LINE), "next".to_string()]);
         assert_eq!(f.position(), std::fs::metadata(&path).unwrap().len());
+
+        // A replay of the same bytes reads the same lines.
+        let mut replayed = Vec::new();
+        norrlog_core::lines::each_line(std::io::BufReader::new(File::open(&path).unwrap()), |l| {
+            replayed.push(l.to_string())
+        })
+        .unwrap();
+        assert_eq!(replayed[1..], got[..]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The window's search for its first line reads past a long line
+    /// without holding it, and still finds the timestamped line after it.
+    #[test]
+    fn a_window_start_reads_past_a_long_line() {
+        let dir = tmpdir();
+        let path = dir.join("window-huge.txt");
+        let line = "[Tue Jul 28 10:00:01 2026] after\n";
+        std::fs::write(&path, format!("{}\n{line}", "x".repeat(8 << 20))).unwrap();
+        let mut file = File::open(&path).unwrap();
+        let (_, at) = Follower::first_timestamp_at(&mut file, 5).unwrap().unwrap();
+        assert_eq!(at, (8 << 20) + 1);
         std::fs::remove_dir_all(&dir).ok();
     }
 

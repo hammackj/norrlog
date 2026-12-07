@@ -286,7 +286,6 @@ impl Store {
 /// Nagafen's Lair - Group 2.`), or `None` when it cannot be read. Read in
 /// full, once per log; a 400 MB log takes about a second.
 fn log_marks_group(path: &Path) -> Option<bool> {
-    use std::io::BufRead;
     let file = std::fs::File::open(path).ok()?;
     let mut r = std::io::BufReader::with_capacity(1 << 20, file);
     let entered = memchr::memmem::Finder::new(b"] You have entered ");
@@ -294,7 +293,13 @@ fn log_marks_group(path: &Path) -> Option<bool> {
     let mut line = Vec::new();
     loop {
         line.clear();
-        if r.read_until(b'\n', &mut line).ok()? == 0 {
+        // As much of the line as a replay reads, so damage is not held.
+        let max = crate::tail::MAX_LINE;
+        if crate::tail::read_line_bounded(&mut r, &mut line, max)
+            .ok()?
+            .0
+            == 0
+        {
             return Some(false);
         }
         if let Some(i) = entered.find(&line) {

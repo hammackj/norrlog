@@ -16,12 +16,18 @@
 //! expression can (`alpha\s+beta` across two lines, `\z` at the end of a
 //! chunk rather than of each line), so it is matched one line at a time:
 //! slower, and the same answer wherever a chunk ends.
+//!
+//! A line is searched as far as a replay reads it: its first
+//! [`MAX_LINE`] bytes. The rest of a longer one (damage, a run of zeros with
+//! no newline) is read past without being held.
 
 use norrlog_api::{SearchHit, SearchReply};
 use regex::bytes::{Regex, RegexBuilder};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
+
+use crate::tail::MAX_LINE;
 
 /// The most hits one search returns.
 pub const LIMIT_MAX: usize = 1000;
@@ -90,6 +96,9 @@ pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> 
     let mut buf: Vec<u8> = Vec::with_capacity(CHUNK + 4096);
     let mut chunk = vec![0u8; CHUNK];
     let mut eof = false;
+    // Inside a line already cut at MAX_LINE: what is read up to its newline
+    // is passed over.
+    let mut cutting = false;
     'read: while !eof {
         let n = match file.read(&mut chunk) {
             Ok(n) => n,
@@ -103,18 +112,38 @@ pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> 
         };
         bytes += n as u64;
         eof = n == 0;
+        let mut read = &chunk[..n];
+        if cutting {
+            match memchr::memchr(b'\n', read) {
+                Some(i) => {
+                    read = &read[i..];
+                    cutting = false;
+                }
+                None => read = &[],
+            }
+        }
         // `buf` holds no newline before `fresh` (it starts after the last
         // one), so only what was just read needs looking at: a long line
         // read in pieces is not rescanned from its start each time.
         let fresh = buf.len();
-        buf.extend_from_slice(&chunk[..n]);
+        buf.extend_from_slice(read);
+        #[cfg(test)]
+        tests::PEAK.with(|p| p.set(p.get().max(buf.capacity())));
         // Whole lines only, unless the file has ended without a newline.
         let end = if eof {
             buf.len()
         } else {
             match memchr::memrchr(b'\n', &buf[fresh..]) {
                 Some(i) => fresh + i + 1,
-                None => continue,
+                None => {
+                    // All of `buf` is one unfinished line: keep what a
+                    // replay keeps of it, and pass over the rest.
+                    if buf.len() > MAX_LINE {
+                        buf.truncate(MAX_LINE);
+                        cutting = true;
+                    }
+                    continue;
+                }
             }
         };
         let block = &buf[..end];
@@ -124,7 +153,7 @@ pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> 
             while from < block.len() {
                 let stop = memchr::memchr(b'\n', &block[from..]).map_or(block.len(), |i| from + i);
                 line_no += 1;
-                let line = line_body(&block[from..stop]);
+                let line = line_body(cut(&block[from..stop]));
                 from = stop + 1;
                 if before.is_some_and(|b| line_no >= b) {
                     break 'read;
@@ -151,7 +180,7 @@ pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> 
             // and a candidate that did not hold on its line moves on to the
             // next one.
             pos = stop + 1;
-            let line = line_body(&block[start..stop]);
+            let line = line_body(cut(&block[start..stop]));
             if !re.is_match(line) {
                 continue;
             }
@@ -178,6 +207,11 @@ pub fn search(path: &Path, pat: &Pattern, limit: usize, before: Option<u64>) -> 
         seconds: started.elapsed().as_secs_f64(),
         error: None,
     }
+}
+
+/// A line as far as a replay reads it: its first [`MAX_LINE`] bytes.
+fn cut(raw: &[u8]) -> &[u8] {
+    &raw[..raw.len().min(MAX_LINE)]
 }
 
 /// A line without its ending: the `\r` the Windows client writes before
@@ -222,6 +256,33 @@ pub fn resolve(dir: &Path, name: &str) -> Option<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// The largest the line buffer grew to in a search on this thread.
+        pub(super) static PEAK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// A newline-free run far longer than a chunk is not held: the buffer
+    /// stays within a chunk and a cut line of it. The line is searched as
+    /// far as a replay reads it, and the lines after it keep their numbers.
+    #[test]
+    fn a_line_without_end_is_cut_not_held() {
+        let long = format!("{}needle", "x".repeat(3 * CHUNK));
+        let l = log(&["needle one", &long, "needle two"]);
+        let pat = pattern("needle", false, false).unwrap();
+        PEAK.with(|p| p.set(0));
+        let r = search(&l.0, &pat, 10, None);
+        assert_eq!(r.error, None);
+        let lines: Vec<u64> = r.hits.iter().map(|h| h.line).collect();
+        assert_eq!(lines, [3, 1], "the match past the cut is not one");
+        let peak = PEAK.with(|p| p.get());
+        assert!(peak <= 2 * (CHUNK + MAX_LINE), "the buffer grew to {peak}");
+
+        let re = pattern("^x+$", true, false).unwrap();
+        let r = search(&l.0, &re, 10, None);
+        assert_eq!(r.hits.iter().map(|h| h.line).collect::<Vec<_>>(), [2]);
+        assert_eq!(r.hits[0].text.len(), MAX_LINE);
+    }
 
     fn log(lines: &[&str]) -> tempfile_path::Temp {
         tempfile_path::Temp::with(lines.join("\n") + "\n")

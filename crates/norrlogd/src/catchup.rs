@@ -33,7 +33,7 @@
 //! character into the running engine would corrupt the one view this daemon
 //! exists to give.
 
-use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -137,9 +137,10 @@ fn resume_at(file: &mut std::fs::File, watermark: u64, len: u64) -> std::io::Res
         return Ok(watermark);
     }
     file.seek(SeekFrom::Start(watermark))?;
-    let mut skip = Vec::new();
-    BufReader::new(file.try_clone()?).read_until(b'\n', &mut skip)?;
-    Ok(watermark + skip.len() as u64)
+    // Read past, not held: the rest of the line could be any length.
+    let (skipped, _) =
+        crate::tail::read_line_bounded(&mut BufReader::new(file.try_clone()?), &mut Vec::new(), 0)?;
+    Ok(watermark + skipped as u64)
 }
 
 /// Catch one log up, or say why it was left alone.
