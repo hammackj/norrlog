@@ -80,6 +80,10 @@ pub struct Ids {
     path: PathBuf,
     game_dir: Option<PathBuf>,
     reg: Registry,
+    /// The registry in memory has changes the file does not: a save failed.
+    /// The sources' digests are already updated, so the next sweep finds
+    /// nothing new and would not save again; this is what makes it.
+    unsaved: bool,
 }
 
 impl Ids {
@@ -91,6 +95,10 @@ impl Ids {
     /// different registry per run.
     pub fn open(game_dir: Option<&Path>, game: Game) -> Option<Ids> {
         let path = crate::paths::config_file(FILE)?;
+        Self::open_at(path, game_dir, game)
+    }
+
+    fn open_at(path: PathBuf, game_dir: Option<&Path>, game: Game) -> Option<Ids> {
         let mut reg = match std::fs::read_to_string(&path) {
             Ok(text) => match serde_json::from_str::<Registry>(&text) {
                 Ok(r) => r,
@@ -106,13 +114,27 @@ impl Ids {
                     return None;
                 }
             },
-            Err(_) => Registry::default(),
+            // Only a registry that is not there starts empty. One that is
+            // there but cannot be read (permissions, a disk error, bytes
+            // that are not UTF-8) is the same case as one that will not
+            // parse: the only copy of ids whose dumps are gone, which an
+            // empty registry would be saved over on the next fold.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Registry::default(),
+            Err(e) => {
+                eprintln!(
+                    "[norrlogd] {} cannot be read ({e}); item ids are not being \
+                     folded until it is fixed or moved aside",
+                    path.display()
+                );
+                return None;
+            }
         };
         reg.declare_game(game);
         Some(Ids {
             path,
             game_dir: game_dir.map(Path::to_path_buf),
             reg,
+            unsaved: false,
         })
     }
 
@@ -243,8 +265,8 @@ impl Ids {
             sweep.updated += stats.updated;
             sweep.notes.extend(stats.notes);
         }
-        if sweep.changed_anything() {
-            if let Err(e) = self.save() {
+        if sweep.changed_anything() || self.unsaved {
+            if let Err(e) = self.commit() {
                 sweep.failures.push(format!("{}: {e}", self.path.display()));
             }
         }
@@ -294,8 +316,16 @@ impl Ids {
             }
         }
         self.reg.sources.sort_by(|a, b| a.file.cmp(&b.file));
-        self.save()?;
+        self.commit()?;
         Ok((taken, corrected))
+    }
+
+    /// Save, and remember a failure, so the next sweep tries again.
+    fn commit(&mut self) -> anyhow::Result<()> {
+        self.unsaved = true;
+        self.save()?;
+        self.unsaved = false;
+        Ok(())
     }
 
     /// Replace the registry in one step, or not at all.
@@ -367,7 +397,56 @@ mod tests {
             path: dir.join(FILE),
             game_dir: Some(game.to_path_buf()),
             reg,
+            unsaved: false,
         }
+    }
+
+    /// A registry that is there but cannot be read is not taken for an
+    /// empty one, and is left exactly as it was.
+    #[test]
+    fn an_unreadable_registry_is_not_opened_or_touched() {
+        let game = a_game_folder("unreadable");
+        let dir = tmpdir("unreadable-cfg");
+        let path = dir.join(FILE);
+        let bytes = b"{\"items\": [\xff\xfe not utf-8".to_vec();
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(Ids::open_at(path.clone(), Some(&game), Game::EverQuestLegends).is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        // Absent is different: that one starts empty.
+        let fresh = dir.join("absent.json");
+        assert!(Ids::open_at(fresh, Some(&game), Game::EverQuestLegends).is_some());
+    }
+
+    /// A save that fails is tried again by the next sweep, though that sweep
+    /// finds nothing new to fold.
+    #[test]
+    fn a_failed_save_is_retried_by_the_next_sweep() {
+        let game = a_game_folder("retry");
+        let dir = tmpdir("retry-cfg");
+        let mut ids = ids_at(&dir, &game);
+        // The staging file's name taken by a directory: the save fails.
+        let tmp = ids.path().with_extension("json.new");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let first = ids.sweep("2026-09-06");
+        assert_eq!(first.added, 2);
+        assert!(!first.failures.is_empty(), "the save should have failed");
+        assert!(!ids.path().exists());
+
+        std::fs::remove_dir(&tmp).unwrap();
+        let second = ids.sweep("2026-09-06");
+        assert!(!second.changed_anything(), "nothing new to fold");
+        assert!(second.failures.is_empty(), "{:?}", second.failures);
+        let saved: Registry =
+            serde_json::from_str(&std::fs::read_to_string(ids.path()).unwrap()).unwrap();
+        assert_eq!(saved.items.len(), 2);
+
+        // And once saved, a quiet sweep writes nothing.
+        let before = std::fs::metadata(ids.path()).unwrap().modified().unwrap();
+        ids.sweep("2026-09-06");
+        assert_eq!(
+            std::fs::metadata(ids.path()).unwrap().modified().unwrap(),
+            before
+        );
     }
 
     fn a_game_folder(tag: &str) -> PathBuf {
