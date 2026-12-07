@@ -1313,15 +1313,19 @@ fn tray_zone(engine: Arc<Mutex<Engine>>) -> Box<dyn Fn() -> Option<String> + Sen
     })
 }
 
-/// Run the log follower on its own thread.
+/// Where durable history lives: `history.db`, one per machine, shared by
+/// every character and log the daemon follows.
 ///
-/// Parsing is CPU-bound and synchronous, so it lives on a dedicated OS thread
-/// rather than competing with the async runtime. It publishes a snapshot after
-/// each batch and signals listeners.
-/// Where durable history lives. One database per machine, keyed internally by
-/// nothing — a different character means a different log and, in practice, a
-/// different install; mixing two would need a character column and has no user
-/// asking for it yet.
+/// Each table says whose rows it holds:
+/// - by character and server: `class_levels`, `stated_values`,
+///   `spell_grants`, `skills`;
+/// - by game, character, server and log (`source`): the record (drops,
+///   kills, vendors, considers, faction, coin, forage, players, markers,
+///   spots), each log's rows replaced as a whole;
+/// - by game: `map_zones`;
+/// - by log path: `sources`, how far each log has been read;
+/// - by nothing: `encounters`, `boss_kills`, `levels`, `aa_purchases`,
+///   `sky_turnins` and `alerts`, which are the machine's as a whole.
 fn history_path() -> Option<PathBuf> {
     paths::data_file("history.db")
 }
@@ -1429,6 +1433,11 @@ pub(crate) fn flush_history(
     Ok(())
 }
 
+/// Run the log follower on its own thread.
+///
+/// Parsing is CPU-bound and synchronous, so it lives on a dedicated OS thread
+/// rather than competing with the async runtime. It publishes a snapshot after
+/// each batch and signals listeners.
 #[allow(clippy::too_many_arguments)] // the shared state, one handle each
 fn spawn_follower_since(
     path: PathBuf,
