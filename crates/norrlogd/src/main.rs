@@ -953,6 +953,12 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
 
     let db = history_path()
         .ok_or_else(|| anyhow::anyhow!("no absolute home directory; set HOME, or XDG_DATA_HOME"))?;
+    // Before anything is read: an output that is an input would be read,
+    // then overwritten with the export.
+    let inputs: Vec<PathBuf> = logs.iter().cloned().chain(store_files(&db)).collect();
+    if let Some(out) = &cfg.bundle_out {
+        refuse_an_input(out, &inputs)?;
+    }
     let game = cfg.game.unwrap_or_else(|| {
         Game::detect(
             [cfg.game_dir.as_deref(), logs.first().map(|p| p.as_path())]
@@ -1047,7 +1053,9 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         // printing would give the same document a different id from the one
         // the collector sends, which is a difference nobody would look for.
         let json = serde_json::to_vec(&b)?;
-        std::fs::write(out, &json).with_context(|| format!("writing {}", out.display()))?;
+        // Again, for a link made while the bundle was built.
+        refuse_an_input(out, &inputs)?;
+        write_replacing(out, &json).with_context(|| format!("writing {}", out.display()))?;
         eprintln!(
             "\n[norrlogd] wrote {} ({} KB of JSON)",
             out.display(),
@@ -1055,6 +1063,64 @@ async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
         );
     }
     Ok(())
+}
+
+/// The history database's files: the database and SQLite's own beside it.
+fn store_files(db: &Path) -> Vec<PathBuf> {
+    let name = db.as_os_str().to_owned();
+    let mut files = vec![db.to_path_buf()];
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut n = name.clone();
+        n.push(suffix);
+        files.push(PathBuf::from(n));
+    }
+    files
+}
+
+/// Refuse to write `out` when it is one of `inputs`: by path, or as the
+/// same file under another name (a hard or symbolic link).
+fn refuse_an_input(out: &Path, inputs: &[PathBuf]) -> anyhow::Result<()> {
+    let id = |p: &Path| std::fs::File::open(p).ok().and_then(|f| tail::ident(&f));
+    let same_path = |p: &Path| match (std::fs::canonicalize(out), std::fs::canonicalize(p)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => out == p,
+    };
+    let out_id = id(out);
+    for input in inputs {
+        if same_path(input) || (out_id.is_some() && id(input) == out_id) {
+            anyhow::bail!(
+                "{} is {}, which this reads: choose another file to write",
+                out.display(),
+                input.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Write `bytes` to `path` through a staging file beside it, renamed into
+/// place: a failed write leaves what was there as it was.
+fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let staging = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let written = std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(&staging)
+        .and_then(|mut f| {
+            f.write_all(bytes)?;
+            f.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&staging, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&staging);
+    }
+    written
 }
 
 /// The panel's four groups, as text.
@@ -1982,6 +2048,48 @@ mod tests {
         assert_eq!(engine.locked("engine").moved_xp_bar(), None);
         let saved = store.locked("history").xp_bar().unwrap().unwrap();
         assert_eq!(saved.level, 21);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An export named as one of its inputs, directly or through a hard link,
+    /// is refused, and the input is left alone.
+    #[test]
+    fn a_bundle_is_not_written_over_what_it_reads() {
+        let dir = std::env::temp_dir().join(format!("norrlogd-alias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(&log, "[Tue Jul 28 10:00:00 2026] Welcome to EverQuest!\n").unwrap();
+        let db = dir.join("history.db");
+        std::fs::write(&db, "").unwrap();
+        let inputs: Vec<PathBuf> = std::iter::once(log.clone())
+            .chain(store_files(&db))
+            .collect();
+        let linked = dir.join("bundle.json");
+        std::fs::hard_link(&log, &linked).unwrap();
+        for out in [
+            log.clone(),
+            dir.join(".").join("eqlog_Tharn_halas.txt"),
+            linked,
+            db.clone(),
+        ] {
+            assert!(refuse_an_input(&out, &inputs).is_err(), "{}", out.display());
+        }
+        let fine = dir.join("out.json");
+        assert!(refuse_an_input(&fine, &inputs).is_ok());
+        write_replacing(&fine, b"{}").unwrap();
+        assert_eq!(std::fs::read(&fine).unwrap(), b"{}");
+        // Failing (a directory where the file goes) leaves no staging file.
+        let blocked = dir.join("blocked");
+        std::fs::create_dir_all(blocked.join("x")).unwrap();
+        assert!(write_replacing(&blocked, b"{}").is_err());
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty());
+        assert!(std::fs::read_to_string(&log).unwrap().contains("Welcome"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
