@@ -1329,34 +1329,54 @@ struct ClassLevelBody {
 ///
 /// Persisted, because it is the answer to the cases inference cannot reach —
 /// and because retyping it after every restart would be absurd.
-async fn set_class_level(
-    State(s): State<AppState>,
-    Json(body): Json<ClassLevelBody>,
-) -> Json<serde_json::Value> {
+///
+/// Saved first, then applied: a correction the database refused would show
+/// as made and then be gone at the next start. A refusal is an error status
+/// with the reason, and the engine is left as it was. With no history kept
+/// at all (no data directory), the level is applied for this run and the
+/// answer says it was not saved, as the settings endpoints do.
+async fn set_class_level(State(s): State<AppState>, Json(body): Json<ClassLevelBody>) -> Response {
     let Some(class) = norrlog_core::class::parse_class_list(&body.class)
         .into_iter()
         .next()
     else {
-        return Json(serde_json::json!({"ok": false, "error": "unknown class"}));
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            format!("unknown class {:?}", body.class),
+        );
     };
-    let cap = s.engine.locked("engine").level_cap();
+    let (cap, at) = {
+        let engine = s.engine.locked("engine");
+        (engine.level_cap(), engine.now())
+    };
     if body.level == 0 || body.level > cap {
-        return Json(serde_json::json!({"ok": false, "error": "level out of range"}));
+        return api_error(StatusCode::BAD_REQUEST, format!("a level from 1 to {cap}"));
     }
-    let at = {
-        let mut engine = s.engine.locked("engine");
-        let at = engine.now();
-        engine.set_stated_level(class, body.level, at);
-        at
+    let apply = || {
+        s.engine
+            .locked("engine")
+            .set_stated_level(class, body.level, at);
     };
-    if let Some(store) = &s.store {
-        if let Ok(mut store) = store.lock() {
-            if let Err(e) = store.put_class_level(class.abbrev(), body.level, at) {
-                return Json(serde_json::json!({"ok": false, "error": e.to_string()}));
-            }
+    let Some(store) = &s.store else {
+        apply();
+        return saved_or_not(Err(anyhow::anyhow!(
+            "no history is kept, so it lasts until norrlogd stops"
+        )));
+    };
+    let saved = match store.lock() {
+        Ok(mut st) => st
+            .put_class_level(class.abbrev(), body.level, at)
+            .map_err(|e| e.to_string()),
+        Err(_) => Err("the history database is unavailable after an earlier failure".to_string()),
+    };
+    match saved {
+        Ok(()) => {
+            apply();
+            Json(serde_json::json!({"ok": true, "class": class.abbrev(), "level": body.level}))
+                .into_response()
         }
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Not saved: {e}")),
     }
-    Json(serde_json::json!({"ok": true, "class": class.abbrev(), "level": body.level}))
 }
 
 /// Weekly/daily boss lockouts, as a boss x difficulty grid.
@@ -3795,6 +3815,72 @@ mod tests {
             ids: None,
             panels: Default::default(),
         }
+    }
+
+    /// A class level the database refuses is an error, and the engine keeps
+    /// what it had; one it takes is in the engine and in the database a
+    /// restart reads.
+    #[tokio::test]
+    async fn a_class_level_is_shown_only_once_saved() {
+        let dir = std::env::temp_dir().join(format!("norrlogd-classlevel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = dir.join("history.db");
+        let mut s = state_with(&[]);
+        let store = Arc::new(Mutex::new(
+            crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+        ));
+        s.store = Some(Arc::clone(&store));
+        let report = |s: &AppState| {
+            serde_json::to_string(&s.engine.locked("engine").class_level_report()).unwrap()
+        };
+        let post = |s: &AppState, class: &str, level: u32| {
+            set_class_level(
+                State(s.clone()),
+                Json(ClassLevelBody {
+                    class: class.into(),
+                    level,
+                }),
+            )
+        };
+
+        // Refused by validation: 400, nothing changes.
+        let before = report(&s);
+        assert_eq!(post(&s, "NOPE", 10).await.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(post(&s, "WAR", 0).await.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(report(&s), before);
+
+        // The database unavailable (a panic while it was held): 500, and the
+        // engine does not show a level that will not survive.
+        {
+            let held = Arc::clone(&store);
+            let _ = std::thread::spawn(move || {
+                let _guard = held.lock().unwrap();
+                panic!("poison the store");
+            })
+            .join();
+        }
+        let resp = post(&s, "WAR", 20).await;
+        assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = axum::body::to_bytes(resp.into_body(), 1 << 16)
+            .await
+            .unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("Not saved"));
+        assert_eq!(report(&s), before);
+
+        // A working database: 200, in the engine, and on disk for a restart.
+        s.store = Some(Arc::new(Mutex::new(
+            crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
+        )));
+        assert_eq!(post(&s, "WAR", 20).await.status(), StatusCode::OK);
+        assert_ne!(report(&s), before);
+        drop(s);
+        let reopened = crate::store::Store::open_as(&db, "Tharn", "halas").unwrap();
+        assert!(reopened
+            .class_levels()
+            .unwrap()
+            .iter()
+            .any(|(c, l, _)| c == "WAR" && *l == 20));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// The overlay's panels and the Settings tickboxes are two lists in two

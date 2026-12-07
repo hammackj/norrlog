@@ -47,6 +47,8 @@ pub struct ExperienceView {
     bar_input: Option<Entity<InputState>>,
     /// Why the last bar reading was not taken, if it was not.
     bar_error: Option<String>,
+    /// Why the last class level typed was not taken, if it was not.
+    level_error: Option<String>,
     bar_task: Option<Task<()>>,
     last_load: Option<Instant>,
     tasks: Vec<Task<()>>,
@@ -65,6 +67,7 @@ impl ExperienceView {
             inputs: HashMap::new(),
             bar_input: None,
             bar_error: None,
+            level_error: None,
             bar_task: None,
             last_load: None,
             tasks: Vec::new(),
@@ -247,6 +250,8 @@ impl ExperienceView {
     ) {
         let cap = self.levels.as_ref().map_or(50, |r| r.cap);
         let Some(level) = typed.filter(|l| (1..=cap).contains(l)) else {
+            self.level_error = Some(format!("{abbrev}: a level from 1 to {cap}."));
+            cx.notify();
             return;
         };
         let held = self
@@ -259,9 +264,15 @@ impl ExperienceView {
         }
         let Some(api) = self.api.clone() else { return };
         let body = serde_json::json!({ "class": abbrev, "level": level });
+        let abbrev = abbrev.to_string();
         self.track(cx.spawn_in(window, async move |this, cx| {
-            let _ = api.post_json("/api/class-levels".to_string(), body).await;
-            let _ = this.update_in(cx, |v, window, cx| v.load_levels(window, cx));
+            let sent = api.post_json("/api/class-levels".to_string(), body).await;
+            let _ = this.update_in(cx, |v, window, cx| {
+                // Reloaded either way: on a refusal the table shows the level
+                // the daemon still holds, beside the reason.
+                v.level_error = sent.err().map(|e| format!("{abbrev}: {e}"));
+                v.load_levels(window, cx);
+            });
         }));
     }
 
@@ -334,6 +345,9 @@ impl ExperienceView {
         let _ = cx;
         card("Class levels")
             .child(rows)
+            .when_some(self.level_error.clone(), |d, e| {
+                d.child(div().text_color(hex(ENEMY)).child(e))
+            })
             .when(!hint_text.is_empty(), |d| d.child(hint(hint_text)))
     }
 
