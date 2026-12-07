@@ -1628,6 +1628,13 @@ fn spawn_follower_since(
     life: Arc<crate::server::Life>,
     reading: Option<checkpoint::Reading>,
 ) {
+    // Busy from before the server answers, not from once the log is open:
+    // restoring a checkpoint reads the log's covered part back for its
+    // tells, and a window first looks for where it starts. Marked later,
+    // `/api/hello` said ready and the idle exit could stop the daemon while
+    // that was still going. Not while waiting for a log the game has not
+    // made yet: that is waiting, not work, and says so on its own.
+    let busy = path.exists().then(|| ParseBusy::start(&life));
     std::thread::spawn(move || {
         // EverQuest creates the log at `/log on`, so a chosen log that is not
         // there yet is normal on a first run. Wait for it, and say so: giving
@@ -1642,6 +1649,10 @@ fn spawn_follower_since(
             }
             engine.locked("engine").set_log_missing(false);
         }
+        // Cleared when dropped, however this thread leaves the first read.
+        let busy = busy.unwrap_or_else(|| ParseBusy::start(&life));
+        #[cfg(test)]
+        tests::before_opening(&path);
         // A window is measured from the log's own end, not the wall clock:
         // the two are a timezone apart, and a log last written yesterday would
         // otherwise come back empty.
@@ -1676,7 +1687,6 @@ fn spawn_follower_since(
         // Initial pass over the whole file builds history.
         let start = std::time::Instant::now();
         let mut backlog = 0usize;
-        life.set_parsing(true);
         // Bytes, for the progress `/api/hello` reports: the line plus the
         // CRLF the client writes, which is close enough to say how far.
         let total = std::fs::metadata(&path).map_or(0, |m| m.len());
@@ -1726,7 +1736,7 @@ fn spawn_follower_since(
             }
             eng.set_live(true);
         }
-        life.set_parsing(false);
+        drop(busy);
         publish(&engine, &snapshot, &updates, &events);
         eprintln!(
             "[norrlogd] parsed {backlog} lines in {:.2}s; following live",
@@ -1822,6 +1832,24 @@ fn spawn_follower_since(
             }
         }
     });
+}
+
+/// The daemon marked busy with the first read of its log, from preparing it
+/// (restoring a checkpoint, finding a window's start) to following live;
+/// cleared when dropped, on every way out, a panic included.
+struct ParseBusy(Arc<crate::server::Life>);
+
+impl ParseBusy {
+    fn start(life: &Arc<crate::server::Life>) -> ParseBusy {
+        life.set_parsing(true);
+        ParseBusy(Arc::clone(life))
+    }
+}
+
+impl Drop for ParseBusy {
+    fn drop(&mut self) {
+        self.0.set_parsing(false);
+    }
 }
 
 /// How many times the first read of a log is tried when it fails part-way,
@@ -1969,6 +1997,79 @@ fn publish(
 
 #[cfg(test)]
 mod tests {
+    /// Run when the follower for its path is about to open the log: where a
+    /// test holds the preparation (a checkpoint restoring, say) open.
+    #[allow(clippy::type_complexity)]
+    static BEFORE_OPENING: std::sync::Mutex<
+        Option<(std::path::PathBuf, Box<dyn FnOnce() + Send>)>,
+    > = std::sync::Mutex::new(None);
+
+    pub(super) fn before_opening(path: &std::path::Path) {
+        let mut slot = BEFORE_OPENING.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.as_ref().is_some_and(|(p, _)| p == path) {
+            let (_, hook) = slot.take().unwrap();
+            drop(slot);
+            hook();
+        }
+    }
+
+    /// From the moment the follower is started until the first read is
+    /// done, preparation included, the daemon says it is reading and does
+    /// not count as idle; then it does.
+    #[test]
+    fn preparing_the_first_read_counts_as_reading() {
+        use super::*;
+        let dir = std::env::temp_dir().join(format!("norrlogd-prep-busy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(&log, "[Tue Jul 28 10:00:00 2026] Welcome to EverQuest!\r\n").unwrap();
+        let (entered, held) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        *BEFORE_OPENING.lock().unwrap() = Some((
+            log.clone(),
+            Box::new(move || {
+                let _ = entered.send(());
+                let _ = released.recv();
+            }),
+        ));
+        let life = Arc::new(crate::server::Life::new(crate::server::tests::test_hello()));
+        let engine = Arc::new(Mutex::new(Engine::new(
+            "Tharn".to_string(),
+            norrlog_core::spell::SpellDb::empty(),
+        )));
+        let snapshot = Arc::new(RwLock::new(engine.locked("engine").snapshot(1)));
+        let (updates, _) = broadcast::channel(4);
+        let (events, _) = broadcast::channel(4);
+        spawn_follower_since(
+            log.clone(),
+            None,
+            engine,
+            snapshot,
+            updates,
+            events,
+            None,
+            Arc::clone(&life),
+            None,
+        );
+        held.recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
+        let later = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+        assert!(life.hello().parsing.is_some(), "ready while preparing");
+        assert!(!life.idle_past(later, 1), "idle while preparing");
+        release.send(()).unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while life.is_parsing() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(
+            life.hello().parsing.is_none(),
+            "still reading after the first read"
+        );
+        assert!(life.idle_past(later, 1));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A stated level older than the log's newer reading of that class does
     /// not put the class back (as resuming from a checkpoint did, when the
     /// checkpoint had read past the statement); one made after the reading

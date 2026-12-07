@@ -7,6 +7,15 @@
   read but were stored as one, so the history (and the count after a
   restart) lost one. Each is now stored with its place in that second;
   turn-ins already stored stay as they were.
+- **The daemon no longer says it is ready while it restores a
+  checkpoint.** It marked itself busy reading the log only once the log
+  was open, after a checkpoint had been restored (which reads the part
+  of the log it covers back for tells) or a load window's start found.
+  Until then `/api/hello` reported it ready, and with no app connected
+  the idle exit could stop it part-way. It is busy from the start now,
+  until the first read is done, however that ends; waiting for a log
+  the game has not made yet still does not count as busy.
+
 - **A restart no longer puts a class back to an older stated level.**
   A level entered by hand was applied again over the checkpoint a
   restart resumes from, even when the log had since shown the class

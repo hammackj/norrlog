@@ -143,7 +143,7 @@ fn busy_holds_off_the_idle_exit() {
     assert!(life.idle_for(Instant::now()).is_some_and(|i| i < secs(5)));
 }
 
-fn test_hello() -> norrlog_api::Hello {
+pub(crate) fn test_hello() -> norrlog_api::Hello {
     norrlog_api::Hello {
         identity: norrlog_api::IDENTITY.into(),
         version: "test".into(),
