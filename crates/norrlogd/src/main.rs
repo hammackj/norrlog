@@ -842,9 +842,26 @@ impl SavedCorrections {
     /// log began has nothing in it to say so); and again over a checkpoint,
     /// which holds the engine as it was when it was written, not the
     /// corrections made since.
+    ///
+    /// A stated level is left out where the engine already holds a reading
+    /// of that class as new as the statement and at least as high: over a
+    /// checkpoint, that is a statement it already saw, overtaken since by the
+    /// log. Stating it again would put the class back to the older number
+    /// and send the level-ups after it to other classes, though a full read
+    /// of the same log ends at the newer one. A statement newer than what the
+    /// engine holds, or above it, is applied as before.
     fn apply(&self, engine: &mut Engine) {
+        let held = engine.class_level_report().classes;
         for &(class, level, at) in self.levels.iter().flatten() {
-            engine.set_stated_level(class, level, at);
+            let overtaken = held.iter().any(|c| {
+                c.class == class
+                    && c.source != norrlog_core::classlevel::LevelSource::Baseline
+                    && c.at >= at
+                    && c.level >= level
+            });
+            if !overtaken {
+                engine.set_stated_level(class, level, at);
+            }
         }
         if let Some(level) = self.known_level {
             engine.set_known_level(level);
@@ -1952,6 +1969,40 @@ fn publish(
 
 #[cfg(test)]
 mod tests {
+    /// A stated level older than the log's newer reading of that class does
+    /// not put the class back (as resuming from a checkpoint did, when the
+    /// checkpoint had read past the statement); one made after the reading
+    /// still holds, as it did for issue #29.
+    #[test]
+    fn a_stated_level_does_not_overrule_newer_log_evidence() {
+        use norrlog_core::class::Class;
+        let war = |e: &Engine| {
+            e.class_level_report()
+                .classes
+                .iter()
+                .find(|c| c.class == Class::Warrior)
+                .map(|c| c.level)
+        };
+        let who =
+            "[Tue Jul 28 15:03:15 2026] [50 WAR/DRU/BRD] Tharn (Ogre) ZONE: Rivervale (rivervale)";
+        let reading = norrlog_core::parser::split_timestamp(who).unwrap().0;
+        let stated = |at: i64| super::SavedCorrections {
+            levels: Some(vec![(Class::Warrior, 20, at)]),
+            ..Default::default()
+        };
+        let mut e = Engine::new("Tharn".to_string(), norrlog_core::spell::SpellDb::empty());
+        // Stated before the log's reading, then read through it: a full read.
+        stated(reading - 3600).apply(&mut e);
+        e.push_line(who);
+        assert_eq!(war(&e), Some(50));
+        // The same statement over that engine, as a resume applies it.
+        stated(reading - 3600).apply(&mut e);
+        assert_eq!(war(&e), Some(50), "the older statement put it back");
+        // Stated after the reading: the player's word holds.
+        stated(reading + 60).apply(&mut e);
+        assert_eq!(war(&e), Some(20));
+    }
+
     /// The committed mark moves only when a checkpoint is on disk: a save
     /// that fails leaves it, so the follow loop asks again though the log
     /// has not grown.

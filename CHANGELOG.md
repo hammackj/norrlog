@@ -7,6 +7,16 @@
   read but were stored as one, so the history (and the count after a
   restart) lost one. Each is now stored with its place in that second;
   turn-ins already stored stay as they were.
+- **A restart no longer puts a class back to an older stated level.**
+  A level entered by hand was applied again over the checkpoint a
+  restart resumes from, even when the log had since shown the class
+  higher (a `/who`, say). With nothing new to read, the class stayed at
+  the old number and later level-ups were credited elsewhere, so a
+  stated Warrior 20 overtaken by a 130 came back as 73. A stated level is
+  now applied over a checkpoint only when it is newer than what the log
+  showed, or higher; a level entered after the last checkpoint still
+  survives a restart.
+
 - **A line with no end no longer fills memory.** A damaged stretch of
   log with no newline in it (a crash can leave megabytes of zeros) was
   held whole while the daemon followed the log, looked for where a load
