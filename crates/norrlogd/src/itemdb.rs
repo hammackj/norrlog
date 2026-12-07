@@ -77,6 +77,43 @@ pub fn slug(name: &str) -> String {
     out
 }
 
+/// The slug the live EverQuest site (eqdb) files a page under, by its own
+/// rule (`eqdb-core`'s `slug.rs`), which differs from [`slug`] in two ways:
+///
+/// * `*` is a word, `star`: `Spell: Inner Fire*` and `Spell: Inner Fire` are
+///   two items (9983 and 15267), and dropping it put both on one page.
+/// * An apostrophe, backtick or curly apostrophe is removed, not a break:
+///   `Djarn's` is `djarns`, not `djarn_s`.
+///
+/// eqdb's `/api/item/<slug>` takes this exact form, so a name slugged the
+/// other way asks for the wrong page or none. Everything else is as
+/// [`slug`]: lowercase ASCII alphanumerics, any other run one underscore.
+pub fn live_slug(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut pending = false;
+    for c in name.trim().to_lowercase().chars() {
+        match c {
+            '*' => {
+                if !out.is_empty() {
+                    out.push('_');
+                }
+                out.push_str("star");
+                pending = true;
+            }
+            '\'' | '`' | '\u{2019}' => {}
+            c if c.is_ascii_alphanumeric() => {
+                if pending && !out.is_empty() {
+                    out.push('_');
+                }
+                pending = false;
+                out.push(c);
+            }
+            _ => pending = true,
+        }
+    }
+    out
+}
+
 /// The form two spellings of the same item are compared in. Lives in core
 /// now, because the collector needs it as much as the daemon does.
 pub use norrlog_core::drops::match_key;
@@ -308,13 +345,24 @@ impl ItemDb {
         out
     }
 
+    /// The slug this site files `name` under, which is also its cache key:
+    /// eqdb's own rule for the live site, the Legends rule otherwise (eqldb
+    /// normalises what it is given, and its pages are keyed that way).
+    pub fn slug_for(&self, name: &str) -> String {
+        if self.by_path {
+            live_slug(name)
+        } else {
+            slug(name)
+        }
+    }
+
     /// Look one item up by the name the client writes.
     ///
     /// `None` means the site does not know it, or could not be reached — the
     /// caller cannot tell those apart and does not need to, since the answer
     /// in both cases is to fall back.
     pub async fn item(&self, name: &str) -> Option<Value> {
-        let key = slug(name);
+        let key = self.slug_for(name);
         if key.is_empty() {
             return None;
         }
@@ -528,6 +576,38 @@ mod tests {
         assert_eq!(st["Recommended level"], 65);
         assert_eq!(st["Weight"], "2.5");
         assert!(st.get("Required level").is_none());
+    }
+
+    /// eqdb's own cases (eqdb-core slug.rs), which `/api/item/<slug>` is
+    /// keyed by.
+    #[test]
+    fn live_slugs_match_eqdbs_own_rule() {
+        for (name, want) in [
+            ("Banded Gorget", "banded_gorget"),
+            ("Al`Kabor's Cap of Binding", "alkabors_cap_of_binding"),
+            ("Djarn\u{2019}s Amethyst Ring", "djarns_amethyst_ring"),
+            (
+                "Spell: Shock Spiral of Al`Kabor",
+                "spell_shock_spiral_of_alkabor",
+            ),
+            ("Chocolate Cookie?", "chocolate_cookie"),
+            (
+                "Potential of the Void - Innoruuk - Weekly",
+                "potential_of_the_void_innoruuk_weekly",
+            ),
+            ("  Fangol  ", "fangol"),
+            ("Spell: Inner Fire", "spell_inner_fire"),
+            ("Spell: Inner Fire*", "spell_inner_fire_star"),
+            ("*Mischievous Elixir", "star_mischievous_elixir"),
+            ("a * b", "a_star_b"),
+        ] {
+            assert_eq!(live_slug(name), want, "live slug of {name:?}");
+        }
+        // A starred item and its base are two pages and two cache entries.
+        assert_ne!(
+            live_slug("Spell: Inner Fire*"),
+            live_slug("Spell: Inner Fire")
+        );
     }
 
     #[test]

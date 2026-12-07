@@ -1801,10 +1801,11 @@ async fn item_brief(State(s): State<AppState>, Query(q): Query<BriefQuery>) -> R
                 name,
                 serde_json::json!({
                     "on_site": m.is_some(),
-                    // The slug the site files it under. Derived rather than
-                    // read back: `/api/item` echoes the name it was asked for,
-                    // and the site accepts either spelling of an apostrophe.
-                    "slug": crate::itemdb::slug(&base),
+                    // The slug the site files it under, by that site's own
+                    // rule: the card links to the page with it. Derived
+                    // rather than read back: `/api/item` echoes the name it
+                    // was asked for.
+                    "slug": s.itemdb.slug_for(&base),
                     "icon": m.and_then(|m| m.get("icon")).filter(|i| !i.is_null()),
                 }),
             );
