@@ -248,6 +248,40 @@ fn split_origins(raw: &str) -> Vec<String> {
 }
 
 fn parse_args() -> Config {
+    match parse_args_from(std::env::args().skip(1), std::env::var("NORRLOG_EQDB").ok()) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("[norrlogd] {e}");
+            usage()
+        }
+    }
+}
+
+/// The value after `flag`. Missing, or the next flag, is an error: taken
+/// as absent, a daemon asked to write a file and exit would start
+/// following the log instead.
+fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
+    match args.next() {
+        Some(v) if !v.starts_with("--") => Ok(v),
+        _ => Err(format!("{flag} needs a value")),
+    }
+}
+
+/// A `--port`: 1 to 65535. Zero would ask the system for a port that the
+/// pid file and the reported address would not know.
+fn parse_port(raw: &str) -> Result<u16, String> {
+    match raw.parse::<u16>() {
+        Ok(0) | Err(_) => Err(format!("--port {raw:?} is not a port (1-65535)")),
+        Ok(p) => Ok(p),
+    }
+}
+
+/// The command line, without its program name. `eqdb_env` is
+/// `NORRLOG_EQDB`.
+fn parse_args_from(
+    args: impl Iterator<Item = String>,
+    eqdb_env: Option<String>,
+) -> Result<Config, String> {
     let mut cfg = Config {
         log: None,
         logs_dir: None,
@@ -255,7 +289,7 @@ fn parse_args() -> Config {
         port: DEFAULT_PORT,
         game: None,
         since: None,
-        eqdb: match std::env::var("NORRLOG_EQDB").ok() {
+        eqdb: match eqdb_env {
             Some(v) if is_off(&v) => Vec::new(),
             v => v
                 .map(|v| split_origins(&v))
@@ -274,7 +308,7 @@ fn parse_args() -> Config {
         contributor: None,
     };
     let mut saw_eqdb = false;
-    let mut args = std::env::args().skip(1);
+    let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--log" => {
@@ -282,56 +316,40 @@ fn parse_args() -> Config {
                 // is everything that was named. Given twice, a daemon can
                 // only follow one and takes the last -- which is what it did
                 // before this list existed.
-                if let Some(p) = args.next().map(PathBuf::from) {
-                    cfg.log = Some(p.clone());
-                    cfg.logs.push(p);
-                }
+                let p = PathBuf::from(value(&mut args, "--log")?);
+                cfg.log = Some(p.clone());
+                cfg.logs.push(p);
             }
-            "--logs-dir" => cfg.logs_dir = args.next().map(PathBuf::from),
-            "--game-dir" => cfg.game_dir = args.next().map(PathBuf::from),
+            "--logs-dir" => cfg.logs_dir = Some(value(&mut args, &a)?.into()),
+            "--game-dir" => cfg.game_dir = Some(value(&mut args, &a)?.into()),
             "--game" => {
-                let raw = args.next().unwrap_or_default();
-                match Game::parse(&raw) {
-                    Some(g) => cfg.game = Some(g),
-                    None => {
-                        eprintln!("[norrlogd] unknown --game {raw:?}; expected eq or eql");
-                        usage()
-                    }
-                }
+                let raw = value(&mut args, &a)?;
+                cfg.game = Some(
+                    Game::parse(&raw)
+                        .ok_or_else(|| format!("unknown --game {raw:?}; expected eq or eql"))?,
+                );
             }
-            "--port" => {
-                cfg.port = args
-                    .next()
-                    .and_then(|p| p.parse().ok())
-                    .unwrap_or(DEFAULT_PORT)
-            }
+            "--port" => cfg.port = parse_port(&value(&mut args, &a)?)?,
             "--since" => {
-                let raw = args.next().unwrap_or_default();
-                match parse_since(&raw) {
-                    Some(v) => cfg.since = v,
-                    None => {
-                        eprintln!(
-                            "[norrlogd] unknown --since {raw:?}; expected 2h, 4h, 8h, 1d, 2d or all"
-                        );
-                        usage()
-                    }
-                }
+                let raw = value(&mut args, &a)?;
+                cfg.since = parse_since(&raw).ok_or_else(|| {
+                    format!("unknown --since {raw:?}; expected 2h, 4h, 8h, 1d, 2d or all")
+                })?;
             }
             "--eqdb" => {
-                if let Some(u) = args.next() {
-                    // Repeating the flag adds an origin rather than replacing
-                    // the last one, but the first `--eqdb` replaces the
-                    // defaults: having asked for a specific site, being
-                    // silently fallen back to another is not what was meant.
-                    if !saw_eqdb {
-                        cfg.eqdb.clear();
-                        saw_eqdb = true;
-                    }
-                    // `off` asks no site anything: tooltips, icons and
-                    // Sky come from the bundled data alone.
-                    if !is_off(&u) {
-                        cfg.eqdb.extend(split_origins(&u));
-                    }
+                let u = value(&mut args, &a)?;
+                // Repeating the flag adds an origin rather than replacing
+                // the last one, but the first `--eqdb` replaces the
+                // defaults: having asked for a specific site, being
+                // silently fallen back to another is not what was meant.
+                if !saw_eqdb {
+                    cfg.eqdb.clear();
+                    saw_eqdb = true;
+                }
+                // `off` asks no site anything: tooltips, icons and
+                // Sky come from the bundled data alone.
+                if !is_off(&u) {
+                    cfg.eqdb.extend(split_origins(&u));
                 }
             }
             // Gone: nothing in Norrlog reads screenshots any more. Still
@@ -353,27 +371,24 @@ fn parse_args() -> Config {
                 );
                 std::process::exit(2);
             }
-            "--shots" => cfg.shots = args.next().map(PathBuf::from),
+            "--shots" => cfg.shots = Some(value(&mut args, &a)?.into()),
             "--no-tray" => cfg.no_tray = true,
-            "--adopt-item-ids" => cfg.adopt_item_ids = args.next().map(PathBuf::from),
-            "--record-out" => cfg.record_out = args.next().map(PathBuf::from),
-            "--bundle-out" => cfg.bundle_out = args.next().map(PathBuf::from),
-            "--contributor" => cfg.contributor = args.next(),
-            "--idle-exit" => match args.next().and_then(|v| v.parse().ok()) {
-                Some(secs) => cfg.idle_exit = Some(secs),
-                None => {
-                    eprintln!("--idle-exit takes a number of seconds");
-                    usage()
-                }
-            },
-            "-h" | "--help" => usage(),
-            other => {
-                eprintln!("unknown argument: {other}");
-                usage()
+            "--adopt-item-ids" => cfg.adopt_item_ids = Some(value(&mut args, &a)?.into()),
+            "--record-out" => cfg.record_out = Some(value(&mut args, &a)?.into()),
+            "--bundle-out" => cfg.bundle_out = Some(value(&mut args, &a)?.into()),
+            "--contributor" => cfg.contributor = Some(value(&mut args, &a)?),
+            "--idle-exit" => {
+                let raw = value(&mut args, &a)?;
+                cfg.idle_exit =
+                    Some(raw.parse().map_err(|_| {
+                        format!("--idle-exit takes a number of seconds, not {raw:?}")
+                    })?);
             }
+            "-h" | "--help" => usage(),
+            other => return Err(format!("unknown argument: {other}")),
         }
     }
-    cfg
+    Ok(cfg)
 }
 
 /// Resolve which log file to follow.
@@ -1842,6 +1857,44 @@ mod tests {
     }
 
     use super::*;
+
+    fn args(a: &[&str]) -> Result<Config, String> {
+        parse_args_from(a.iter().map(|s| s.to_string()), None)
+    }
+
+    /// A value left off, or a bad port, stops the daemon before it starts,
+    /// rather than becoming absent (and following the log) or the default.
+    #[test]
+    fn missing_values_and_bad_ports_are_refused() {
+        for bad in [
+            &["--log", "x.txt", "--record-out"][..],
+            &["--record-out", "--log", "x.txt"],
+            &["--port", "88o"],
+            &["--port", "0"],
+            &["--port", "70000"],
+            &["--port"],
+            &["--idle-exit", "soon"],
+            &["--game", "wow"],
+            &["--frobnicate"],
+        ] {
+            assert!(args(bad).is_err(), "{bad:?} was accepted");
+        }
+        let cfg = args(&[
+            "--log",
+            "x.txt",
+            "--port",
+            "8791",
+            "--record-out",
+            "out",
+            "--idle-exit",
+            "5",
+        ])
+        .unwrap();
+        assert_eq!(cfg.port, 8791);
+        assert_eq!(cfg.record_out.as_deref(), Some(std::path::Path::new("out")));
+        assert_eq!(cfg.idle_exit, Some(5));
+        assert_eq!(args(&[]).unwrap().port, DEFAULT_PORT);
+    }
 
     #[test]
     fn explicit_log_wins_over_directory() {
