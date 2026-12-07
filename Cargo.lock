@@ -4158,7 +4158,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-channel",
  "base64",
@@ -4201,7 +4201,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "futures-util",
  "norrlog-api",
@@ -4240,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "norrlogd"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",

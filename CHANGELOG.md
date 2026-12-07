@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-07)
 
 - **Packet collection has left this repository.** The capture crates,
   the daemon's `collect` feature and the app's Collector tab are no
