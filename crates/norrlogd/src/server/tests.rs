@@ -1082,6 +1082,7 @@ async fn a_windowed_start_keeps_the_logs_stored_coin() {
     st.store = Some(Arc::clone(&store));
     st.life.set_window(Some(1));
     assert_eq!(all_time_income(&st).await, 5_000);
+    assert!(!coin_partial(&st).await, "the whole log is on file");
     // What the game writes after counts once.
     st.engine
         .locked("engine")
@@ -1094,11 +1095,79 @@ async fn a_windowed_start_keeps_the_logs_stored_coin() {
     fresh.log_path = std::path::PathBuf::from("eqlog_Tharn_freeport.txt");
     fresh.life.set_window(Some(1));
     assert_eq!(all_time_income(&fresh).await, 5_000 + 3_000);
+    assert!(coin_partial(&fresh).await, "all-time is only a floor here");
 
     // Read from its start, the engine is the whole log, and the stored
     // copy of it is not counted as well.
     let mut st = state_with(&full.iter().map(String::as_str).collect::<Vec<_>>());
     st.store = Some(Arc::clone(&store));
     assert_eq!(all_time_income(&st).await, 5_000);
+    assert!(!coin_partial(&st).await);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn strs(v: &[String]) -> Vec<&str> {
+    v.iter().map(String::as_str).collect()
+}
+
+async fn coin_partial(st: &AppState) -> bool {
+    coin(State(st.clone())).await.0.partial
+}
+
+/// A follower started with a window left its own log's stored creatures
+/// out of the bestiary, so three rats on file read as the window's one.
+/// Each creature now takes whichever reading saw more of it, and a window
+/// with no whole read on file says it is partial.
+#[tokio::test]
+async fn a_windowed_start_keeps_the_logs_stored_creatures() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-beastwindow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = dir.join("history.db");
+    let kill = |h: u32| {
+        [
+            format!("[Tue Jul 28 {h}:00:00 2026] You slash a giant rat for 40 points of damage."),
+            format!("[Tue Jul 28 {h}:00:01 2026] You have slain a giant rat!"),
+        ]
+    };
+    let enter = "[Tue Jul 28 09:00:00 2026] You have entered West Commonlands.".to_string();
+    let full: Vec<String> = std::iter::once(enter.clone())
+        .chain((10..13).flat_map(kill))
+        .collect();
+    let rats = |r: &norrlog_core::bestiary::BestiaryReport| -> u64 {
+        r.npcs
+            .iter()
+            .filter(|n| n.name.to_lowercase().contains("giant rat"))
+            .map(|n| n.kills)
+            .sum()
+    };
+
+    let whole = state_with(&strs(&full));
+    let store = Arc::new(Mutex::new(
+        crate::store::Store::open_as(&db, "Tharn", "freeport").unwrap(),
+    ));
+    crate::flush_history(
+        &whole.engine,
+        &store,
+        &whole.log_path,
+        Some(crate::tail::Mark::default()),
+    )
+    .unwrap();
+    assert_eq!(rats(&bestiary(State(whole.clone())).await.0), 3);
+
+    // The same log again, from a window holding the last kill only.
+    let window: Vec<String> = std::iter::once(enter).chain(kill(12)).collect();
+    let mut st = state_with(&strs(&window));
+    st.store = Some(Arc::clone(&store));
+    st.life.set_window(Some(1));
+    let Json(r) = bestiary(State(st.clone())).await;
+    assert_eq!(rats(&r), 3, "the stored whole read stands for the log");
+    assert!(!r.partial);
+
+    // A window over a log with no whole read on file is all there is.
+    let mut fresh = state_with(&strs(&window));
+    fresh.store = Some(Arc::clone(&store));
+    fresh.log_path = std::path::PathBuf::from("eqlog_Tharn_freeport.txt");
+    fresh.life.set_window(Some(1));
+    assert!(bestiary(State(fresh)).await.0.partial);
     let _ = std::fs::remove_dir_all(&dir);
 }

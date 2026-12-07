@@ -110,6 +110,13 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
         report.since = Some(report.since.map_or(r.first, |f| f.min(r.first)));
     }
     report.all_time = coin_split(all);
+    // A window over a log with no whole read on file: all-time is a floor.
+    report.partial = s.life.window().is_some()
+        && !s.store.as_ref().is_some_and(|st| {
+            st.locked("history")
+                .source_marks()
+                .is_ok_and(|m| m.contains_key(&source))
+        });
     report.days = days
         .into_iter()
         .rev()
@@ -257,6 +264,8 @@ pub(super) async fn bestiary(
         )
     };
 
+    // Without the history to fill it in, a window is all there is.
+    live.partial = s.life.window().is_some();
     let Some(store) = &s.store else {
         norrlog_core::bestiary::attach_considers(&mut live.npcs, &seen);
         return Json(live);
@@ -284,10 +293,63 @@ pub(super) async fn bestiary(
             e.1 |= rare;
         }
     }
+    // Followed from a `--since` window, the engine holds only the window,
+    // and the log's stored rows (its last whole read) are the rest. Each
+    // creature takes whichever of the two saw more of it, as the coin
+    // report takes whichever covers more, so nothing is counted twice; its
+    // health takes the stored samples from before the window and the
+    // engine's from in it. Without a whole read on file the window is all
+    // there is, and the report says so.
+    let mut partial = false;
+    let mut live_npcs = live.npcs;
+    let mut live_health = live_health;
+    if let Some(start) = s.life.window() {
+        let read_whole = st
+            .source_marks()
+            .map(|m| m.contains_key(&source))
+            .unwrap_or(false);
+        match st.bestiary_of(game.slug(), &source) {
+            Ok((own, own_health)) if read_whole => {
+                live_npcs = whichever_saw_more(live_npcs, own);
+                live_health.extend(own_health.into_iter().filter(|h| h.at < start));
+            }
+            _ => partial = true,
+        }
+    }
     let health = [live_health, stored_health].concat();
-    let mut npcs = norrlog_core::bestiary::merge(live.npcs.into_iter().chain(stored), &health);
+    let mut npcs = norrlog_core::bestiary::merge(live_npcs.into_iter().chain(stored), &health);
     norrlog_core::bestiary::attach_considers(&mut npcs, &seen);
-    Json(norrlog_core::bestiary::BestiaryReport { game, npcs })
+    Json(norrlog_core::bestiary::BestiaryReport {
+        game,
+        npcs,
+        partial,
+    })
+}
+
+/// One log's creatures from two readings of it, the engine's window and
+/// the store's last whole read: for each, the reading that saw it die more
+/// often (the stored one on a tie, which covers the log from its start).
+fn whichever_saw_more(
+    window: Vec<norrlog_core::bestiary::NpcProfile>,
+    stored: Vec<norrlog_core::bestiary::NpcProfile>,
+) -> Vec<norrlog_core::bestiary::NpcProfile> {
+    type Key = (String, String, norrlog_core::zone::Mode, u8);
+    let key = |p: &norrlog_core::bestiary::NpcProfile| -> Key {
+        (p.key.to_lowercase(), p.zone.clone(), p.mode, p.difficulty)
+    };
+    let mut by: std::collections::HashMap<Key, norrlog_core::bestiary::NpcProfile> =
+        stored.into_iter().map(|p| (key(&p), p)).collect();
+    for p in window {
+        match by.get(&key(&p)) {
+            Some(kept) if kept.kills >= p.kills => {}
+            _ => {
+                by.insert(key(&p), p);
+            }
+        }
+    }
+    let mut out: Vec<_> = by.into_values().collect();
+    out.sort_by_key(key);
+    out
 }
 
 /// What was seen dropping from what, with the kill counts behind it.

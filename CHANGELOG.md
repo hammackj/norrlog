@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **An older stated class level no longer overrules a class the log
+  showed but the loadout leaves out.** The resume check from #60 looked
+  only at the classes the level report lists, which leaves out a class
+  with evidence in the log (a proficiency achievement, say) that was
+  never declared and is not loaded now; for that class an older manual
+  level still replaced the newer reading. The check now asks the engine
+  for any class's level and evidence time.
+
+- **A load window no longer hides the followed log's stored creatures,
+  and both coin and the bestiary say when they cover only the window.**
+  Started with `--since`, the bestiary left out what the log's last
+  whole read stored, so its creatures counted only the window. Each
+  creature now takes whichever reading saw more of it, and its health
+  takes the stored samples from before the window. When the log has no
+  whole read on file yet, the coin report and the bestiary are marked
+  partial: the Loot tab shows all-time coin as "≥" a floor, and the
+  Bestiary says this log counts only its load window until it is read
+  whole.
+
 - **Settings says when a class module change was not saved.** Adding or
   removing a module's preset alert, or switching a module on or off,
   ignored the daemon's answer, so a change the history database refused

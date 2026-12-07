@@ -830,11 +830,11 @@ impl SavedCorrections {
     /// of the same log ends at the newer one. A statement newer than what the
     /// engine holds, or above it, is applied as before.
     fn apply(&self, engine: &mut Engine) {
-        let held = engine.class_level_report().classes;
         for &(class, level, at) in self.levels.iter().flatten() {
-            let overtaken = held.iter().any(|c| {
-                c.class == class
-                    && c.source != norrlog_core::classlevel::LevelSource::Baseline
+            // Every class the engine holds, declared or not: the report
+            // leaves out one the log showed but the loadout does not have.
+            let overtaken = engine.class_level(class).is_some_and(|c| {
+                c.source != norrlog_core::classlevel::LevelSource::Baseline
                     && c.at >= at
                     && c.level >= level
             });
@@ -2161,6 +2161,41 @@ mod tests {
         // Stated after the reading: the player's word holds.
         stated(reading + 60).apply(&mut e);
         assert_eq!(war(&e), Some(20));
+    }
+
+    /// The same for a class the log showed but the character never
+    /// declared and does not have loaded: the class-level report leaves it
+    /// out, so the check could not see the newer reading and the older
+    /// statement put the class back.
+    #[test]
+    fn a_stated_level_does_not_overrule_an_undeclared_classs_evidence() {
+        use norrlog_core::class::Class;
+        let druid = |e: &Engine| e.class_level(Class::Druid).map(|c| c.level);
+        let lines = [
+            "[Tue Jul 28 15:00:00 2026] [30 WAR/BRD/SHM] Tharn (Ogre)",
+            "[Tue Jul 28 15:05:00 2026] You have completed achievement: Druid's Combat Proficiency, Level 40",
+        ];
+        let reading = norrlog_core::parser::split_timestamp(lines[1]).unwrap().0;
+        let stated = |at: i64| super::SavedCorrections {
+            levels: Some(vec![(Class::Druid, 20, at)]),
+            ..Default::default()
+        };
+        let mut e = Engine::new("Tharn".to_string(), norrlog_core::spell::SpellDb::empty());
+        for l in lines {
+            e.push_line(l);
+        }
+        assert!(
+            e.class_level_report()
+                .classes
+                .iter()
+                .all(|c| c.class != Class::Druid),
+            "the fixture needs a class the report leaves out"
+        );
+        assert_eq!(druid(&e), Some(40));
+        stated(reading - 3600).apply(&mut e);
+        assert_eq!(druid(&e), Some(40), "the older statement put it back");
+        stated(reading + 60).apply(&mut e);
+        assert_eq!(druid(&e), Some(20));
     }
 
     /// The committed mark moves only when a checkpoint is on disk: a save

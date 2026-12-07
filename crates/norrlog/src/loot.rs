@@ -445,8 +445,19 @@ impl LootView {
             ))
             .child(stat(
                 "All time",
-                plat(a.income),
-                Some(format!("income; {} spent at merchants", plat(a.spent))),
+                if c.partial {
+                    format!("≥ {}", plat(a.income))
+                } else {
+                    plat(a.income)
+                },
+                Some(if c.partial {
+                    format!(
+                        "at least: only this log's load window is read so far; {} spent",
+                        plat(a.spent)
+                    )
+                } else {
+                    format!("income; {} spent at merchants", plat(a.spent))
+                }),
             ));
         let days = card("By day").children(if c.days.is_empty() {
             vec![hint("No coin yet.").into_any_element()]

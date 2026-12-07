@@ -622,8 +622,13 @@ fn summary(r: &BestiaryReport, matched: usize, needle: &str) -> String {
     let kills: u64 = r.npcs.iter().map(|n| n.kills).sum();
     let s = |n: usize| if n == 1 { "" } else { "s" };
     if needle.is_empty() {
+        let partial = if r.partial {
+            " This log counts only its load window until it is read whole."
+        } else {
+            ""
+        };
         format!(
-            "{total} creature{} across every log on file, {} kill{} between them. Most killed first.",
+            "{total} creature{} across every log on file, {} kill{} between them. Most killed first.{partial}",
             s(total),
             num(Some(kills as f64)),
             s(kills as usize)
@@ -637,6 +642,7 @@ fn summary(r: &BestiaryReport, matched: usize, needle: &str) -> String {
 mod tests {
     use super::{
         cast_cells, entry_key, health_short, health_spread, level_figure, melee_cells, place,
+        summary,
     };
     use norrlog_api::{ConsideredLevel, Game, MeleeAgainst, Mode, NpcCast, NpcProfile};
 
@@ -755,5 +761,17 @@ mod tests {
             level_figure(&n),
             ("12–14".into(), "4 considers, any zone".into())
         );
+    }
+
+    /// A report that covers only the load window says so in its summary.
+    #[test]
+    fn a_partial_report_says_so() {
+        let mut r = norrlog_api::BestiaryReport {
+            npcs: vec![npc("Befallen", Mode::Open, 0)],
+            ..Default::default()
+        };
+        assert!(!summary(&r, 1, "").contains("load window"));
+        r.partial = true;
+        assert!(summary(&r, 1, "").contains("load window"));
     }
 }

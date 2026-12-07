@@ -228,6 +228,31 @@ impl Store {
         Ok(out)
     }
 
+    /// Every log's bestiary rows for `game` but `source`'s; see
+    /// `bestiary_where`.
+    pub fn bestiary_excluding(
+        &self,
+        game: &str,
+        source: &str,
+    ) -> Result<(
+        Vec<norrlog_core::bestiary::NpcProfile>,
+        Vec<norrlog_core::bestiary::HealthSample>,
+    )> {
+        self.bestiary_where(game, source, false)
+    }
+
+    /// `source`'s own stored bestiary rows for `game`: its last whole read.
+    pub fn bestiary_of(
+        &self,
+        game: &str,
+        source: &str,
+    ) -> Result<(
+        Vec<norrlog_core::bestiary::NpcProfile>,
+        Vec<norrlog_core::bestiary::HealthSample>,
+    )> {
+        self.bestiary_where(game, source, true)
+    }
+
     /// Every creature on file for one game, except those from one log.
     ///
     /// The exclusion is the whole point. The log being followed is flushed
@@ -240,14 +265,19 @@ impl Store {
     /// Returns profiles as they were written, per log — not merged. Folding
     /// them is [`norrlog_core::bestiary::merge`]'s job, so that one rule
     /// governs it whether the caller is the API or a future export.
-    pub fn bestiary_excluding(
+    ///
+    /// With `only`, the rows of that one log instead: what its last whole
+    /// read stored, for a follower that holds only a window of it.
+    fn bestiary_where(
         &self,
         game: &str,
         source: &str,
+        only: bool,
     ) -> Result<(
         Vec<norrlog_core::bestiary::NpcProfile>,
         Vec<norrlog_core::bestiary::HealthSample>,
     )> {
+        let op = if only { "=" } else { "<>" };
         use norrlog_core::bestiary::{HealthSample, MeleeAgainst, NpcCast, NpcProfile};
         use norrlog_core::game::Game;
         use norrlog_core::zone::Mode;
@@ -268,11 +298,11 @@ impl Store {
         type MeleeKey = (String, String, String, u8, String);
         let mut melee: std::collections::HashMap<MeleeKey, Vec<MeleeAgainst>> =
             std::collections::HashMap::new();
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare(&format!(
             "SELECT source, zone, mode, difficulty, npc, character, level, stance,
                     swings, hits, misses, avoided, damage, max_hit
-             FROM npc_melee WHERE game = ?1 AND source <> ?2",
-        )?;
+             FROM npc_melee WHERE game = ?1 AND source {op} ?2"
+        ))?;
         let rows = stmt.query_map(params![game, source], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -304,11 +334,11 @@ impl Store {
         // Casts, grouped the same way and for the same reason.
         let mut casts: std::collections::HashMap<MeleeKey, Vec<NpcCast>> =
             std::collections::HashMap::new();
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare(&format!(
             "SELECT source, zone, mode, difficulty, npc, spell, casts, hits, damage_total,
                     damage_min, damage_max, element, ticks, tick_damage
-             FROM npc_casts WHERE game = ?1 AND source <> ?2",
-        )?;
+             FROM npc_casts WHERE game = ?1 AND source {op} ?2"
+        ))?;
         let rows = stmt.query_map(params![game, source], |r| {
             let element: String = r.get(11)?;
             Ok((
@@ -337,11 +367,11 @@ impl Store {
             casts.entry(key).or_default().push(k);
         }
 
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare(&format!(
             "SELECT source, zone, mode, difficulty, npc, kills, deaths_to_it, max_hit,
                     first_seen, last_seen, kind
-             FROM npc_profiles WHERE game = ?1 AND source <> ?2",
-        )?;
+             FROM npc_profiles WHERE game = ?1 AND source {op} ?2"
+        ))?;
         let rows = stmt
             .query_map(params![game, source], |r| {
                 Ok((
@@ -402,10 +432,10 @@ impl Store {
             });
         }
 
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare(&format!(
             "SELECT zone, mode, difficulty, npc, at, hp
-             FROM npc_health_samples WHERE game = ?1 AND source <> ?2",
-        )?;
+             FROM npc_health_samples WHERE game = ?1 AND source {op} ?2"
+        ))?;
         let health = stmt
             .query_map(params![game, source], |r| {
                 Ok((
