@@ -517,7 +517,13 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     // The recipe books, named before the first engine reads them.
     recipes::prepare(game, sites.clone()).await;
     let books = recipes::load(game);
-    eprintln!("[norrlogd] recipe books for {}: {books}", game.slug());
+    eprintln!(
+        "[norrlogd] recipe books for {}: {}",
+        game.slug(),
+        books.len()
+    );
+    // Before the engine reads them; see `checkpoint::Loaded::take`.
+    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books);
 
     let ids = open_item_ids(&cfg, game);
 
@@ -602,7 +608,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
             log: log_path.clone(),
             player: player.clone(),
             game,
-            game_dir: cfg.game_dir.clone(),
+            loaded,
         }),
     );
     if let Some(secs) = cfg.idle_exit {
@@ -1816,7 +1822,7 @@ mod tests {
             log: log.clone(),
             player: "Tharn".into(),
             game: norrlog_core::game::Game::EverQuestLegends,
-            game_dir: None,
+            loaded: Default::default(),
         };
         let mut f = super::tail::Follower::open(&log).unwrap();
         f.read_available(|_| {}).unwrap();

@@ -34,9 +34,11 @@ pub fn dir(game: Game) -> Option<PathBuf> {
 }
 
 /// Name every book in `game`'s folder to the engine, in name order.
-/// Returns how many there were.
-pub fn load(game: Game) -> usize {
-    let Some(dir) = dir(game) else { return 0 };
+/// Returns them.
+pub fn load(game: Game) -> Vec<PathBuf> {
+    let Some(dir) = dir(game) else {
+        return Vec::new();
+    };
     let mut books: Vec<PathBuf> = std::fs::read_dir(&dir)
         .map(|r| {
             r.flatten()
@@ -49,7 +51,7 @@ pub fn load(game: Game) -> usize {
     for b in &books {
         RecipeBook::use_file(b.clone());
     }
-    books.len()
+    books
 }
 
 /// Bring the site's book up to date before the engine starts: waiting for

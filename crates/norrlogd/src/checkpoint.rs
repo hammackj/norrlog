@@ -20,10 +20,15 @@
 //! - **The same log, only grown.** The file's identity, and a fingerprint of
 //!   the part read, must match the mark; a log rotated, truncated or
 //!   replaced is read again.
-//! - **The same inputs.** The engine reads the spell files and a handful of
-//!   hand-made config files (marks, classes, modules, task and quest
-//!   definitions) when it starts and acts on them while reading; a change to
-//!   any of them is a change to what the log would have produced.
+//! - **The same inputs.** The engine reads the spell files and the recipe
+//!   books once, when it starts, and acts on them while reading. Their
+//!   contents are digested then, before the engine reads them ([`Loaded`]),
+//!   and every checkpoint the run writes carries that digest: a spell file
+//!   the game replaces mid-session does not relabel what was read with the
+//!   old one, and a replacement of the same size within the same second is
+//!   still a different file. A handful of hand-made config files (marks,
+//!   classes, modules, task and quest definitions) are read again as they
+//!   change, so for them the size and time at the save is what counts.
 //!
 //! The file is one header line of JSON, checked before the rest is touched,
 //! then the engine as gzipped JSON. Checkpoints are derived state, kept in
@@ -39,7 +44,7 @@ use std::path::{Path, PathBuf};
 
 /// Bumped when the file's layout changes; a file of another format is
 /// ignored.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 /// The config files whose contents the engine acts on as it reads.
 const CONFIG_INPUTS: &[&str] = &[
@@ -59,13 +64,56 @@ pub struct Reading {
     pub log: PathBuf,
     pub player: String,
     pub game: Game,
-    pub game_dir: Option<PathBuf>,
+    /// What the engine was started with; see [`Loaded`].
+    pub loaded: Loaded,
 }
 
 impl Reading {
     pub fn key(&self) -> Key {
-        Key::now(&self.log, &self.player, self.game, self.game_dir.as_deref())
+        Key::now(&self.log, &self.player, self.game, &self.loaded)
     }
+}
+
+/// The inputs an engine read once, at its start: each file's name and a
+/// digest of its contents, or none where it was not there.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Loaded(Vec<(String, Option<String>)>);
+
+impl Loaded {
+    /// The spell files in `game_dir` and the recipe books in `books`. Take
+    /// it before the engine reads them: a file replaced in between then
+    /// fails to match at the next start, which reads the log again, where
+    /// taking it after could label what was read with what was not.
+    pub fn take(game_dir: Option<&Path>, books: &[PathBuf]) -> Loaded {
+        let mut v = Vec::new();
+        for name in ["spells_us.txt", "spells_us_str.txt"] {
+            v.push((name.into(), game_dir.and_then(|d| digest(&d.join(name)))));
+        }
+        for b in books {
+            let name = b.file_name().map(|n| n.to_string_lossy().into_owned());
+            v.push((
+                format!("recipe-books/{}", name.unwrap_or_default()),
+                digest(b),
+            ));
+        }
+        Loaded(v)
+    }
+}
+
+/// A file's contents, as SHA-256 in hex; none when it cannot be read.
+fn digest(path: &Path) -> Option<String> {
+    use sha2::Digest as _;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut h = sha2::Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = file.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// The engine this program was built with (see the module's notes):
@@ -87,19 +135,18 @@ pub struct Key {
     game: String,
     player: String,
     log: String,
-    /// Each input file's name with its size and modification time, or none
+    /// What the engine read at its start, by content.
+    loaded: Loaded,
+    /// Each config file's name with its size and modification time, or none
     /// where it does not exist.
     inputs: Vec<(String, Option<(u64, i64)>)>,
 }
 
 impl Key {
-    /// The key for reading `log` as `player` of `game`, with the spell files
-    /// from `game_dir`, as things stand now.
-    pub fn now(log: &Path, player: &str, game: Game, game_dir: Option<&Path>) -> Key {
+    /// The key for reading `log` as `player` of `game`, by an engine
+    /// started with `loaded`, with the config files as they stand now.
+    pub fn now(log: &Path, player: &str, game: Game, loaded: &Loaded) -> Key {
         let mut inputs: Vec<(String, Option<(u64, i64)>)> = Vec::new();
-        for name in ["spells_us.txt", "spells_us_str.txt"] {
-            inputs.push((name.into(), game_dir.and_then(|d| stamp(&d.join(name)))));
-        }
         for name in CONFIG_INPUTS {
             let at = crate::paths::config_file(name);
             inputs.push(((*name).into(), at.as_deref().and_then(stamp)));
@@ -109,6 +156,7 @@ impl Key {
             game: format!("{game:?}"),
             player: player.to_string(),
             log: log.display().to_string(),
+            loaded: loaded.clone(),
             inputs,
         }
     }
@@ -263,8 +311,53 @@ mod tests {
         std::fs::write(&at, vec![b'{'; (MAX_HEADER as usize) * 2]).unwrap();
         let log = dir.join("eqlog_Tharn_test.txt");
         std::fs::write(&log, "x\n").unwrap();
-        let key = Key::now(&log, "Tharn", Game::EverQuest, None);
+        let key = Key::now(&log, "Tharn", Game::EverQuest, &Loaded::default());
         assert!(matches!(load(&at, &key, &log), Err(Miss::Broken(_))));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A spell file the game replaces during a session, with one of the same
+    /// size and time, does not let the next start take a checkpoint made
+    /// with the old one: the key carries what was read, not what is there
+    /// at the save.
+    #[test]
+    fn a_spell_file_replaced_mid_session_is_not_mistaken_for_the_one_read() {
+        let dir = std::env::temp_dir().join(format!("norrlog-ckpt-spells-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let spells = dir.join("spells_us.txt");
+        std::fs::write(&spells, "1^Minor Healing^\n").unwrap();
+        let when = std::fs::metadata(&spells).unwrap().modified().unwrap();
+        let log = dir.join("eqlog_Tharn_test.txt");
+        std::fs::write(&log, SAMPLE).unwrap();
+
+        // Started with the first file; the game replaces it, same length,
+        // same second; the run's checkpoint is written after.
+        let started = Loaded::take(Some(&dir), &[]);
+        std::fs::write(&spells, "1^Major Healing^\n").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&spells)
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+        let mut e = fresh();
+        let mut f = crate::tail::Follower::open(&log).unwrap();
+        f.read_available(|l| e.push_line(l)).unwrap();
+        let at = dir.join("s.ckpt");
+        let run = Key::now(&log, "Tharn", Game::EverQuest, &started);
+        write(&at, &run, f.mark(), &encode(&e).unwrap()).unwrap();
+
+        // The next start reads the new file: not the checkpoint's.
+        let next = Key::now(
+            &log,
+            "Tharn",
+            Game::EverQuest,
+            &Loaded::take(Some(&dir), &[]),
+        );
+        assert!(matches!(load(&at, &next, &log), Err(Miss::Stale)));
+        // Unchanged, it is.
+        assert!(load(&at, &run, &log).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -418,7 +511,12 @@ mod tests {
             t.elapsed().as_secs_f64()
         );
         let at = std::env::temp_dir().join(format!("norrlogd-real-{}.ckpt", std::process::id()));
-        let key = Key::now(Path::new(&log), "Tharn", Game::EverQuest, dir.as_deref());
+        let key = Key::now(
+            Path::new(&log),
+            "Tharn",
+            Game::EverQuest,
+            &Loaded::take(dir.as_deref(), &[]),
+        );
         let t = std::time::Instant::now();
         let bytes = write(&at, &key, Mark::default(), &encoded).unwrap();
         eprintln!(
@@ -467,7 +565,7 @@ mod tests {
         let mut e = fresh();
         let mut f = crate::tail::Follower::open(&log).unwrap();
         f.read_available(|l| e.push_line(l)).unwrap();
-        let key = Key::now(&log, "Tharn", Game::EverQuest, None);
+        let key = Key::now(&log, "Tharn", Game::EverQuest, &Loaded::default());
         let at = dir.join("t.ckpt");
         write(&at, &key, f.mark(), &encode(&e).unwrap()).unwrap();
 
@@ -484,7 +582,7 @@ mod tests {
         assert_eq!(rest, SAMPLE[cut..].lines().count());
 
         // Another player, game or log: another key.
-        let other = Key::now(&log, "Orrin", Game::EverQuest, None);
+        let other = Key::now(&log, "Orrin", Game::EverQuest, &Loaded::default());
         assert!(matches!(load(&at, &other, &log), Err(Miss::Stale)));
 
         // Rewritten: the part read is not what it was.
