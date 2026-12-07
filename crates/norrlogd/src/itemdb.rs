@@ -360,7 +360,8 @@ impl ItemDb {
     ///
     /// `None` means the site does not know it, or could not be reached — the
     /// caller cannot tell those apart and does not need to, since the answer
-    /// in both cases is to fall back.
+    /// in both cases is to fall back. Only the first is remembered: a site
+    /// that could not be reached is asked again on the next lookup.
     pub async fn item(&self, name: &str) -> Option<Value> {
         let key = self.slug_for(name);
         if key.is_empty() {
@@ -370,6 +371,7 @@ impl ItemDb {
             return v;
         }
         let mut found = None;
+        let mut answered = false;
         for base in self.origins() {
             let got = if self.by_path {
                 // A miss is a 404 with a JSON body: still a live site.
@@ -402,9 +404,12 @@ impl ItemDb {
                 *l = Some(base.clone());
             }
             found = got.filter(|v| v.get("count").and_then(Value::as_u64).unwrap_or(0) > 0);
+            answered = true;
             break;
         }
-        self.remember(key, found.clone());
+        if answered {
+            self.remember(key, found.clone());
+        }
         found
     }
 
@@ -496,6 +501,7 @@ impl ItemDb {
             return v;
         }
         let mut found = None;
+        let mut answered = false;
         for base in self.origins() {
             let url = match id {
                 Some(i) => format!("{base}/api/spell/{i}"),
@@ -503,6 +509,8 @@ impl ItemDb {
             };
             let got = match self.client.get(&url).send().await {
                 Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+                // The site is up and does not have it.
+                Ok(r) if r.status() == reqwest::StatusCode::NOT_FOUND => None,
                 _ => continue,
             };
             if let Ok(mut l) = self.live.lock() {
@@ -517,9 +525,13 @@ impl ItemDb {
                     v.get("count").and_then(Value::as_u64).unwrap_or(0) > 0
                 }
             });
+            answered = true;
             break;
         }
-        self.remember(key, found.clone());
+        // An unreachable site is not a miss: ask again next time.
+        if answered {
+            self.remember(key, found.clone());
+        }
         found
     }
 
@@ -653,6 +665,28 @@ mod tests {
         // A legitimate path is attempted, and fails only because nothing is
         // listening.
         assert!(rt.block_on(db.icon("/static/items/042.png")).is_none());
+    }
+
+    /// A site that could not be reached is not remembered as not knowing
+    /// the item or spell: the next lookup asks again.
+    #[test]
+    fn an_unreachable_site_is_not_cached_as_a_miss() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        for db in [
+            ItemDb::new(vec!["http://127.0.0.1:1".into()]),
+            ItemDb::for_game(
+                vec!["http://127.0.0.1:1".into()],
+                norrlog_core::game::Game::EverQuest,
+            ),
+        ] {
+            assert!(rt.block_on(db.item("Rat Meat")).is_none());
+            assert!(db.cached(&db.slug_for("Rat Meat")).is_none());
+            assert!(rt.block_on(db.spell(Some(5), "Root")).is_none());
+            assert!(db.cached("spell:5").is_none());
+        }
     }
 
     /// Configuring one origin must not leave the defaults behind it: having

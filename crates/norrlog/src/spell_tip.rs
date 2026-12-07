@@ -1,13 +1,15 @@
 //! Spell hover cards, and the cache behind them.
 //!
-//! Each name is asked about once per run. The answer is kept, and so is a
-//! failure, as nothing, so a name the daemon cannot place is never asked
-//! again and never draws a card. The card itself is a GPUI tooltip whose view
+//! Each name is asked about once per run. The answer is kept, "nothing
+//! known" included, so a name the daemon cannot place is not asked again
+//! and draws no card. A request that failed is not an answer: the next
+//! hover after [`RETRY_AFTER`](crate::item_tip::RETRY_AFTER) asks again. The card itself is a GPUI tooltip whose view
 //! watches the cache, so a card shown before its answer arrives fills in when
 //! it does; until then it draws nothing, as the renderer draws nothing while
 //! it waits.
 
 use crate::api::{Api, query};
+use crate::item_tip::{Slot, wants_asking};
 use crate::theme::px;
 use crate::theme::*;
 use gpui::prelude::FluentBuilder;
@@ -16,11 +18,8 @@ use gpui_component::{h_flex, v_flex};
 use norrlog_api::{CLASS_CANNOT_CAST, Class, SpellLookup};
 use std::collections::HashMap;
 
-enum Lookup {
-    Pending(#[allow(dead_code)] Task<()>),
-    /// Boxed: a lookup is far larger than a task handle.
-    Done(Option<Box<SpellLookup>>),
-}
+/// Boxed: a lookup is far larger than a task handle.
+type Lookup = Slot<Box<SpellLookup>>;
 
 pub struct SpellCards {
     api: Option<Api>,
@@ -42,25 +41,26 @@ impl SpellCards {
     }
 
     fn ensure(&mut self, name: &str, cx: &mut Context<Self>) {
-        if self.known.contains_key(name) {
+        if !wants_asking(self.known.get(name), std::time::Instant::now()) {
             return;
         }
         let Some(api) = self.api.clone() else { return };
         let key = name.to_string();
         let path = format!("/api/spell?{}", query(&[("name", key.clone())]));
         let task = cx.spawn(async move |this, cx| {
-            let got = api.get::<SpellLookup>(path).await.ok();
+            let got = api.get::<SpellLookup>(path).await.map(Box::new);
             let _ = this.update(cx, |c, cx| {
-                c.known.insert(key, Lookup::Done(got.map(Box::new)));
+                c.known
+                    .insert(key, Slot::settled(got, std::time::Instant::now()));
                 cx.notify();
             });
         });
-        self.known.insert(name.to_string(), Lookup::Pending(task));
+        self.known.insert(name.to_string(), Slot::Pending(task));
     }
 
     fn get(&self, name: &str) -> Option<&SpellLookup> {
         match self.known.get(name) {
-            Some(Lookup::Done(Some(d))) => Some(&**d),
+            Some(Slot::Done(Some(d))) => Some(&**d),
             _ => None,
         }
     }

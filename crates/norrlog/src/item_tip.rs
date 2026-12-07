@@ -21,9 +21,39 @@ use norrlog_api::{EqdbItem, ItemBrief, ItemBriefReply, ItemLookup, SpriteIcon, W
 use std::collections::HashMap;
 use std::sync::Arc;
 
-enum Slot<T> {
+/// One thing asked of the daemon.
+pub(crate) enum Slot<T> {
     Pending(#[allow(dead_code)] Task<()>),
+    /// Answered: `None` is an answer too, "nothing known".
     Done(Option<T>),
+    /// The asking failed (the daemon unreachable, an error status, a reply
+    /// that would not decode), at this moment. Not an answer: asked again
+    /// once [`RETRY_AFTER`] has passed, by whatever wants it next.
+    Failed(std::time::Instant),
+}
+
+/// How long a failed request waits before it is made again. Long enough
+/// that a daemon that is down is not asked once a frame; short enough that
+/// a hover after it is back gets its card.
+pub(crate) const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+
+impl<T> Slot<T> {
+    /// What a request's result leaves behind.
+    pub(crate) fn settled(got: Result<T, String>, now: std::time::Instant) -> Slot<T> {
+        match got {
+            Ok(v) => Slot::Done(Some(v)),
+            Err(_) => Slot::Failed(now),
+        }
+    }
+}
+
+/// Whether to ask (again): never asked, or failed long enough ago.
+pub(crate) fn wants_asking<T>(slot: Option<&Slot<T>>, now: std::time::Instant) -> bool {
+    match slot {
+        None => true,
+        Some(Slot::Failed(at)) => now.saturating_duration_since(*at) >= RETRY_AFTER,
+        Some(Slot::Pending(_) | Slot::Done(_)) => false,
+    }
 }
 
 pub struct ItemCards {
@@ -33,10 +63,14 @@ pub struct ItemCards {
     /// Cut cells and decoded bundled icons, by sheet path and offset or by
     /// the data URI itself.
     icons: HashMap<String, Option<Arc<Image>>>,
-    /// Row briefs (`/api/item-brief`), by the name as asked. A name asked
-    /// about and not answered is kept as `None`, so it is not asked again.
+    /// Row briefs (`/api/item-brief`), by the name as asked. A name the
+    /// daemon answered about with nothing is kept as `None`, so it is not
+    /// asked again; one whose request failed is forgotten, to be asked
+    /// again after `briefs_retry_at`.
     briefs: HashMap<String, Option<ItemBrief>>,
     brief_task: Option<Task<()>>,
+    /// After a brief request failed: not before this.
+    briefs_retry_at: Option<std::time::Instant>,
     /// The bundled item data (`/api/wiki`), by lowercased name. Fetched once;
     /// a failure leaves it empty.
     wiki: Option<Slot<HashMap<String, WikiItem>>>,
@@ -54,6 +88,7 @@ impl ItemCards {
             icons: HashMap::new(),
             briefs: HashMap::new(),
             brief_task: None,
+            briefs_retry_at: None,
             wiki: None,
         }
     }
@@ -72,21 +107,21 @@ impl ItemCards {
     pub fn clear_briefs(&mut self) {
         self.briefs.clear();
         self.brief_task = None;
+        self.briefs_retry_at = None;
     }
 
-    /// Fetch the bundled item data, once.
+    /// Fetch the bundled item data, once it is answered.
     pub fn load_wiki(&mut self, cx: &mut Context<Self>) {
-        if self.wiki.is_some() {
+        if !wants_asking(self.wiki.as_ref(), std::time::Instant::now()) {
             return;
         }
         let Some(api) = self.api.clone() else { return };
         let task = cx.spawn(async move |this, cx| {
             let got = api
                 .get::<HashMap<String, WikiItem>>("/api/wiki".to_string())
-                .await
-                .unwrap_or_default();
+                .await;
             let _ = this.update(cx, |c, cx| {
-                c.wiki = Some(Slot::Done(Some(got)));
+                c.wiki = Some(Slot::settled(got, std::time::Instant::now()));
                 cx.notify();
             });
         });
@@ -103,7 +138,11 @@ impl ItemCards {
     /// Ask about any of `names` not asked about yet: in chunks, one after
     /// another, one batch at a time. Notifies when any chunk was answered.
     pub fn load_briefs(&mut self, names: impl IntoIterator<Item = String>, cx: &mut Context<Self>) {
-        if self.brief_task.is_some() {
+        if self.brief_task.is_some()
+            || self
+                .briefs_retry_at
+                .is_some_and(|at| std::time::Instant::now() < at)
+        {
             return;
         }
         let mut want: Vec<String> = Vec::new();
@@ -121,14 +160,24 @@ impl ItemCards {
         }
         self.brief_task = Some(cx.spawn(async move |this, cx| {
             let mut got = Vec::new();
+            let mut failed: Vec<String> = Vec::new();
             for chunk in want.chunks(BRIEF_CHUNK) {
                 let path = format!("/api/item-brief?{}", query(&[("names", chunk.join("|"))]));
-                if let Ok(r) = api.get::<ItemBriefReply>(path).await {
-                    got.push(r);
+                match api.get::<ItemBriefReply>(path).await {
+                    Ok(r) => got.push(r),
+                    Err(_) => failed.extend(chunk.iter().cloned()),
                 }
             }
             let _ = this.update(cx, |c, cx| {
                 c.brief_task = None;
+                // Not answered, so not known to be nothing: forgotten, and
+                // asked again once the wait is over.
+                if !failed.is_empty() {
+                    for n in &failed {
+                        c.briefs.remove(n);
+                    }
+                    c.briefs_retry_at = Some(std::time::Instant::now() + RETRY_AFTER);
+                }
                 if !got.is_empty() {
                     for r in got {
                         for (k, b) in r.items {
@@ -174,16 +223,17 @@ impl ItemCards {
     }
 
     fn ensure(&mut self, name: &str, cx: &mut Context<Self>) {
-        if self.known.contains_key(name) {
+        if !wants_asking(self.known.get(name), std::time::Instant::now()) {
             return;
         }
         let Some(api) = self.api.clone() else { return };
         let key = name.to_string();
         let path = format!("/api/item?{}", query(&[("name", key.clone())]));
         let task = cx.spawn(async move |this, cx| {
-            let got = api.get::<ItemLookup>(path).await.ok();
+            let got = api.get::<ItemLookup>(path).await;
             let _ = this.update(cx, |c, cx| {
-                c.known.insert(key, Slot::Done(got));
+                c.known
+                    .insert(key, Slot::settled(got, std::time::Instant::now()));
                 cx.notify();
             });
         });
@@ -217,29 +267,32 @@ impl ItemCards {
         if let Some(i) = self.icons.get(&key) {
             return i.clone();
         }
+        let due = wants_asking(self.sheets.get(&s.path), std::time::Instant::now());
         match self.sheets.get(&s.path) {
             Some(Slot::Done(Some(sheet))) => {
                 let cell = cut(sheet, s).map(|b| Arc::new(Image::from_bytes(ImageFormat::Png, b)));
                 self.icons.insert(key, cell.clone());
                 cell
             }
-            Some(Slot::Done(None)) => None,
-            Some(Slot::Pending(_)) => None,
-            None => {
+            _ if !due => None,
+            _ => {
                 let api = self.api.clone()?;
                 let path = s.path.clone();
                 let url = format!("/api/item-icon?{}", query(&[("path", path.clone())]));
                 let task = cx.spawn(async move |this, cx| {
-                    let sheet = api
-                        .get_bytes(url)
-                        .await
-                        .ok()
-                        .and_then(|b| {
-                            image::load_from_memory_with_format(&b, image::ImageFormat::Png).ok()
-                        })
-                        .map(|i| Arc::new(i.to_rgba8()));
+                    // A sheet that arrived and will not decode is an
+                    // answer; one that did not arrive is asked for again.
+                    let sheet = api.get_bytes(url).await.map(|b| {
+                        image::load_from_memory_with_format(&b, image::ImageFormat::Png)
+                            .ok()
+                            .map(|i| Arc::new(i.to_rgba8()))
+                    });
+                    let slot = match sheet {
+                        Ok(decoded) => Slot::Done(decoded),
+                        Err(_) => Slot::Failed(std::time::Instant::now()),
+                    };
                     let _ = this.update(cx, |c, cx| {
-                        c.sheets.insert(path, Slot::Done(sheet));
+                        c.sheets.insert(path, slot);
                         cx.notify();
                     });
                 });
@@ -474,8 +527,44 @@ fn card(d: &ItemLookup) -> Option<Card> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Badge, Stats, card, cut, data_uri_png};
+    use super::{Badge, RETRY_AFTER, Slot, Stats, card, cut, data_uri_png, wants_asking};
     use norrlog_api::{ItemLookup, SpriteIcon};
+    use std::collections::HashMap;
+
+    /// Two hovers: the first request fails, the second succeeds. The
+    /// failure is not kept as "nothing known"; it holds off a retry for a
+    /// while, then the next hover asks, and its answer is kept for good.
+    #[test]
+    fn a_failed_lookup_is_asked_again_and_an_answer_is_not() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let mut known: HashMap<String, Slot<u32>> = HashMap::new();
+        assert!(wants_asking(known.get("Rat Meat"), t0), "never asked");
+
+        known.insert("Rat Meat".into(), Slot::settled(Err("refused".into()), t0));
+        assert!(!wants_asking(
+            known.get("Rat Meat"),
+            t0 + Duration::from_secs(1)
+        ));
+        let later = t0 + RETRY_AFTER;
+        assert!(
+            wants_asking(known.get("Rat Meat"), later),
+            "the second hover asks"
+        );
+
+        known.insert("Rat Meat".into(), Slot::settled(Ok(7), later));
+        assert!(matches!(known.get("Rat Meat"), Some(Slot::Done(Some(7)))));
+        assert!(!wants_asking(
+            known.get("Rat Meat"),
+            later + RETRY_AFTER * 100
+        ));
+        // "Nothing known" is an answer too, and is not asked again either.
+        known.insert("Mystery".into(), Slot::Done(None));
+        assert!(!wants_asking(
+            known.get("Mystery"),
+            later + RETRY_AFTER * 100
+        ));
+    }
 
     #[test]
     fn an_eqdb_card_takes_its_stats_and_names_each_list_by_what_it_holds() {
