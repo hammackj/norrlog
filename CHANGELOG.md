@@ -65,6 +65,16 @@
   relative path from before). A log renamed when archived, or a copy of
   one, keeps its own history.
 
+- **A fight two logs hold keeps the fuller reading, in either order.**
+  The stored fight was whichever log was read last, so reading a
+  shortened copy after the full log cut the fight's damage to the
+  copy's, and the same two logs gave different history depending on
+  which came first. Each log's reading of a fight is now kept with its
+  claim, and the fight shown is the fullest of them (most damage, then
+  longest); when the log with that reading lets the fight go, the
+  other log's reading takes its place. Fights already stored keep their
+  figures.
+
 ## 0.3.0 (2026-12-07)
 
 - **Packet collection has left this repository.** The capture crates,

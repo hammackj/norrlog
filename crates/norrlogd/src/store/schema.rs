@@ -292,6 +292,51 @@ impl Store {
         Ok(())
     }
 
+    /// Give each fight's claim the reading of the fight its log gave, once.
+    ///
+    /// A fight two logs hold was stored as whichever was read last, so a
+    /// shortened copy read after the full log cut the fight to the copy's
+    /// figures. Each claim now keeps its own reading and the stored fight is
+    /// the fullest of them; see [`super::settle_encounters`]. A claim from
+    /// before has no reading of its own, and is given the fight as stored,
+    /// the only reading there is of it. The columns are null for a claim
+    /// with no reading, which is never chosen.
+    pub(super) fn add_claim_readings(&mut self) -> Result<()> {
+        let present: bool = self
+            .conn
+            .prepare(
+                "SELECT COUNT(*) FROM pragma_table_info('encounter_sources')
+                 WHERE name = 'total_damage'",
+            )?
+            .query_row([], |r| r.get::<_, i64>(0))?
+            > 0;
+        if !present {
+            self.conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE encounter_sources ADD COLUMN \"end\" INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN zone TEXT;
+                 ALTER TABLE encounter_sources ADD COLUMN duration INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN your_damage INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN your_dps REAL;
+                 ALTER TABLE encounter_sources ADD COLUMN total_damage INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN kills INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN deaths INTEGER;
+                 ALTER TABLE encounter_sources ADD COLUMN build TEXT;
+                 ALTER TABLE encounter_sources ADD COLUMN difficulty INTEGER;
+                 UPDATE encounter_sources AS s
+                    SET \"end\" = e.\"end\", zone = e.zone, duration = e.duration,
+                        your_damage = e.your_damage, your_dps = e.your_dps,
+                        total_damage = e.total_damage, kills = e.kills,
+                        deaths = e.deaths, build = e.build, difficulty = e.difficulty
+                   FROM encounters AS e
+                  WHERE e.character = s.character AND e.server = s.server
+                    AND e.start = s.start AND e.title = s.title;
+                 COMMIT;",
+            )?;
+        }
+        Ok(())
+    }
+
     /// Number Sky turn-ins of one quest within a second, once: the
     /// engine keeps two complete turn-ins in the same second apart as
     /// occurrences 0 and 1, and the key takes the number in so both are

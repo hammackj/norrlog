@@ -61,6 +61,10 @@ impl Store {
     /// kept, except where this read has a fight at the same moment under
     /// another title: the twin the old rule removed. A partial read proves
     /// nothing about what it skipped, and goes through `put_encounters`.
+    ///
+    /// Each claim keeps this log's reading of the fight, and a fight two
+    /// logs claim is stored as the fuller reading, whichever was read last;
+    /// one this log no longer claims falls back to what the others read.
     pub fn replace_encounters(&mut self, source: &str, encs: &[StoredEncounter]) -> Result<usize> {
         let (Some(lo), Some(hi)) = (
             encs.iter().map(|e| e.start).min(),

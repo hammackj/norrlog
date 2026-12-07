@@ -1530,6 +1530,124 @@ fn fights_stored_before_claims_are_claimed_on_open() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The fight as `damage` of it was read: a full log and a shortened copy
+/// of it disagree on how much there was.
+fn read_with(start: i64, title: &str, damage: u64) -> StoredEncounter {
+    StoredEncounter {
+        total_damage: damage,
+        your_damage: damage,
+        ..a_fight(start, title)
+    }
+}
+
+fn damage_at(s: &Store, start: i64) -> Option<i64> {
+    s.conn
+        .query_row(
+            "SELECT total_damage FROM encounters WHERE start = ?1",
+            [start],
+            |r| r.get(0),
+        )
+        .ok()
+}
+
+/// Two logs holding one fight: the encounter kept the last one read, so
+/// reading a shortened copy after the full log cut the fight's damage to
+/// the copy's, and the order of two reads decided what was stored.
+#[test]
+fn a_fight_two_logs_hold_is_the_fuller_reading_in_either_order() {
+    let full = || vec![read_with(100, "a goblin", 80), a_fight(200, "a bat")];
+    let short = || vec![read_with(100, "a goblin", 30)];
+    for full_first in [true, false] {
+        for whole in [true, false] {
+            let mut s = Store::in_memory().unwrap();
+            let read = |s: &mut Store, src: &str, e: &[StoredEncounter]| {
+                if whole {
+                    s.replace_encounters(src, e).unwrap();
+                } else {
+                    s.put_encounters(src, e).unwrap();
+                }
+            };
+            if full_first {
+                read(&mut s, "eqlog_Test_full.txt", &full());
+                read(&mut s, "eqlog_Test_short.txt", &short());
+            } else {
+                read(&mut s, "eqlog_Test_short.txt", &short());
+                read(&mut s, "eqlog_Test_full.txt", &full());
+            }
+            assert_eq!(
+                damage_at(&s, 100),
+                Some(80),
+                "full first: {full_first}, whole: {whole}"
+            );
+        }
+    }
+}
+
+/// When the log with the fuller reading lets the fight go, the other
+/// log's reading is what is left, and once neither has it, it goes.
+#[test]
+fn a_fight_falls_back_to_the_reading_still_claimed() {
+    let mut s = Store::in_memory().unwrap();
+    s.replace_encounters(
+        "eqlog_Test_full.txt",
+        &[read_with(100, "a goblin", 80), a_fight(200, "a bat")],
+    )
+    .unwrap();
+    s.replace_encounters(
+        "eqlog_Test_short.txt",
+        &[a_fight(50, "a rat"), read_with(100, "a goblin", 30)],
+    )
+    .unwrap();
+    assert_eq!(damage_at(&s, 100), Some(80));
+    // The full log read again, spanning 100, without it.
+    s.replace_encounters(
+        "eqlog_Test_full.txt",
+        &[a_fight(90, "a wasp"), a_fight(200, "a bat")],
+    )
+    .unwrap();
+    assert_eq!(damage_at(&s, 100), Some(30), "the short log still has it");
+    s.replace_encounters(
+        "eqlog_Test_short.txt",
+        &[a_fight(50, "a rat"), a_fight(150, "a bee")],
+    )
+    .unwrap();
+    assert_eq!(damage_at(&s, 100), None, "no log has it now");
+}
+
+/// Claims made before each kept its own reading take the stored fight
+/// as theirs, so a shorter reading after the upgrade does not replace it.
+#[test]
+fn claims_from_before_readings_take_the_stored_fight() {
+    let dir = std::env::temp_dir().join(format!("norrlogd-readings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("history.db");
+    {
+        let s = Store::open_as(&db, "Tharn", "halas").unwrap();
+        s.conn
+            .execute_batch(
+                "DROP TABLE encounter_sources;
+                 CREATE TABLE encounter_sources (
+                     character TEXT NOT NULL, server TEXT NOT NULL,
+                     start INTEGER NOT NULL, title TEXT NOT NULL,
+                     source TEXT NOT NULL,
+                     PRIMARY KEY (character, server, start, title, source)
+                 );
+                 INSERT INTO encounters (character, server, start, end, title, total_damage)
+                     VALUES ('Tharn', 'halas', 100, 110, 'a goblin', 80);
+                 INSERT INTO encounter_sources
+                     VALUES ('Tharn', 'halas', 100, 'a goblin', 'eqlog_Tharn_full.txt');",
+            )
+            .unwrap();
+    }
+    let mut s = Store::open_as(&db, "Tharn", "halas").unwrap();
+    s.replace_encounters("eqlog_Tharn_short.txt", &[read_with(100, "a goblin", 30)])
+        .unwrap();
+    assert_eq!(damage_at(&s, 100), Some(80));
+    drop(s);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn encounters_can_be_looked_up_by_boss_name() {
     let mut s = Store::in_memory().unwrap();

@@ -225,6 +225,7 @@ impl Store {
         s.add_encounter_difficulty()?;
         s.add_encounter_sources()?;
         s.add_sky_turnin_occurrence()?;
+        s.add_claim_readings()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;
@@ -257,6 +258,7 @@ impl Store {
         s.add_encounter_difficulty()?;
         s.add_encounter_sources()?;
         s.add_sky_turnin_occurrence()?;
+        s.add_claim_readings()?;
         s.add_vendor_quoted()?;
         s.add_npc_kind()?;
         s.add_drops_left_behind()?;
@@ -313,7 +315,8 @@ fn log_marks_group(path: &Path) -> Option<bool> {
 }
 
 /// The encounters insert, inside whatever transaction the caller holds.
-/// Write `encs`, each claimed by `source`: the log it was read from.
+/// Write `encs`, each claimed by `source`: the log it was read from, with
+/// the reading of the fight that log gave.
 fn insert_encounters(
     conn: &rusqlite::Connection,
     c: &str,
@@ -322,21 +325,20 @@ fn insert_encounters(
     encs: &[StoredEncounter],
 ) -> Result<()> {
     let mut claim = conn.prepare(
-        "INSERT OR IGNORE INTO encounter_sources (character, server, start, title, source)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-    )?;
-    let mut stmt = conn.prepare(
-        "INSERT OR REPLACE INTO encounters
-         (character, server, start, end, title, zone, duration, your_damage, your_dps, total_damage, kills, deaths, build, difficulty)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
+        "INSERT OR REPLACE INTO encounter_sources
+         (character, server, start, title, source,
+          \"end\", zone, duration, your_damage, your_dps, total_damage, kills, deaths,
+          build, difficulty)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
     )?;
     for e in encs {
-        stmt.execute(params![
+        claim.execute(params![
             c,
             sv,
             e.start,
-            e.end,
             e.title,
+            source,
+            e.end,
             e.zone,
             e.duration,
             e.your_damage as i64,
@@ -347,8 +349,52 @@ fn insert_encounters(
             e.build,
             e.difficulty,
         ])?;
-        claim.execute(params![c, sv, e.start, e.title, source])?;
     }
+    let (Some(lo), Some(hi)) = (
+        encs.iter().map(|e| e.start).min(),
+        encs.iter().map(|e| e.start).max(),
+    ) else {
+        return Ok(());
+    };
+    settle_encounters(conn, c, sv, lo, hi)
+}
+
+/// Store each claimed fight starting in `lo..=hi` as the fullest reading
+/// any log claiming it gave.
+///
+/// Fullest is a rule rather than an order of reading, so two logs read in
+/// either order store the same fight: the most damage, then the longest,
+/// then the most of your damage, kills, deaths and the latest end, then
+/// the log's name. A shortened copy of a log holds less of a fight, never
+/// more, so its reading loses to the full log's for as long as the full
+/// log claims the fight, and takes over once it does not. A fight no
+/// claim has a reading for is left as it is.
+fn settle_encounters(
+    conn: &rusqlite::Connection,
+    c: &str,
+    sv: &str,
+    lo: i64,
+    hi: i64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO encounters
+         (character, server, start, \"end\", title, zone, duration, your_damage, your_dps,
+          total_damage, kills, deaths, build, difficulty)
+         SELECT character, server, start, \"end\", title, zone, duration, your_damage,
+                your_dps, total_damage, kills, deaths, build, difficulty
+           FROM encounter_sources s
+          WHERE s.character = ?1 AND s.server = ?2 AND s.start >= ?3 AND s.start <= ?4
+            AND s.total_damage IS NOT NULL
+            AND s.source = (
+                SELECT t.source FROM encounter_sources t
+                 WHERE t.character = s.character AND t.server = s.server
+                   AND t.start = s.start AND t.title = s.title
+                   AND t.total_damage IS NOT NULL
+                 ORDER BY t.total_damage DESC, t.duration DESC, t.your_damage DESC,
+                          t.kills DESC, t.deaths DESC, t.\"end\" DESC, t.source
+                 LIMIT 1)",
+        params![c, sv, lo, hi],
+    )?;
     Ok(())
 }
 
