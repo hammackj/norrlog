@@ -37,6 +37,7 @@ use norrlog_core::game::Game;
 use norrlog_core::Parser;
 use server::AppState;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::broadcast;
 
@@ -1456,17 +1457,47 @@ fn spawn_follower_since(
         let total = std::fs::metadata(&path).map_or(0, |m| m.len());
         let mut read = follower.position();
         life.parse_progress(read, total);
+        // What a checkpoint already covers: where a resumed read starts, or
+        // nothing. The writer moves it on as each checkpoint commits.
+        let committed = Arc::new(std::sync::atomic::AtomicU64::new(follower.position()));
+        let generation = follower.generation();
+        // Whether the engine holds exactly the file from its start, every
+        // line once: what lets it stand for the whole log in the history and
+        // a checkpoint. A read error leaves no gap (the follower rewinds to
+        // its last whole line), but until a read reaches the end cleanly the
+        // engine holds only a prefix, and a prefix's totals must not replace
+        // the whole log's.
+        let mut clean = false;
         {
             let mut eng = engine.locked("engine");
-            if let Err(e) = follower.read_available(|line| {
-                eng.push_line(line);
-                backlog += 1;
-                read += line.len() as u64 + 2;
-                if backlog.is_multiple_of(20_000) {
-                    life.parse_progress(read, total);
+            for attempt in 1..=INITIAL_READ_ATTEMPTS {
+                match follower.read_available(|line| {
+                    eng.push_line(line);
+                    backlog += 1;
+                    read += line.len() as u64 + 2;
+                    if backlog.is_multiple_of(20_000) {
+                        life.parse_progress(read, total);
+                    }
+                }) {
+                    Ok(_) => {
+                        clean = true;
+                        break;
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "[norrlogd] read error at {:.1} MB ({e}); attempt {attempt} of {INITIAL_READ_ATTEMPTS}",
+                            follower.position() as f64 / 1e6
+                        );
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                    }
                 }
-            }) {
-                eprintln!("[norrlogd] read error: {e}");
+            }
+            if !clean {
+                eprintln!(
+                    "[norrlogd] following from {:.1} MB without finishing the first read; \
+                     its history is not stored, nor a checkpoint made, until a read reaches the end",
+                    follower.position() as f64 / 1e6
+                );
             }
             eng.set_live(true);
         }
@@ -1476,15 +1507,26 @@ fn spawn_follower_since(
             "[norrlogd] parsed {backlog} lines in {:.2}s; following live",
             start.elapsed().as_secs_f64()
         );
+        // Replaced or truncated under the first read: the engine holds two
+        // files' lines, and stands for neither.
+        let mut one_file = follower.generation() == generation;
+        let stands_whole = |clean: bool, one_file: bool| whole && clean && one_file;
         if let Some(st) = &store {
-            let _ = flush_history(&engine, st, &path, whole.then(|| follower.mark()));
-        }
-        let mut saved_at = None;
-        if let Some((at, r)) = &saving {
-            if backlog > 0 {
-                save_checkpoint(&engine, at, r, follower.mark());
+            if clean {
+                let _ = flush_history(
+                    &engine,
+                    st,
+                    &path,
+                    stands_whole(clean, one_file).then(|| follower.mark()),
+                );
             }
-            saved_at = Some(follower.position());
+        }
+        if let Some((at, r)) = &saving {
+            if stands_whole(clean, one_file)
+                && follower.position() != committed.load(Ordering::Acquire)
+            {
+                save_checkpoint(&engine, at, r, follower.mark(), &committed);
+            }
         }
 
         // Follow.
@@ -1494,8 +1536,27 @@ fn spawn_follower_since(
             std::thread::sleep(tail::POLL_INTERVAL);
             {
                 let mut eng = engine.locked("engine");
-                if let Err(e) = follower.read_available(|line| eng.push_line(line)) {
-                    eprintln!("[norrlogd] read error: {e}");
+                let before = follower.generation();
+                match follower.read_available(|line| eng.push_line(line)) {
+                    // Every line read once, to the end: what the first read
+                    // could not finish is finished now.
+                    Ok(_) if !clean => {
+                        clean = true;
+                        eprintln!("[norrlogd] the first read of the log is complete");
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("[norrlogd] read error: {e}"),
+                }
+                if follower.generation() != before && one_file {
+                    one_file = false;
+                    // The live view carries on, as one play session; what is
+                    // stored for the log waits for a restart, which reads
+                    // the new file alone.
+                    eprintln!(
+                        "[norrlogd] {} was replaced or truncated; its history and \
+                         checkpoint are not updated again until norrlogd restarts",
+                        path.display()
+                    );
                 }
                 // Time-based alerts. Runs on the quiet polls too — a buff
                 // running out while nothing is happening is precisely when a
@@ -1512,21 +1573,35 @@ fn spawn_follower_since(
                 if let Some(st) = &store {
                     // The follower reads on this thread only, so where it
                     // stands now is exactly what the engine has seen.
-                    let _ = flush_history(&engine, st, &path, whole.then(|| follower.mark()));
+                    if clean {
+                        let _ = flush_history(
+                            &engine,
+                            st,
+                            &path,
+                            stands_whole(clean, one_file).then(|| follower.mark()),
+                        );
+                    }
                 }
             }
             if let Some((at, r)) = &saving {
-                if last_checkpoint.elapsed() >= CHECKPOINT_INTERVAL {
+                // Against what the writer committed, not what was asked: a
+                // save skipped (one still being written) or failed is asked
+                // again at the next interval, though no line has come since.
+                if last_checkpoint.elapsed() >= CHECKPOINT_INTERVAL
+                    && stands_whole(clean, one_file)
+                    && follower.position() != committed.load(Ordering::Acquire)
+                {
                     last_checkpoint = std::time::Instant::now();
-                    if saved_at != Some(follower.position()) {
-                        save_checkpoint(&engine, at, r, follower.mark());
-                        saved_at = Some(follower.position());
-                    }
+                    save_checkpoint(&engine, at, r, follower.mark(), &committed);
                 }
             }
         }
     });
 }
+
+/// How many times the first read of a log is tried when it fails part-way,
+/// a second apart, before the daemon follows on from where it got to.
+const INITIAL_READ_ATTEMPTS: u32 = 3;
 
 /// How often a log being followed is checkpointed, when anything has been
 /// read since: a start after a crash reads at most this much again.
@@ -1586,13 +1661,17 @@ fn resume(
 /// which is the short part; compressing and writing happen on a thread of
 /// their own. One write at a time: a save asked for while one is still
 /// going is skipped, and the next interval catches up.
+/// Write a checkpoint of the engine as it stands at `mark`, in the
+/// background. `committed` is moved to `mark.bytes` once it is on disk, and
+/// only then: a skipped or failed save leaves it, so the caller asks again.
 fn save_checkpoint(
     engine: &Arc<Mutex<Engine>>,
     at: &Path,
     reading: &checkpoint::Reading,
     mark: tail::Mark,
+    committed: &Arc<std::sync::atomic::AtomicU64>,
 ) {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::AtomicBool;
     static WRITING: AtomicBool = AtomicBool::new(false);
     if WRITING.swap(true, Ordering::AcqRel) {
         return;
@@ -1610,15 +1689,19 @@ fn save_checkpoint(
     };
     let key = reading.key();
     let at = at.to_path_buf();
+    let committed = Arc::clone(committed);
     std::thread::spawn(move || {
         match checkpoint::write(&at, &key, mark, &encoded) {
-            Ok(bytes) => eprintln!(
-                "[norrlogd] checkpoint: saved {:.1} MB at {:.1} MB into the log (engine held {:.2}s, {:.2}s in all)",
-                bytes as f64 / 1e6,
-                mark.bytes as f64 / 1e6,
-                held.as_secs_f64(),
-                started.elapsed().as_secs_f64()
-            ),
+            Ok(bytes) => {
+                committed.store(mark.bytes, Ordering::Release);
+                eprintln!(
+                    "[norrlogd] checkpoint: saved {:.1} MB at {:.1} MB into the log (engine held {:.2}s, {:.2}s in all)",
+                    bytes as f64 / 1e6,
+                    mark.bytes as f64 / 1e6,
+                    held.as_secs_f64(),
+                    started.elapsed().as_secs_f64()
+                )
+            }
             Err(e) => eprintln!("[norrlogd] checkpoint: could not save ({e})"),
         }
         WRITING.store(false, Ordering::Release);
@@ -1645,6 +1728,55 @@ fn publish(
 
 #[cfg(test)]
 mod tests {
+    /// The committed mark moves only when a checkpoint is on disk: a save
+    /// that fails leaves it, so the follow loop asks again though the log
+    /// has not grown.
+    #[test]
+    fn a_checkpoint_counts_as_saved_only_once_written() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let dir = std::env::temp_dir().join(format!("norrlogd-ckpt-commit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(&log, "[Tue Jul 28 10:00:00 2026] Welcome to EverQuest!\r\n").unwrap();
+        let engine = Arc::new(Mutex::new(Engine::new(
+            "Tharn".to_string(),
+            norrlog_core::spell::SpellDb::empty(),
+        )));
+        let reading = super::checkpoint::Reading {
+            log: log.clone(),
+            player: "Tharn".into(),
+            game: norrlog_core::game::Game::EverQuestLegends,
+            game_dir: None,
+        };
+        let mut f = super::tail::Follower::open(&log).unwrap();
+        f.read_available(|_| {}).unwrap();
+        let mark = f.mark();
+        let committed = Arc::new(AtomicU64::new(0));
+        let settle = |c: &AtomicU64, want: u64| {
+            for _ in 0..200 {
+                if c.load(Ordering::Acquire) == want {
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            false
+        };
+
+        // Into a directory that is a file: the write fails.
+        std::fs::write(dir.join("blocked"), "").unwrap();
+        let bad = dir.join("blocked").join("a.ckpt");
+        super::save_checkpoint(&engine, &bad, &reading, mark, &committed);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(committed.load(Ordering::Acquire), 0, "nothing was saved");
+
+        let good = dir.join("a.ckpt");
+        super::save_checkpoint(&engine, &good, &reading, mark, &committed);
+        assert!(settle(&committed, mark.bytes), "saved, so committed");
+        assert!(good.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// The tray asks for the zone before the server starts. With the first
     /// read holding the engine, that ask must not wait for it.
     #[test]

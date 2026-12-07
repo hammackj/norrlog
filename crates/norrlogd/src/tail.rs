@@ -190,6 +190,10 @@ pub struct Follower {
     reader: BufReader<File>,
     position: u64,
     ident: Ident,
+    /// How many times the file has been replaced or truncated under this
+    /// follower. Each time, reading starts again from the top of the new
+    /// file, so what was read before belongs to a different file.
+    generation: u64,
 }
 
 impl Follower {
@@ -202,6 +206,7 @@ impl Follower {
             reader: BufReader::with_capacity(1 << 20, file),
             position: 0,
             ident,
+            generation: 0,
         })
     }
 
@@ -346,6 +351,13 @@ impl Follower {
         self.position
     }
 
+    /// Bumped each time the file is replaced or truncated; see the field.
+    /// A caller holding state built from the old file compares this before
+    /// and after a read to learn that the file under it changed.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// How far this has read, as a [`Mark`]: up to the last whole line it
     /// handed on, and never a byte the game wrote after.
     pub fn mark(&self) -> Mark {
@@ -357,7 +369,20 @@ impl Follower {
     /// Returns the number of lines consumed. A trailing partial line is left
     /// unconsumed so it can be completed on a later poll — emitting half a line
     /// would corrupt whatever event it belongs to.
-    pub fn read_available(&mut self, mut on_line: impl FnMut(&str)) -> anyhow::Result<usize> {
+    ///
+    /// On an error, nothing after the last whole line handed on counts as
+    /// read: the next call starts from there, so a failure leaves no gap.
+    pub fn read_available(&mut self, on_line: impl FnMut(&str)) -> anyhow::Result<usize> {
+        let got = self.read_lines(on_line);
+        if got.is_err() {
+            // The reader may have consumed part of a line, or more; rewind
+            // to what was handed on.
+            let _ = self.reader.seek(SeekFrom::Start(self.position));
+        }
+        got
+    }
+
+    fn read_lines(&mut self, mut on_line: impl FnMut(&str)) -> anyhow::Result<usize> {
         self.handle_rotation()?;
 
         let mut count = 0;
@@ -404,6 +429,7 @@ impl Follower {
             self.ident = ident(&file);
             self.reader = BufReader::with_capacity(1 << 20, file);
             self.position = 0;
+            self.generation += 1;
         }
         Ok(())
     }
@@ -474,6 +500,48 @@ mod tests {
         ));
         std::fs::create_dir_all(&base).unwrap();
         base
+    }
+
+    /// A file replaced under the follower, or cut short, is read again from
+    /// its top, and the follower says so by its generation.
+    #[test]
+    fn a_replaced_or_truncated_file_is_a_new_generation() {
+        let dir = tmpdir().join("generation");
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        let line = |n: u32| format!("[Tue Jul 28 10:00:{n:02} 2026] line {n}\r\n");
+        std::fs::write(&log, line(1) + &line(2)).unwrap();
+        let mut f = Follower::open(&log).unwrap();
+        let mut seen = Vec::new();
+        f.read_available(|l| seen.push(l.to_string())).unwrap();
+        assert_eq!((seen.len(), f.generation()), (2, 0));
+
+        // Replaced: a new file renamed over the name, overlapping the old.
+        let next = dir.join("next.txt");
+        std::fs::write(&next, line(2) + &line(3)).unwrap();
+        std::fs::rename(&next, &log).unwrap();
+        seen.clear();
+        f.read_available(|l| seen.push(l.to_string())).unwrap();
+        assert_eq!(f.generation(), 1);
+        assert_eq!(seen, vec![line(2).trim_end(), line(3).trim_end()]);
+
+        // Truncated in place, shorter than what was read.
+        std::fs::write(&log, line(9)).unwrap();
+        seen.clear();
+        f.read_available(|l| seen.push(l.to_string())).unwrap();
+        assert_eq!(f.generation(), 2);
+        assert_eq!(seen, vec![line(9).trim_end()]);
+
+        // Growing is not a new generation.
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(&log)
+            .unwrap()
+            .write_all(line(10).as_bytes())
+            .unwrap();
+        f.read_available(|_| {}).unwrap();
+        assert_eq!(f.generation(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// The window's start is found even when the bisection lands inside a
