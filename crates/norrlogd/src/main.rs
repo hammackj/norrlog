@@ -21,6 +21,7 @@ mod itemdb;
 mod locks;
 mod logring;
 mod paths;
+mod recipes;
 use norrlog_engine::record;
 mod search;
 mod server;
@@ -399,11 +400,6 @@ fn main() -> anyhow::Result<()> {
     // Arguments first: `--help` or a bad one exits before anything below
     // resolves a path, and with it moves an old config directory.
     let cfg = parse_args();
-    // The recipe book is not shipped; one placed in the config directory is
-    // read on first use.
-    if let Some(p) = paths::config_file("recipes.json") {
-        norrlog_core::recipe::RecipeBook::use_file(p);
-    }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -496,6 +492,18 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let game = decide_game(&cfg, &log_path);
 
+    // The site that describes this game, unless one was asked for.
+    let sites = if cfg.eqdb == DEFAULT_EQDB {
+        vec![norrlog_core::profile::profile(game).item_site.to_string()]
+    } else {
+        cfg.eqdb.clone()
+    };
+
+    // The recipe books, named before the first engine reads them.
+    recipes::prepare(game, sites.clone()).await;
+    let books = recipes::load(game);
+    eprintln!("[norrlogd] recipe books for {}: {books}", game.slug());
+
     let ids = open_item_ids(&cfg, game);
 
     let spell_db = Engine::load_spell_db(cfg.game_dir.as_deref());
@@ -516,12 +524,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    // The site that describes this game, unless one was asked for.
-    let sites = if cfg.eqdb == DEFAULT_EQDB {
-        vec![norrlog_core::profile::profile(game).item_site.to_string()]
-    } else {
-        cfg.eqdb.clone()
-    };
     let itemdb = std::sync::Arc::new(crate::itemdb::ItemDb::for_game(sites, game));
 
     if let Some(ids) = &ids {
