@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Alerts on the overlay can be switched off from Settings.** A new
+  "Alerts and their timers" tickbox on each overlay card hides the banners
+  and countdowns alerts draw above the panels; the alerts still sound.
+  Before, only typing `alerts=0` into the options did it.
 - **Turn-ins keep their offer and hand-in counts.** The stored faction
   history and the bundles sent to eqldb said every turn-in was offered 0
   times and handed in 0 times: the counts were kept under the lowercased

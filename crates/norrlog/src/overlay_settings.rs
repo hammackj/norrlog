@@ -189,6 +189,18 @@ impl OverlayControls {
         self.apply(kind, saved, cx);
     }
 
+    /// Alert banners and their countdowns, on or off (`alerts=0`).
+    fn show_alerts(&mut self, kind: Kind, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let c = self.card_mut(kind);
+        let now = c.options.read(cx).value().to_string();
+        let next = with_option(&now, "alerts", (!on).then_some("0"));
+        c.options
+            .update(cx, |s, cx| s.set_value(next.clone(), window, cx));
+        let mut saved = c.saved.clone();
+        saved.options = next;
+        self.apply(kind, saved, cx);
+    }
+
     fn apply_options(&mut self, kind: Kind, cx: &mut Context<Self>) {
         let c = self.card_mut(kind);
         let mut saved = c.saved.clone();
@@ -273,8 +285,26 @@ pub fn with_panels(options: &str, panels: &[&str]) -> String {
     parts.join("&")
 }
 
+/// Set `key` to `value`, or take it out with None, keeping the rest of the
+/// string as it was.
+pub fn with_option(options: &str, key: &str, value: Option<&str>) -> String {
+    let mut parts: Vec<String> = options
+        .trim_start_matches('?')
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .filter(|p| *p != key && !p.starts_with(&format!("{key}=")))
+        .map(str::to_string)
+        .collect();
+    if let Some(v) = value {
+        parts.push(format!("{key}={v}"));
+    }
+    parts.join("&")
+}
+
 const OPTIONS_HINT: &str = "The same settings as text, plus what the tickboxes do not cover: rows, buffs, scale, \
-    self=1, enemies=0, crit=0, idle=1, alerts=0, scope=session or scope=zone.";
+    self=1, enemies=0, crit=0, idle=1, scope=session or scope=zone.";
+const ALERTS_HINT: &str = "The banner an alert shows when it fires, and the countdown of an alert that has a \
+    timer, drawn above the panels. Off, alerts still sound; they are just not drawn here.";
 const BOUNDS_HINT: &str = "Where the overlay sits and how wide it is. Its height follows what it shows. A position \
     on no display, after a monitor is unplugged, say, is moved onto your main display when the overlay \
     opens.";
@@ -558,6 +588,13 @@ impl OverlayControls {
             .when(kind == Kind::Charm, |d| d.child(hint(CHARM_HINT)))
             .child(field("Panels shown").child(boxes))
             .child(
+                Checkbox::new(id("alerts"))
+                    .label("Alerts and their timers")
+                    .checked(crate::overlay::Options::parse(c.options.read(cx).value().as_ref()).alerts)
+                    .on_click(cx.listener(move |v, checked: &bool, window, cx| v.show_alerts(kind, *checked, window, cx))),
+            )
+            .child(hint(ALERTS_HINT))
+            .child(
                 field("Options").child(
                     h_flex()
                         .gap_2()
@@ -634,6 +671,23 @@ mod tests {
             "wanted ticks Other apps, once"
         );
         assert_eq!(panels_of(""), ["meter", "buffs"]);
+    }
+
+    #[test]
+    fn alerts_are_switched_without_touching_the_rest() {
+        assert_eq!(
+            with_option("panels=meter,motes&rows=5", "alerts", Some("0")),
+            "panels=meter,motes&rows=5&alerts=0"
+        );
+        assert_eq!(
+            with_option("panels=meter&alerts=0&rows=5", "alerts", None),
+            "panels=meter&rows=5"
+        );
+        assert_eq!(with_option("alerts=1", "alerts", Some("0")), "alerts=0");
+        assert!(
+            !crate::overlay::Options::parse(&with_option("panels=meter", "alerts", Some("0")))
+                .alerts
+        );
     }
 
     #[test]
