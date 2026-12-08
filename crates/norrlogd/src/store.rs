@@ -428,3 +428,6 @@ mod graded_duplicate_tests;
 
 #[cfg(test)]
 mod inferred_group_mode_tests;
+
+#[cfg(test)]
+mod record_tests;

@@ -2572,3 +2572,6 @@ mod tests {
         assert_eq!(parse_since("3651d"), None);
     }
 }
+
+#[cfg(test)]
+mod cli_tests;

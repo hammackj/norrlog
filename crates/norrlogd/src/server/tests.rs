@@ -266,7 +266,7 @@ async fn hello_says_who_this_is() {
     );
 }
 
-fn state_with(lines: &[&str]) -> AppState {
+pub(super) fn state_with(lines: &[&str]) -> AppState {
     let mut engine = Engine::new("Tharn".to_string(), SpellDb::empty());
     for l in lines {
         engine.push_line(l);
@@ -517,7 +517,7 @@ fn every_overlay_panel_is_offered_in_settings() {
     );
 }
 
-const SAMPLE: &[&str] = &[
+pub(super) const SAMPLE: &[&str] = &[
     "[Tue Jul 28 14:00:00 2026] You have entered West Commonlands.",
     "[Tue Jul 28 14:00:01 2026] You slash a lesser mummy for 100 points of damage.",
     "[Tue Jul 28 14:00:02 2026] You have slain a lesser mummy!",
@@ -1170,4 +1170,117 @@ async fn a_windowed_start_keeps_the_logs_stored_creatures() {
     fresh.life.set_window(Some(1));
     assert!(bestiary(State(fresh)).await.0.partial);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- helpers shared by the per-area test modules ---------------------------
+
+/// A directory of its own under the system temp dir, removed when dropped.
+/// Never anything under the user's config, data or game folders.
+pub(super) struct TempDir(pub(super) std::path::PathBuf);
+
+impl TempDir {
+    pub(super) fn new(tag: &str) -> TempDir {
+        let d = std::env::temp_dir().join(format!(
+            "norrlogd-srv-{tag}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        TempDir(d)
+    }
+
+    pub(super) fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A history database in `dir`, as `character` on `server`.
+pub(super) fn store_in(
+    dir: &std::path::Path,
+    character: &str,
+    server: &str,
+) -> Arc<Mutex<crate::store::Store>> {
+    Arc::new(Mutex::new(
+        crate::store::Store::open_as(&dir.join("history.db"), character, server).unwrap(),
+    ))
+}
+
+/// An item-id record kept in `dir`, reading the dumps in `game_dir`.
+pub(super) fn ids_in(
+    dir: &std::path::Path,
+    game_dir: &std::path::Path,
+) -> Arc<Mutex<crate::dumps::Ids>> {
+    Arc::new(Mutex::new(
+        crate::dumps::Ids::open_for_tests(
+            dir.join("item-ids.json"),
+            Some(game_dir),
+            norrlog_core::game::Game::EverQuestLegends,
+        )
+        .expect("a fresh record opens"),
+    ))
+}
+
+/// A stand-in for the companion site on a port of the system's choosing,
+/// so nothing here ever reaches the real one. Returns its origin.
+pub(super) async fn fake_site(routes: axum::Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, routes).await;
+    });
+    format!("http://{addr}")
+}
+
+/// A response's status and its body as JSON (`Null` when it is not JSON).
+pub(super) async fn json_of(resp: Response) -> (StatusCode, serde_json::Value) {
+    let status = resp.status();
+    let body = axum::body::to_bytes(resp.into_body(), 1 << 24)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// A response's status, headers and body as text.
+pub(super) async fn text_of(resp: Response) -> (StatusCode, axum::http::HeaderMap, String) {
+    let status = resp.status();
+    let headers = resp.headers().clone();
+    let body = axum::body::to_bytes(resp.into_body(), 1 << 24)
+        .await
+        .unwrap();
+    (status, headers, String::from_utf8_lossy(&body).into_owned())
+}
+
+/// `GET uri` through the whole router, query parsing included.
+pub(super) async fn get_via_router(s: &AppState, uri: &str) -> Response {
+    tower::ServiceExt::oneshot(
+        router(s.clone()),
+        axum::http::Request::get(uri)
+            .body(axum::body::Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap()
+}
+
+/// `POST uri` with a JSON body through the whole router.
+pub(super) async fn post_via_router(s: &AppState, uri: &str, body: serde_json::Value) -> Response {
+    tower::ServiceExt::oneshot(
+        router(s.clone()),
+        axum::http::Request::post(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(body.to_string()))
+            .unwrap(),
+    )
+    .await
+    .unwrap()
 }

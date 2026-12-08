@@ -554,4 +554,10 @@ fn api_error(status: StatusCode, error: impl Into<String>) -> Response {
 type QueryMap = HashMap<String, String>;
 
 #[cfg(test)]
+mod fights_tests;
+#[cfg(test)]
+mod items_tests;
+#[cfg(test)]
+mod quests_tests;
+#[cfg(test)]
 pub(crate) mod tests;

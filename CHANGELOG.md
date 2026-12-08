@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Turn-ins keep their offer and hand-in counts.** The stored faction
+  history and the bundles sent to eqldb said every turn-in was offered 0
+  times and handed in 0 times: the counts were kept under the lowercased
+  names and looked up under the game's spelling. Counts already stored
+  read back right now; engine `61e608b` fixes the per-log report.
+- **The incoming damage report shows one row per attacker** across fights
+  ("A giant" and "a giant" were two). Engine `adf40fa`.
+- **More daemon tests.** `norrlogd` line coverage went from 75% to 85%:
+  the quest, fight and item endpoints (from 21–39% to 93–99%), the stored
+  record, and the command line.
 - **Bundle drops say their server, and logs are named as eqldb names
   them.** Each drop row carries the server it was looted on (the ruleset
   is left to eqldb). A log in `logs` is named by eqldb's id for it, the

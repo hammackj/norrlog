@@ -362,8 +362,11 @@ impl Store {
                 ))
             })?
             .collect::<rusqlite::Result<std::collections::BTreeMap<_, _>>>()?;
+        // Offers are kept under the collector's folded names, turn-ins under
+        // the game's spelling.
         for t in &mut turnins {
-            if let Some((offered, handins)) = counts.get(&(t.npc.clone(), t.item.clone())) {
+            let key = (t.npc.trim().to_lowercase(), t.item.trim().to_lowercase());
+            if let Some((offered, handins)) = counts.get(&key) {
                 t.offered = *offered as u64;
                 t.handins = *handins as u64;
             }

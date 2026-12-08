@@ -142,6 +142,17 @@ impl Ids {
         Self::open_at(path, game_dir, game)
     }
 
+    /// [`Ids::open_at`] for other modules' tests, which keep the record in a
+    /// temp dir rather than the config directory.
+    #[cfg(test)]
+    pub(crate) fn open_for_tests(
+        path: PathBuf,
+        game_dir: Option<&Path>,
+        game: Game,
+    ) -> Option<Ids> {
+        Self::open_at(path, game_dir, game)
+    }
+
     fn open_at(path: PathBuf, game_dir: Option<&Path>, game: Game) -> Option<Ids> {
         // A record from before the split may be another game's under the
         // shared name; it goes to its own file before anything is read.
