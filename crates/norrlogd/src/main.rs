@@ -18,6 +18,7 @@ mod catchup;
 mod checkpoint;
 mod dumps;
 mod files;
+mod guides;
 use norrlog_engine as engine;
 mod itemdb;
 mod locks;
@@ -501,8 +502,16 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         game.slug(),
         books.len()
     );
+    // The quest guides, the same way.
+    guides::prepare(game, sites.clone()).await;
+    let guide_files = guides::files(game);
+    eprintln!(
+        "[norrlogd] quest guides for {}: {}",
+        game.slug(),
+        guide_files.len()
+    );
     // Before the engine reads them; see `checkpoint::Loaded::take`.
-    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books);
+    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books, &guide_files);
 
     let ids = open_item_ids(&cfg, game);
 

@@ -71,8 +71,9 @@ pub struct Shell {
     bestiary: Entity<crate::bestiary::BestiaryView>,
     sky: Entity<crate::sky::SkyView>,
     questlines: Entity<crate::questlines::QuestlineView>,
+    guides: Entity<crate::guides::GuidesView>,
     achievements: Entity<crate::achievements::AchievementsView>,
-    /// The Quest Tracker's section: "lines" or "sky".
+    /// The Quest Tracker's section: "lines", "sky" or "epics".
     quest_section: &'static str,
     tells: Entity<crate::tells::TellsView>,
     search: Entity<crate::search::SearchView>,
@@ -144,6 +145,12 @@ impl Shell {
         let bestiary = cx.new(|cx| crate::bestiary::BestiaryView::new(window, cx));
         let sky = cx.new(crate::sky::SkyView::new);
         let questlines = cx.new(crate::questlines::QuestlineView::new);
+        let guides = cx.new(crate::guides::GuidesView::new);
+        // The Epics section appears once the daemon is found to have guides.
+        subs.push(cx.subscribe(
+            &guides,
+            |_: &mut Self, _, _: &crate::guides::GuidesLoaded, cx| cx.notify(),
+        ));
         let achievements = cx.new(|cx| crate::achievements::AchievementsView::new(window, cx));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
         // The dashboard's Sky bars follow the Quest Tracker's own loads.
@@ -198,6 +205,7 @@ impl Shell {
             bestiary,
             sky,
             questlines,
+            guides,
             achievements,
             quest_section: "lines",
             back: "dashboard",
@@ -331,6 +339,11 @@ impl Shell {
                 v.load(cx);
             }
         });
+        // Always loaded once: whether there are any decides the section.
+        self.guides.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            v.load(cx);
+        });
         self.achievements.update(cx, |v, cx| {
             v.set_api(Some(api.clone()), cx);
             if open == "achievements" {
@@ -393,11 +406,15 @@ impl Shell {
         let bestiary_open = self.tab == "bestiary";
         self.bestiary
             .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
-        let sky_open = self.tab == "quests" && self.quest_section() == "sky";
+        let section = self.quest_section(cx);
+        let sky_open = self.tab == "quests" && section == "sky";
         self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
-        let lines_open = self.tab == "quests" && self.quest_section() == "lines";
+        let lines_open = self.tab == "quests" && section == "lines";
         self.questlines
             .update(cx, |v, cx| v.on_snapshot(lines_open, cx));
+        let epics_open = self.tab == "quests" && section == "epics";
+        self.guides
+            .update(cx, |v, cx| v.on_snapshot(epics_open, cx));
         let ach_open = self.tab == "achievements";
         self.achievements
             .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
@@ -469,6 +486,7 @@ impl Shell {
         self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
         self.sky.update(cx, |v, cx| v.set_api(None, cx));
         self.questlines.update(cx, |v, cx| v.set_api(None, cx));
+        self.guides.update(cx, |v, cx| v.set_api(None, cx));
         self.achievements.update(cx, |v, cx| v.set_api(None, cx));
         self.tells.update(cx, |v, cx| v.set_api(None, cx));
         self.search.update(cx, |v, cx| v.set_api(None, cx));
@@ -531,8 +549,9 @@ impl Shell {
             self.tells.update(cx, |v, cx| v.load(cx));
         }
         if tab == "quests" {
-            match self.quest_section() {
+            match self.quest_section(cx) {
                 "sky" => self.sky.update(cx, |v, cx| v.load(false, cx)),
+                "epics" => self.guides.update(cx, |v, cx| v.load(cx)),
                 _ => self.questlines.update(cx, |v, cx| v.load(cx)),
             }
         }
@@ -808,18 +827,29 @@ impl Shell {
         nav
     }
 
-    /// The Quest Tracker's section, with Plane of Sky only where it is
-    /// tracked.
-    /// Quest lines are live EverQuest's and Sky is Legends', so a game
-    /// mostly has one; the picker is for a daemon too old to say which.
-    fn quest_section(&self) -> &'static str {
-        match (
-            crate::features::has("questlines"),
-            crate::features::sky_tracked(),
-        ) {
-            (true, true) => self.quest_section,
-            (false, true) => "sky",
-            _ => "lines",
+    /// The Quest Tracker's sections this game has: quest lines, Plane of
+    /// Sky where it is tracked, and Epics where the daemon has guides.
+    fn quest_sections(&self, cx: &App) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if crate::features::has("questlines") {
+            v.push("lines");
+        }
+        if crate::features::sky_tracked() {
+            v.push("sky");
+        }
+        if self.guides.read(cx).any() {
+            v.push("epics");
+        }
+        v
+    }
+
+    /// The section shown: the one picked, when the game has it.
+    fn quest_section(&self, cx: &App) -> &'static str {
+        let all = self.quest_sections(cx);
+        if all.contains(&self.quest_section) {
+            self.quest_section
+        } else {
+            all.first().copied().unwrap_or("lines")
         }
     }
 
@@ -827,10 +857,16 @@ impl Shell {
     fn render_quests(&self, cx: &mut Context<Self>) -> AnyElement {
         use gpui_component::button::{Button, ButtonVariants};
         use gpui_component::{Sizable, h_flex};
-        let section = self.quest_section();
+        let section = self.quest_section(cx);
+        let sections = self.quest_sections(cx);
         let body = match section {
             "sky" => self
                 .sky
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
+            "epics" => self
+                .guides
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
@@ -850,22 +886,26 @@ impl Shell {
                     v.quest_section = id;
                     match id {
                         "sky" => v.sky.update(cx, |s, cx| s.load(false, cx)),
+                        "epics" => v.guides.update(cx, |s, cx| s.load(cx)),
                         _ => v.questlines.update(cx, |s, cx| s.load(cx)),
                     }
                     cx.notify();
                 }))
         };
         // A picker only when there is something to pick between.
-        let both = crate::features::has("questlines") && crate::features::sky_tracked();
+        let label = |id: &str| match id {
+            "sky" => "Plane of Sky",
+            "epics" => "Epics",
+            _ => "Quest lines",
+        };
         v_flex()
             .size_full()
             .gap_2()
-            .when(both, |d| {
+            .when(sections.len() > 1, |d| {
                 d.child(
                     h_flex()
                         .gap_2()
-                        .child(pick("lines", "Quest lines", cx))
-                        .child(pick("sky", "Plane of Sky", cx)),
+                        .children(sections.iter().map(|&id| pick(id, label(id), cx))),
                 )
             })
             .child(div().flex_1().min_h_0().child(body))

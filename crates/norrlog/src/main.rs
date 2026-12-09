@@ -33,6 +33,7 @@ mod eqlogparser;
 mod forage;
 mod format;
 mod gina;
+mod guides;
 mod item_tip;
 mod loot;
 mod meter_export;

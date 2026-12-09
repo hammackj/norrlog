@@ -13,6 +13,29 @@ pub(super) struct SkyQuery {
     pub(super) refresh: Option<String>,
 }
 
+/// Progress on the step-by-step quest guides: the class epics and their
+/// like, with the player's own ticks. See `crate::guides` for where they
+/// come from.
+pub(super) async fn guides(State(s): State<AppState>) -> Response {
+    let ticks = crate::guides::ticks();
+    Json(s.engine.locked("engine").guides_ticked(&ticks)).into_response()
+}
+
+#[derive(Deserialize)]
+pub(super) struct GuideTick {
+    slug: String,
+    id: String,
+    on: bool,
+}
+
+/// Tick a guide's step by hand, or take the tick off.
+pub(super) async fn guide_tick(Json(t): Json<GuideTick>) -> Response {
+    match crate::guides::set_tick(&t.slug, &t.id, t.on) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => api_error(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
+    }
+}
+
 pub(super) async fn sky(State(s): State<AppState>, Query(q): Query<SkyQuery>) -> Response {
     let mut report = { s.engine.locked("engine").sky_report() };
     // History spans every log ever parsed; the tracker only knows this one.

@@ -126,6 +126,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/item-icon", get(item_icon))
         .route("/api/spell", get(spell_lookup))
         .route("/api/sky", get(sky).post(define_sky_quest))
+        .route("/api/guides", get(guides))
+        .route("/api/guides/tick", post(guide_tick))
         .route("/api/questlines", get(questlines))
         .route("/api/questlines/tick", post(questline_tick))
         .route("/api/questlines/here", get(questlines_here))
