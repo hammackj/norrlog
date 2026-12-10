@@ -28,9 +28,11 @@ pub(super) struct GuideTick {
     on: bool,
 }
 
-/// Tick a guide's step by hand, or take the tick off.
-pub(super) async fn guide_tick(Json(t): Json<GuideTick>) -> Response {
-    match crate::guides::set_tick(&t.slug, &t.id, t.on) {
+/// Tick a guide's step by hand, or take the tick off. A route's step is
+/// kept under the step it copies, as its own id changes with the route.
+pub(super) async fn guide_tick(State(s): State<AppState>, Json(t): Json<GuideTick>) -> Response {
+    let to = s.engine.locked("engine").guide_tick_target(&t.slug, &t.id);
+    match crate::guides::set_tick(&to.guide, &to.step, t.on) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => api_error(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
     }
