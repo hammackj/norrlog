@@ -705,7 +705,20 @@ impl DashboardView {
                         Tooltip::new("Void-Touched Potential earned from this raid this week")
                             .build(window, cx)
                     }),
+            )
+            .child(
+                div()
+                    .id("dash-vf-head")
+                    .w(px(40.))
+                    .flex()
+                    .justify_center()
+                    .child("VF")
+                    .tooltip(|window, cx| {
+                        Tooltip::new("Void Fragment of the Beyond earned from this raid this week")
+                            .build(window, cx)
+                    }),
             );
+        let f = &d.void_fragment;
 
         let icon = if v.this_week.is_empty() {
             None
@@ -771,6 +784,21 @@ impl DashboardView {
                     .when(icon.is_none(), |d| d.child(tag("VT", ACCENT)))
                     .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
             });
+            let frag = f
+                .this_week
+                .iter()
+                .find(|g| g.boss.as_deref() == Some(b.as_str()))
+                .map(|g| {
+                    let title: SharedString = format!(
+                        "Void Fragment of the Beyond earned here {}",
+                        when(Some(g.at))
+                    )
+                    .into();
+                    div()
+                        .id(SharedString::from(format!("dash-vf-{bi}")))
+                        .child(tag("VF", HEAL))
+                        .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+                });
             h_flex()
                 .gap(px(7.))
                 .child(
@@ -784,6 +812,7 @@ impl DashboardView {
                 )
                 .children(tds)
                 .child(h_flex().w(px(40.)).justify_center().children(badge))
+                .child(h_flex().w(px(40.)).justify_center().children(frag))
         });
 
         let now = now_log();
@@ -978,7 +1007,7 @@ fn lock_title(d: Option<&LockoutReport>) -> Div {
     let Some(d) = d else {
         return h_flex().child(title);
     };
-    let tip = (d.void_currency.cap > 0).then(|| void_tip(d));
+    let tip = (d.void_currency.cap > 0 || d.void_fragment.cap > 0).then(|| void_tip(d));
     h_flex()
         .gap_1()
         .items_baseline()
@@ -999,26 +1028,11 @@ fn lock_title(d: Option<&LockoutReport>) -> Div {
 
 /// ` — week of …`, as `lock-period` reads.
 fn period_line(d: &LockoutReport) -> String {
-    let v = &d.void_currency;
-    let void = if v.cap > 0 {
-        format!(
-            " · void-touched {}/{}{}{}",
-            v.earned_this_week,
-            v.cap,
-            if v.remaining > 0 {
-                format!(" ({} left)", v.remaining)
-            } else {
-                " (capped)".into()
-            },
-            if v.open_this_week.is_empty() {
-                String::new()
-            } else {
-                format!(", {} open", v.open_this_week.len())
-            }
-        )
-    } else {
-        String::new()
-    };
+    let void = format!(
+        "{}{}",
+        reward_line("void-touched", &d.void_currency),
+        reward_line("void fragments", &d.void_fragment)
+    );
     let week = when(Some(d.week_start));
     format!(
         " — week of {} · weekly {}/{}, daily {}/{} · {} kills this week, {} today{void}{}",
@@ -1037,8 +1051,43 @@ fn period_line(d: &LockoutReport) -> String {
     )
 }
 
+/// ` · <label> n/cap (k left), m open`, or nothing for a game without it.
+fn reward_line(label: &str, v: &norrlog_api::VoidCurrency) -> String {
+    if v.cap > 0 {
+        format!(
+            " · {label} {}/{}{}{}",
+            v.earned_this_week,
+            v.cap,
+            if v.remaining > 0 {
+                format!(" ({} left)", v.remaining)
+            } else {
+                " (capped)".into()
+            },
+            if v.open_this_week.is_empty() {
+                String::new()
+            } else {
+                format!(", {} open", v.open_this_week.len())
+            }
+        )
+    } else {
+        String::new()
+    }
+}
+
 fn void_tip(d: &LockoutReport) -> String {
-    let v = &d.void_currency;
+    let mut parts = Vec::new();
+    for (name, v) in [
+        ("Void-Touched Potential", &d.void_currency),
+        ("Void Fragment of the Beyond", &d.void_fragment),
+    ] {
+        if v.cap > 0 {
+            parts.push(reward_tip(name, v));
+        }
+    }
+    parts.join("\n\n")
+}
+
+fn reward_tip(name: &str, v: &norrlog_api::VoidCurrency) -> String {
     let paid: Vec<String> = v
         .this_week
         .iter()
@@ -1061,18 +1110,17 @@ fn void_tip(d: &LockoutReport) -> String {
             )
         })
         .collect();
-    let mut parts = Vec::new();
+    let mut parts = vec![format!(
+        "{name}: {}/{} this week, cap read off play rather than stated by the game.",
+        v.earned_this_week, v.cap
+    )];
     if !paid.is_empty() {
-        parts.push(format!("Earned this week:\n{}", paid.join("\n")));
+        parts.push(format!("Earned:\n{}", paid.join("\n")));
     }
     if !open.is_empty() {
         parts.push(format!("Still open:\n{}", open.join("\n")));
     }
-    parts.push(format!(
-        "Cap is {} a week, read off play rather than stated by the game.",
-        v.cap
-    ));
-    parts.join("\n\n")
+    parts.join("\n")
 }
 
 const SKY_NOTE: &str = "One bar per class: how many of that class's quests you have handed in, out of the quests \
