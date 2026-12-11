@@ -172,7 +172,8 @@ impl GuidesView {
     }
 
     fn render_step(&self, g: &Guide, s: &Step, cx: &mut Context<Self>) -> Div {
-        let done = s.state != "todo";
+        // Implied is not done: the log skipped it, and so may the player.
+        let done = matches!(s.state.as_str(), "seen" | "ticked");
         let current = g.current.as_deref() == Some(s.id.as_str());
         let colour = match s.state.as_str() {
             "seen" | "ticked" => OK,
@@ -199,7 +200,6 @@ impl GuidesView {
             .bg(match s.state.as_str() {
                 "seen" => wash(OK, 0.45),
                 "ticked" => wash(OK, 0.3),
-                "implied" => wash(OK, 0.12),
                 _ => hex(SUNKEN),
             })
             .text_xs()
@@ -226,7 +226,9 @@ impl GuidesView {
                     .unwrap_or_default()
             )),
             "ticked" => Some("ticked by hand".to_string()),
-            "implied" => Some("done before the log shows".to_string()),
+            "implied" => {
+                Some("not in the log, though a later step is: tick it if you did it".to_string())
+            }
             _ if s.by_hand => Some("the log cannot show this: tick it by hand".to_string()),
             _ => None,
         };
@@ -313,7 +315,7 @@ impl Render for GuidesView {
         let hide = self.hide_done;
         let mut parts: Vec<(String, Vec<&Step>)> = Vec::new();
         for s in &g.steps {
-            if hide && s.state != "todo" {
+            if hide && matches!(s.state.as_str(), "seen" | "ticked") {
                 continue;
             }
             match parts.last_mut() {
