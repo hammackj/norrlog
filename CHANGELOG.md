@@ -4,6 +4,41 @@
 
 - **`norrlogd --version`** (or `-V`) prints the version and exits, touching
   no config or history.
+- **Fights from earlier logs can be found again.** Encounters → Show →
+  "every log" lists every fight history.db keeps for the character, not
+  only the followed log's, through the new `/api/encounters/stored`.
+  Hovering a fight shows which logs hold it. Its detail opens when the
+  followed log is one of them.
+- **Exports match the list.** The .md and .csv exports now apply the zone,
+  build, tier, duration and time filters the list shows.
+- **Switching logs starts Search and Encounters over.** "Show older" no
+  longer pages the old log into the new one's results, and a fight left
+  open from the old log is closed.
+- **Marks that applied but did not save say so** beside the control
+  (Settings, the Dashboard meter and the fight meter), until a save works.
+- **A bad correction is refused.** A misspelled buff mark, role, class or
+  mercenary type now gets an error and leaves the existing mark as it was;
+  only an empty value clears it.
+- **Imported triggers with the same folder and name are both kept** (GINA
+  and EQLogParser). Before, the second replaced the first. The import
+  report now counts what was actually saved.
+- **Alerts stay muted when their preferences can't be read**, and the
+  reason shows beside the sound controls. Failed saves are reported, and
+  two windows saving at once no longer share a temporary file.
+- **A log that can't be opened is tried again**, waiting up to 30 s
+  between tries, instead of leaving the daemon running with nothing
+  reading. `/api/hello` says why in `log_error`.
+- **A stalled daemon can't hold up a restart.** Stopping it waits 5 s at
+  most, and a restart that fails says so instead of quietly reattaching to
+  the old daemon.
+- **History upgrades recover if they were interrupted.** A history.db
+  whose upgrade was cut off no longer runs without history on every start.
+  A fight or zone the startup repair removed no longer comes back when
+  another log is read.
+- **A `--log` path that isn't valid text** (Unix) no longer crashes
+  `norrlogd`.
+- **The README says what to back up.** It lists history.db (it holds class
+  levels entered by hand and the alert rules) and `eqlparser-gui/config.json`.
 
 ## 0.4.0 (2026-12-13)
 

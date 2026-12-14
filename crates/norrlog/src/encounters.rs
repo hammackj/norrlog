@@ -13,6 +13,7 @@ use crate::format::{dur, num, when};
 use crate::table::{self, Col, col, muted, tag};
 use crate::theme::px;
 use crate::theme::*;
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -22,6 +23,7 @@ use gpui_component::{Sizable, h_flex, v_flex};
 use norrlog_api::{
     EncounterBrief, EncounterDetail, EncounterPage, MobPage, MobRow, SessionDetail, SessionReply,
 };
+use serde::Deserialize;
 use std::time::Duration;
 
 /// Rows per page: the renderer's, and as much as is worth drawing at once.
@@ -41,6 +43,19 @@ const FIGHT_COLS: &[Col] = &[
     col("Your dmg", Some(70.), true),
     col("Total", Some(70.), true),
     col("Loot", Some(44.), true),
+];
+/// The stored list: what history.db keeps, which has no loot count but
+/// knows which logs hold each fight.
+const STORED_COLS: &[Col] = &[
+    col("Encounter", None, false),
+    col("Zone", Some(190.), false),
+    col("Build", Some(110.), false),
+    col("When", Some(132.), false),
+    col("Time", Some(60.), true),
+    col("Your DPS", Some(70.), true),
+    col("Your dmg", Some(70.), true),
+    col("Total", Some(70.), true),
+    col("Logs", Some(44.), true),
 ];
 const MOB_COLS: &[Col] = &[
     col("Mob", None, false),
@@ -63,9 +78,59 @@ const DIFFICULTIES: &[(Option<u8>, &str)] = &[
     (Some(4), "d4 Refined"),
 ];
 
+/// One fight as history.db keeps it, from `/api/encounters/stored`.
+#[derive(Debug, Clone, Deserialize)]
+struct StoredBrief {
+    start: i64,
+    title: String,
+    zone: String,
+    duration: i64,
+    your_damage: u64,
+    your_dps: f64,
+    total_damage: u64,
+    build: String,
+    difficulty: u8,
+    /// The logs that hold it.
+    sources: Vec<String>,
+    /// Set when the followed log holds it, so its detail can be opened.
+    id: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StoredPage {
+    total: usize,
+    encounters: Vec<StoredBrief>,
+}
+
+/// What the list shows: the followed log's fights, the same split by mob,
+/// or every fight stored from every log read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Show {
+    Fights,
+    Mobs,
+    Stored,
+}
+
+impl Show {
+    const ALL: [(Show, &'static str); 3] = [
+        (Show::Fights, "whole fights"),
+        (Show::Mobs, "each mob"),
+        (Show::Stored, "every log"),
+    ];
+
+    fn empty_rows(self) -> Rows {
+        match self {
+            Show::Fights => Rows::Fights(Vec::new()),
+            Show::Mobs => Rows::Mobs(Vec::new()),
+            Show::Stored => Rows::Stored(Vec::new()),
+        }
+    }
+}
+
 enum Rows {
     Fights(Vec<EncounterBrief>),
     Mobs(Vec<MobRow>),
+    Stored(Vec<StoredBrief>),
 }
 
 impl Rows {
@@ -73,6 +138,7 @@ impl Rows {
         match self {
             Rows::Fights(v) => v.len(),
             Rows::Mobs(v) => v.len(),
+            Rows::Stored(v) => v.len(),
         }
     }
 }
@@ -93,7 +159,7 @@ pub struct EncountersView {
     build: Entity<InputState>,
     min_dur: Entity<InputState>,
     difficulty: Option<u8>,
-    by_mob: bool,
+    show: Show,
     rows: Rows,
     total: usize,
     error: Option<String>,
@@ -147,7 +213,7 @@ impl EncountersView {
             build,
             min_dur,
             difficulty: None,
-            by_mob: false,
+            show: Show::Fights,
             rows: Rows::Fights(Vec::new()),
             total: 0,
             error: None,
@@ -183,11 +249,7 @@ impl EncountersView {
     fn forget_log(&mut self) {
         self.generation += 1;
         self.loading = None;
-        self.rows = if self.by_mob {
-            Rows::Mobs(Vec::new())
-        } else {
-            Rows::Fights(Vec::new())
-        };
+        self.rows = self.show.empty_rows();
         self.total = 0;
         self.error = None;
         self.last_closed = None;
@@ -233,8 +295,8 @@ impl EncountersView {
             "offset",
             if append { self.rows.len() } else { 0 }.to_string(),
         ));
-        let by_mob = self.by_mob;
-        if !append && !by_mob {
+        let show = self.show;
+        if !append && show == Show::Fights {
             let api = api.clone();
             cx.spawn(async move |this, cx| {
                 let got = api.get::<SessionReply>("/api/session".into()).await;
@@ -250,25 +312,30 @@ impl EncountersView {
         }
         let path = format!(
             "{}?{}",
-            if by_mob {
-                "/api/mobs"
-            } else {
-                "/api/encounters"
+            match show {
+                Show::Fights => "/api/encounters",
+                Show::Mobs => "/api/mobs",
+                Show::Stored => "/api/encounters/stored",
             },
             query(&q)
         );
         self.loading = Some(cx.spawn(async move |this, cx| {
-            let got: Result<(Rows, usize), String> = if by_mob {
-                api.get::<MobPage>(path)
+            let got: Result<(Rows, usize), String> = match show {
+                Show::Mobs => api
+                    .get::<MobPage>(path)
                     .await
-                    .map(|p| (Rows::Mobs(p.mobs), p.total))
-            } else {
-                api.get::<EncounterPage>(path)
+                    .map(|p| (Rows::Mobs(p.mobs), p.total)),
+                Show::Fights => api
+                    .get::<EncounterPage>(path)
                     .await
-                    .map(|p| (Rows::Fights(p.encounters), p.total))
+                    .map(|p| (Rows::Fights(p.encounters), p.total)),
+                Show::Stored => api
+                    .get::<StoredPage>(path)
+                    .await
+                    .map(|p| (Rows::Stored(p.encounters), p.total)),
             };
             let _ = this.update(cx, |v, cx| {
-                if v.generation != generation || v.by_mob != by_mob {
+                if v.generation != generation || v.show != show {
                     return;
                 }
                 match got {
@@ -278,6 +345,7 @@ impl EncountersView {
                         match (append, &mut v.rows, rows) {
                             (true, Rows::Fights(have), Rows::Fights(more)) => have.extend(more),
                             (true, Rows::Mobs(have), Rows::Mobs(more)) => have.extend(more),
+                            (true, Rows::Stored(have), Rows::Stored(more)) => have.extend(more),
                             (_, slot, rows) => *slot = rows,
                         }
                     }
@@ -285,11 +353,7 @@ impl EncountersView {
                     // right, and the button is still there to try again.
                     Err(e) if !append => {
                         v.error = Some(e);
-                        v.rows = if by_mob {
-                            Rows::Mobs(Vec::new())
-                        } else {
-                            Rows::Fights(Vec::new())
-                        };
+                        v.rows = show.empty_rows();
                         v.total = 0;
                     }
                     Err(_) => {}
@@ -434,31 +498,29 @@ impl EncountersView {
                 }
                 menu
             });
-        let by_mob = self.by_mob;
+        let cur_show = self.show;
         let w = this.clone();
         let split = Button::new("enc-split")
-            .label(if by_mob {
-                "Show: each mob"
-            } else {
-                "Show: whole fights"
+            .label(match cur_show {
+                Show::Fights => "Show: whole fights",
+                Show::Mobs => "Show: each mob",
+                Show::Stored => "Show: every log",
             })
             .small()
             .dropdown_menu(move |mut menu, _, _| {
-                for (mob, label) in [(false, "whole fights"), (true, "each mob")] {
+                for (show, label) in Show::ALL {
                     let w = w.clone();
-                    menu = menu.item(PopupMenuItem::new(label).checked(by_mob == mob).on_click(
-                        move |_, _, cx| {
-                            let _ = w.update(cx, |v, cx| {
-                                v.by_mob = mob;
-                                v.rows = if mob {
-                                    Rows::Mobs(Vec::new())
-                                } else {
-                                    Rows::Fights(Vec::new())
-                                };
-                                v.load(false, cx);
-                            });
-                        },
-                    ));
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(cur_show == show)
+                            .on_click(move |_, _, cx| {
+                                let _ = w.update(cx, |v, cx| {
+                                    v.show = show;
+                                    v.rows = show.empty_rows();
+                                    v.load(false, cx);
+                                });
+                            }),
+                    );
                 }
                 menu
             });
@@ -475,25 +537,34 @@ impl EncountersView {
             .child(difficulty)
             .child(input(&self.min_dur, 120.))
             .child(split)
-            .child(
-                Button::new("enc-md")
-                    .label("Export .md")
-                    .small()
-                    .ghost()
-                    .on_click(cx.listener(|v, _, _, cx| v.export(false, cx))),
-            )
-            .child(
-                Button::new("enc-csv")
-                    .label("Export .csv")
-                    .small()
-                    .ghost()
-                    .on_click(cx.listener(|v, _, _, cx| v.export(true, cx))),
-            )
+            // The export writes the followed log's fights, so it is offered
+            // only where that is what the list shows.
+            .when(self.show != Show::Stored, |d| {
+                d.child(
+                    Button::new("enc-md")
+                        .label("Export .md")
+                        .small()
+                        .ghost()
+                        .on_click(cx.listener(|v, _, _, cx| v.export(false, cx))),
+                )
+                .child(
+                    Button::new("enc-csv")
+                        .label("Export .csv")
+                        .small()
+                        .ghost()
+                        .on_click(cx.listener(|v, _, _, cx| v.export(true, cx))),
+                )
+            })
             .child(muted(self.count_text()))
     }
 
     fn count_text(&self) -> String {
-        count_text(self.rows.len(), self.total, self.by_mob, self.new_waiting)
+        count_text(
+            self.rows.len(),
+            self.total,
+            self.show == Show::Mobs,
+            self.new_waiting,
+        )
     }
 
     fn render_list(&self, cx: &mut Context<Self>) -> Div {
@@ -511,6 +582,13 @@ impl EncountersView {
                     .map(|m| self.mob_row(m, cx).into_any_element())
                     .collect(),
             ),
+            Rows::Stored(v) => (
+                STORED_COLS,
+                v.iter()
+                    .enumerate()
+                    .map(|(i, e)| self.stored_row(i, e, cx).into_any_element())
+                    .collect(),
+            ),
         };
         let mut t = v_flex()
             .rounded(px(8.))
@@ -522,10 +600,10 @@ impl EncountersView {
         if let Some(e) = &self.error {
             t = t.child(table::empty_row(e.clone()));
         } else if body.is_empty() {
-            t = t.child(table::empty_row(if self.by_mob {
-                "No matching mobs"
-            } else {
-                "No matching encounters"
+            t = t.child(table::empty_row(match self.show {
+                Show::Mobs => "No matching mobs",
+                Show::Fights => "No matching encounters",
+                Show::Stored => "No matching encounters stored",
             }));
         } else {
             if let (Rows::Fights(_), Some(sess)) = (&self.rows, &self.session) {
@@ -601,6 +679,56 @@ impl EncountersView {
         )
         .cursor_pointer()
         .on_click(cx.listener(move |v, _, _, cx| v.open(id, cx)))
+    }
+
+    /// A stored fight. One the followed log holds opens like any other;
+    /// the rest have only the summary the database keeps, and say which
+    /// log to follow for the detail.
+    fn stored_row(&self, i: usize, e: &StoredBrief, cx: &mut Context<Self>) -> Stateful<Div> {
+        let logs = stored_logs_text(&e.sources);
+        let name = div()
+            .id(SharedString::from(format!("enc-st-t-{i}")))
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(e.title.clone())
+            .tooltip({
+                let tip = match e.id {
+                    Some(_) => logs.clone(),
+                    None => format!("Only the summary is stored. {logs}"),
+                };
+                move |window, cx| Tooltip::new(tip.clone()).build(window, cx)
+            });
+        let zone = (!e.zone.is_empty()).then(|| e.zone.clone());
+        let row = table::row(
+            SharedString::from(format!("enc-st-{i}")),
+            STORED_COLS,
+            vec![
+                name.into_any_element(),
+                zone_cell(&zone, e.difficulty).into_any_element(),
+                muted(if e.build.is_empty() {
+                    "—".into()
+                } else {
+                    e.build.clone()
+                })
+                .into_any_element(),
+                muted(when(Some(e.start))).into_any_element(),
+                div().child(dur(e.duration as f64)).into_any_element(),
+                div().child(num(Some(e.your_dps))).into_any_element(),
+                div()
+                    .child(num(Some(e.your_damage as f64)))
+                    .into_any_element(),
+                muted(num(Some(e.total_damage as f64))).into_any_element(),
+                muted(e.sources.len().to_string()).into_any_element(),
+            ],
+        );
+        match e.id {
+            Some(id) => row
+                .cursor_pointer()
+                .on_click(cx.listener(move |v, _, _, cx| v.open(id, cx))),
+            None => row,
+        }
     }
 
     /// Every fight since the session began, as one row that opens like a
@@ -849,6 +977,20 @@ fn count_text(shown: usize, total: usize, by_mob: bool, waiting: bool) -> String
     s
 }
 
+/// What a stored row's tooltip says about the logs that hold it, by file
+/// name: a path says more about the machine than about the fight.
+fn stored_logs_text(sources: &[String]) -> String {
+    let names: Vec<&str> = sources
+        .iter()
+        .map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p))
+        .collect();
+    match names.as_slice() {
+        [] => "Stored before Norrlog kept which log a fight came from.".to_string(),
+        [one] => format!("From {one}."),
+        many => format!("From {}.", many.join(", ")),
+    }
+}
+
 /// The opponent a search matched, when it is not the one the fight is
 /// titled after. `needle` is lower-case.
 fn matched_opponent<'a>(title: &str, opponents: &'a [String], needle: &str) -> Option<&'a String> {
@@ -962,5 +1104,40 @@ mod tests {
         assert!(!on_screen(None, &f, asked_of_b, 3), "closed meanwhile");
         let failed = Some(Detail::Failed("gone".into()));
         assert!(!on_screen(failed.as_ref(), &f, asked_of_b, 3));
+    }
+
+    #[test]
+    fn a_stored_row_names_its_logs_by_file() {
+        use super::stored_logs_text;
+        assert_eq!(
+            stored_logs_text(&["/games/eq/Logs/eqlog_Test_test.txt".into()]),
+            "From eqlog_Test_test.txt."
+        );
+        assert_eq!(
+            stored_logs_text(&[
+                r"C:\EQ\Logs\eqlog_Test_a.txt".into(),
+                "eqlog_Test_b.txt".into()
+            ]),
+            "From eqlog_Test_a.txt, eqlog_Test_b.txt."
+        );
+        assert!(stored_logs_text(&[]).starts_with("Stored before"));
+    }
+
+    #[test]
+    fn the_stored_reply_reads_with_and_without_an_id() {
+        let page: super::StoredPage = serde_json::from_str(
+            r#"{"total":2,"offset":0,"encounters":[
+                {"start":10,"end":12,"title":"a rat","zone":"","duration":2,"your_damage":40,
+                 "your_dps":20.0,"total_damage":40,"kills":1,"deaths":0,"build":"",
+                 "difficulty":0,"sources":["a.txt"],"id":3},
+                {"start":5,"end":9,"title":"a bat","zone":"Unrest","duration":4,"your_damage":8,
+                 "your_dps":2.0,"total_damage":8,"kills":1,"deaths":0,"build":"WAR/DRU/BRD",
+                 "difficulty":2,"sources":[],"id":null}]}"#,
+        )
+        .unwrap();
+        assert_eq!(page.total, 2);
+        assert_eq!(page.encounters[0].id, Some(3));
+        assert_eq!(page.encounters[1].id, None);
+        assert_eq!(page.encounters[1].difficulty, 2);
     }
 }

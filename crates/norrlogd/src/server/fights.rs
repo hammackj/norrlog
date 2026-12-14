@@ -76,6 +76,29 @@ impl FightFilter {
     }
 }
 
+impl FightFilter {
+    /// The same filter over a fight as history.db keeps it. A stored fight
+    /// has no opponents, so the search matches its title alone, and its
+    /// build and tier are as they were worked out when it was stored.
+    pub(super) fn admits_stored(&self, e: &crate::store::StoredEncounter) -> bool {
+        let has = |hay: &str, needle: &Option<String>| {
+            needle
+                .as_deref()
+                .is_none_or(|n| hay.to_lowercase().contains(&n.to_lowercase()))
+        };
+        has(&e.title, &self.search)
+            && has(&e.zone, &self.zone)
+            && self.since.is_none_or(|t| e.end >= t)
+            && self.until.is_none_or(|t| e.start <= t)
+            && self.min_duration.is_none_or(|d| e.duration >= d)
+            && self.difficulty.is_none_or(|d| e.difficulty == d)
+            && self
+                .build
+                .as_deref()
+                .is_none_or(|want| build_matches(want, &e.build))
+    }
+}
+
 /// The instance tier from the zone's name; 0 for open world or unknown.
 fn difficulty_of(e: &norrlog_core::encounter::Encounter) -> u8 {
     e.zone

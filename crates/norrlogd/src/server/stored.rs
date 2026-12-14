@@ -10,55 +10,14 @@
 //! log is one of them, the id that `/api/encounters/{id}` answers to. A row
 //! with no id has no detail until its log is followed again.
 
-use super::fights::build_matches;
 use super::*;
-use crate::locks::Guarded;
-
-#[derive(Debug, Deserialize)]
-pub(super) struct StoredQuery {
-    limit: Option<usize>,
-    offset: Option<usize>,
-    /// Case-insensitive substring of the title.
-    search: Option<String>,
-    /// Case-insensitive substring of the zone.
-    zone: Option<String>,
-    /// Only fights that ended at or after this unix time.
-    since: Option<i64>,
-    /// Only fights that started at or before this unix time.
-    until: Option<i64>,
-    /// Only fights at least this many seconds long.
-    min_duration: Option<i64>,
-    /// Classes that fought it, in any order: "war/dru/brd".
-    build: Option<String>,
-    /// Instance tier, 0-4.
-    difficulty: Option<u8>,
-}
-
-impl StoredQuery {
-    fn keeps(&self, e: &crate::store::StoredEncounter) -> bool {
-        let has = |hay: &str, needle: &Option<String>| {
-            needle
-                .as_deref()
-                .is_none_or(|n| hay.to_lowercase().contains(&n.to_lowercase()))
-        };
-        has(&e.title, &self.search)
-            && has(&e.zone, &self.zone)
-            && self.since.is_none_or(|t| e.end >= t)
-            && self.until.is_none_or(|t| e.start <= t)
-            && self.min_duration.is_none_or(|d| e.duration >= d)
-            && self.difficulty.is_none_or(|d| e.difficulty == d)
-            && self
-                .build
-                .as_deref()
-                .is_none_or(|want| build_matches(want, &e.build))
-    }
-}
 
 /// `GET /api/encounters/stored`: the stored fights, newest first, filtered
 /// and paged like `/api/encounters`.
 pub(super) async fn stored_encounters(
     State(s): State<AppState>,
-    Query(q): Query<StoredQuery>,
+    Query(page): Query<Page>,
+    Query(filter): Query<FightFilter>,
 ) -> Response {
     let Some(store) = &s.store else {
         return (
@@ -82,10 +41,13 @@ pub(super) async fn stored_encounters(
                 .into_response()
         }
     };
-    let kept: Vec<_> = rows.into_iter().filter(|(e, _)| q.keeps(e)).collect();
+    let kept: Vec<_> = rows
+        .into_iter()
+        .filter(|(e, _)| filter.admits_stored(e))
+        .collect();
     let total = kept.len();
-    let offset = q.offset.unwrap_or(0);
-    let limit = q.limit.unwrap_or(100).min(1000);
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit.unwrap_or(100).min(1000);
     let page: Vec<_> = kept.into_iter().skip(offset).take(limit).collect();
 
     let engine = s.engine.locked("engine");
