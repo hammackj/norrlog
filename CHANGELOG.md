@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-14)
 
 - **`norrlogd --version`** (or `-V`) prints the version and exits, touching
   no config or history.
