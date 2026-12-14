@@ -5,7 +5,7 @@ use super::*;
 #[derive(Debug, Deserialize)]
 pub(super) struct MarkRequest {
     pub(super) name: String,
-    /// "aura", "permanent", or anything else to clear.
+    /// "aura" or "permanent"; `null` or absent clears it.
     pub(super) mark: Option<String>,
 }
 
@@ -21,10 +21,18 @@ pub(super) async fn get_marks(State(s): State<AppState>) -> Json<serde_json::Val
 
 /// Declare an effect an aura or permanent, or clear the declaration.
 pub(super) async fn set_mark(State(s): State<AppState>, Json(req): Json<MarkRequest>) -> Response {
+    // Only `null` clears: a misspelled mark taken as a removal once
+    // erased the one already saved and still answered 200.
     let mark = match req.mark.as_deref() {
+        None => None,
         Some("aura") => Some(norrlog_core::spell::BuffMark::Aura),
         Some("permanent") => Some(norrlog_core::spell::BuffMark::Permanent),
-        _ => None,
+        Some(other) => {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                format!("unknown mark {other:?}; expected \"aura\", \"permanent\" or null"),
+            )
+        }
     };
     let saved = s.engine.locked("engine").set_buff_mark(&req.name, mark);
     republish(&s);
@@ -74,7 +82,7 @@ pub(super) async fn get_actor_marks(State(s): State<AppState>) -> Json<serde_jso
 #[derive(Debug, Deserialize)]
 pub(super) struct ActorMarkRequest {
     pub(super) name: String,
-    /// "player", "mercenary" or "pet"; absent or anything else clears it.
+    /// "player", "mercenary" or "pet"; `null` or absent clears it.
     pub(super) role: Option<String>,
     /// Whose mercenary or pet.
     pub(super) owner: Option<String>,
@@ -86,7 +94,7 @@ pub(super) struct ActorMarkRequest {
 #[derive(Debug, Deserialize)]
 pub(super) struct ActorClassRequest {
     pub(super) name: String,
-    /// "Rogue", "Shadow Knight", "ROG"; absent or unknown clears it.
+    /// "Rogue", "Shadow Knight", "ROG"; `null` or absent clears it.
     pub(super) class: Option<String>,
 }
 
@@ -95,10 +103,17 @@ pub(super) async fn set_actor_class(
     State(s): State<AppState>,
     Json(req): Json<ActorClassRequest>,
 ) -> Response {
-    let class = req
-        .class
-        .as_deref()
-        .and_then(norrlog_core::class::parse_class_name);
+    // Only `null` clears, as for buff marks: an unknown class is refused
+    // before anything changes.
+    let class = match req.class.as_deref() {
+        None => None,
+        Some(raw) => match norrlog_core::class::parse_class_name(raw) {
+            Some(c) => Some(c),
+            None => {
+                return api_error(StatusCode::BAD_REQUEST, format!("unknown class {raw:?}"));
+            }
+        },
+    };
     let saved = s.engine.locked("engine").set_actor_class(&req.name, class);
     republish(&s);
     saved_or_not(saved)
@@ -109,25 +124,42 @@ pub(super) async fn set_actor_mark(
     State(s): State<AppState>,
     Json(req): Json<ActorMarkRequest>,
 ) -> Response {
-    let mark = req
-        .role
-        .as_deref()
-        .and_then(norrlog_core::roster::Role::parse)
-        .map(|role| crate::engine::ActorMark {
-            role,
-            owner: match role {
-                norrlog_core::roster::Role::Player => None,
-                _ => req.owner.clone().filter(|o| !o.trim().is_empty()),
-            },
-            merc_type: match role {
-                norrlog_core::roster::Role::Mercenary => req
-                    .merc_type
-                    .as_deref()
-                    .map(str::to_lowercase)
-                    .filter(|t| norrlog_api::MERC_TYPES.iter().any(|(v, ..)| v == t)),
-                _ => None,
-            },
-        });
+    // Only `null` clears, as for buff marks: an unknown role or job is
+    // refused before anything changes.
+    let role = match req.role.as_deref() {
+        None => None,
+        Some(raw) => {
+            match norrlog_core::roster::Role::parse(raw) {
+                Some(r) => Some(r),
+                None => {
+                    return api_error(
+                    StatusCode::BAD_REQUEST,
+                    format!("unknown role {raw:?}; expected \"player\", \"mercenary\", \"pet\" or null"),
+                );
+                }
+            }
+        }
+    };
+    let merc_type = req.merc_type.as_deref().map(str::to_lowercase);
+    if let Some(t) = &merc_type {
+        if !norrlog_api::MERC_TYPES.iter().any(|(v, ..)| v == t) {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                format!("unknown mercenary type {t:?}"),
+            );
+        }
+    }
+    let mark = role.map(|role| crate::engine::ActorMark {
+        role,
+        owner: match role {
+            norrlog_core::roster::Role::Player => None,
+            _ => req.owner.clone().filter(|o| !o.trim().is_empty()),
+        },
+        merc_type: match role {
+            norrlog_core::roster::Role::Mercenary => merc_type.clone(),
+            _ => None,
+        },
+    });
     let saved = s.engine.locked("engine").set_actor_mark(&req.name, mark);
     republish(&s);
     saved_or_not(saved)

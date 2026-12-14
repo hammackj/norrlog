@@ -481,6 +481,8 @@ type QueryMap = HashMap<String, String>;
 #[cfg(test)]
 mod fights_tests;
 #[cfg(test)]
+mod marks_tests;
+#[cfg(test)]
 mod stored_tests;
 #[cfg(test)]
 pub(crate) mod tests;
