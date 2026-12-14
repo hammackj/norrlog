@@ -45,14 +45,6 @@ shown when an effect lands and expires), so the parser works backwards from
 "Your feet move faster." to the actual spell and computes its duration for your
 current level.
 
-**Loot and drops.** Every item seen on a corpse — taken *or* left — with its
-source mob, zone and quantity, aggregated into drop tallies, plus coin from
-corpses. In live EverQuest the left ones matter in a way they do not in
-Legends: there is no auto-sell, so most of what drops is simply walked past.
-Across the live sample logs 36 items were left against 42 taken, and building
-the tables on pickups alone described what the player fancied carrying rather
-than what the creatures dropped.
-
 **Class detection.** EverQuest Legends characters hold three classes at once,
 and the combination changes over a character's life. Classes are inferred from
 the spellbook — the game's own data records which of the 16 classes may cast
@@ -83,18 +75,6 @@ than shipped, so there is nothing to download, and anything can also be spoken
 aloud. Nothing fires while the backlog is being read, so starting the app is
 silent no matter what is in the log.
 
-## The record
-
-Two readings of a log happen at once. The **live** one is what every panel
-shows: encounters, buffs, what is happening now. The **record** is what the
-in-app pages are built from — who else was in the zone, what a creature
-considered at, which faction a kill moved, how high a skill has climbed, where
-a marker was written down, where a corpse fell.
-
-Both come out of the same parse. The record's collectors live in
-`norrlog_core::collect` (in norrlog-engine) and are driven from
-`Engine::push_entry`, so a rule about how to read a line exists once.
-
 ## API
 
 | Endpoint | Purpose |
@@ -102,14 +82,9 @@ Both come out of the same parse. The record's collectors live in
 | `GET /api/snapshot` | Current state: encounter, meter, buffs, classes, totals |
 | `GET /api/encounters` | History — `?search=`, `?zone=`, `?since=`, `?until=`, `?min_duration=`, `?limit=`, `?offset=` |
 | `GET /api/encounters/:id` | Full breakdown for one fight |
-| `GET /api/loot` | Aggregated loot |
-| `GET /api/missions` | Missions' replay timers: those still running (soonest first) and those run out within a day |
 | `GET /api/hello` | Who this daemon is, what it follows, and its API version |
-| `WS /api/events` | Typed live events: pickups, zoning, screenshots, inventory dumps |
-| `GET /api/pickups` · `/api/bags` | What you picked up (`?since=`), and what your inventory dumps hold |
+| `WS /api/events` | Typed live events: zoning |
 | `GET /api/panels` · `PUT`/`DELETE /api/panels/{id}` | Panels other apps put up for the overlay |
-| `GET /api/items` | Item database: recipes, drop sources, prices, combine counts |
-| `GET /api/drops` | What dropped from what, with the kills behind each count |
 | `GET /api/classes` | Detected classes with evidence |
 | `GET /api/session` | Every fight of the session as one meter — `?scope=zone` for the current zone |
 | `GET /api/alerts` · `POST` | Alert rules; `POST /api/alerts/delete` removes one |
@@ -136,9 +111,6 @@ crates/norrlog-core/    parsing, encounters, spells, class inference
   src/encounter.rs          segmentation + combat aggregation
   src/spell.rs              spell database, duration formulas, buff resolver
   src/class.rs              class inference
-  src/tradeskill.rs         combines, skill-ups, component use, recipe costs
-  src/recipe.rs             recipe book: what a combine makes, and from what
-  assets/recipe-tools.json  the tools a combine hands back
 crates/norrlog-engine/    the engine: every tracker wired together, one Engine per log
 crates/norrlog-api/       the API's types, shared by the daemon and its clients
 ```
@@ -166,83 +138,6 @@ The resolver scores candidates using the preceding cast line, then the
 character's known repertoire from memorised spells, then rank equivalence.
 On a real 595k-line log this identifies **93% of landings confidently**; the
 rest are flagged with a `?` in both UIs rather than presented as fact.
-
-**A combine never names its tradeskill.** The client writes only the outcome, so
-attribution comes from the skill-up beside it — which it prints *before* a
-success and *after* a failure, so both orders are read. The `Consumed` lines
-follow the same asymmetry, and are attributed the same way. What is left is the
-recipe that never skills you up at all, which no reading of the log can reach;
-those come from a recipe book of recipes seen in the game. The daemon reads every
-book in `<config>/recipe-books/<game>/` (a book added counts from the next
-start). EQTraders' listings are not read. The build
-does carry the list of
-**tools**, because a combine hands its tools back and the client announces that
-with the same line it uses for the thing you made — on one character's log that
-was 113 combines that never happened.
-
-**Everything recorded is tagged with its game.** EverQuest and EverQuest
-Legends share a client and a log format, so two logs are indistinguishable line
-by line — which is exactly why the tag cannot be inferred later. It comes from
-the install being followed, or from `--game eq|eql`, and is left `unknown`
-rather than guessed when neither answers. Drop observations are keyed on it, so
-totals are never pooled across the two games.
-
-**Where an item comes from is recorded both ways.** A loot line names the
-corpse; a purchase line names the merchant, and the zone you were standing in
-when you bought it is where that merchant is. Vendors are kept apart rather
-than blended into one price, because the same reagent costs different amounts
-from different merchants and at different factions — and "which zone was that
-vendor in" is the question a single average cannot answer.
-
-Both are written to the history database keyed by the log they came from, so
-they outlive it: re-reading a log replaces its own rows, a second log adds its
-own, and quantities sum across every character on file. `GET /api/items`
-serves the accumulated picture rather than only what the log currently open
-happens to contain.
-
-**A drop count is not a drop rate.** A loot line names the corpse, which is
-solid evidence a creature dropped something; the denominator is not. Kills are
-counted whether or not the corpse was looted, so sightings over kills is a
-floor. Both numbers are stored and no rate is published — a consumer that
-wants one has to say what it is dividing.
-
-Where the app does divide, it shows **sightings per kill**, not a percentage,
-and the figure can exceed 1. The client writes one line per slot on a corpse,
-so a creature that drops two of an item states it twice and one kill yields
-two sightings — a real goblin bloodtracer left two Tiny Glowing Skulls three
-seconds apart. That is not a fault to correct: two per kill is what happened,
-and it is the more useful number. It would be a probability only for items
-that never occupy two slots at once, and nothing in the log says which those
-are.
-
-**Recipe costs are a floor, never a total.** Only components drawn from the
-depot are announced; anything taken from inventory is consumed silently, and
-nothing distinguishes a complete observation from a partial one. Every row
-carries how many of that recipe's combines revealed anything, and a component
-that was never bought is named rather than priced at a guess.
-
-A recipe worked out of your bags announces *nothing*, however many times you run
-it — 356 combines of one alchemy recipe on a real log, not a single `Consumed`
-line. Where the recipe book knows exactly one way to make that item, the price
-is taken from the book's components instead and the row is marked **from the
-recipe**: complete as to what a combine takes, but resting on the assumption
-that this is the recipe you used. Where the book lists several ways (twenty-one,
-for a brick of ore) no price is claimed, because picking one would be inventing
-evidence rather than recovering it.
-
-**Live EverQuest auto-sells nothing.** Legends sells junk for you as you loot it
-and says so in the loot line; EverQuest does not, and across every live sample
-log that wording never appears. On a live log the "what happened to it" column
-is mostly empty, and the interesting fact about an item is whether it was
-picked up at all.
-
-**What a tradeskill cost to raise counts attempts, not successes.** A failed
-combine eats its components exactly like one that worked, and on a skill being
-pushed most attempts fail. In EverQuest Legends that is the whole bill. In
-classic EverQuest the **Salvage** AA returns some of a failed combine's
-components at random, and no log line announces a salvage — so there the same
-arithmetic is an upper bound, and the app says which of the two you are looking
-at rather than quietly meaning one of them.
 
 **Timestamps carry no timezone.** EverQuest writes local time with no offset, so
 timestamps are parsed as UTC and compared within that domain. Every use is a

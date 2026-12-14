@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Norrlog is a combat parser now.** Everything that was not about
+  fighting is removed: the Loot, Experience, Tradeskills, Forage, Bestiary,
+  Achievements and Tells tabs; the Dashboard's lockout and mission cards;
+  the Character page's coin; the raid-history export in Settings; the XP and
+  motes overlay panels (in the app and the OBS overlay); and with them
+  `/api/loot`, `/api/loot/item`, `/api/coin`, `/api/experience`,
+  `/api/lockouts`, `/api/missions`, `/api/tradeskills`, `/api/forage`,
+  `/api/items`, `/api/drops`, `/api/bestiary`, `/api/history`,
+  `/api/export`, `/api/tells`, `/api/aa`, `/api/achievements`,
+  `/api/xp-bar`, `/api/pickups` and `/api/bags`. The daemon no longer reads
+  inventory dumps or recipe books, and `--shots` is accepted and ignored.
+  The history keeps fights, stated class levels and alerts; the other tables
+  an older history.db holds are left as they are and no longer read.
+  Fights, meters, charts and exports, healing and tanking, class panels and
+  timers, alerts, triggers and sounds are unchanged.
 - **Quest tracking is gone.** The Quest Tracker tab (quest lines, Plane of
   Sky, Epics), the Character page's task list, the Dashboard's Plane of Sky
   bars and the overlay's Sky and quest-item panels are removed, with

@@ -6,9 +6,9 @@
 
 A log parser, DPS meter and stream overlay for **EverQuest** and **EverQuest
 Legends**. It reads the log file the game writes as you play and turns it into
-fights, damage and healing meters, buff timers, loot and drop tables,
-experience, tradeskills and class levels, live and across every session you
-have logged.
+fights, damage, healing and tanking meters, buff and ability timers and
+alerts, live and across every session you have logged. It is a combat parser
+and nothing else.
 
 It is two programs: **norrlogd**, a small daemon that follows the log and keeps
 the history, and **Norrlog**, the desktop app that shows it. The app starts the
@@ -25,11 +25,6 @@ overlay.
   for its timeline.
 - **Live meters.** For the current fight, the whole session or the zone.
 - **Buff timers.** Real durations from the game's own spell file, not guesses.
-- **Loot and drops.** What dropped from what, taken or left on the corpse, with
-  the kills behind every count. A count over kills is shown as "seen per kill",
-  never passed off as a drop rate.
-- **Experience and levels.** Per class, per zone, and alternate advancement.
-- **Tradeskills.** Combines, skill-ups, what each recipe cost to raise.
 - **Classes.** Read from what the game states (`/who`, the class channel) and
   from the spells you cast.
 - **Class modules.** For a Monk, Bard, Rogue or Shaman, the Dashboard and
@@ -38,11 +33,9 @@ overlay.
   lines), and a panel of the class's own (a bard's melody, a rogue's
   backstab share, a shaman's slows and dots). Each comes with preset alerts,
   added from Settings › Class modules.
-- A **mission tracker** on the Dashboard: each mission on a replay timer, with when it can be done again.
-- An **Achievements** tab: the game's `/outputfile achievements` dump by category (Slayer, Hunter, Events, Raids and the rest), with named kills from the log since the dump ticked on top.
 - **Fight detail.** Each fight's breakdown per ability, who cast what, the
   hits that landed before you died, and a one-line parse to paste into chat.
-- **Tells and alerts.** A tell log, and alerts built from any line: a sound,
+- **Alerts.** Alerts built from any line: a sound,
   speech, a banner on the overlay, and optionally a countdown there. The OBS
   overlay shows the banners and countdowns too (`alerts=0` hides them). GINA
   triggers import from a `.gtp` package or GINA's XML, EQLogParser triggers
@@ -68,8 +61,6 @@ chosen per log from the install path (or `--game eq|eql`):
 | Level cap | 50 | 130 |
 | An unplayed class | level 10 | unknown until something states it |
 | Where the class comes from | `/who`, spell sets, the spellbook | `/who`, the auto-joined class chat channel, the spellbook |
-| Lockouts, motes | yes | no (the panels are hidden) |
-| Auto-sell on loot | yes | no — most drops are left on the corpse, and counted as seen |
 
 The spell file differs too (174 fields against 166), which the loader tells
 apart by shape. Live EverQuest support began as a fork, eqparser, and was
