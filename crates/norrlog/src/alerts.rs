@@ -125,9 +125,11 @@ impl Prefs {
         crate::config::config_home().map(|d| d.join("norrlog/alerts.json"))
     }
 
-    fn load() -> Self {
+    /// The saved preferences, and why they could not be read if they
+    /// could not.
+    fn load() -> (Self, Option<String>) {
         let Some(p) = Self::path() else {
-            return Prefs::default();
+            return (Prefs::default(), None);
         };
         Self::load_from(&p, crate::config::path().as_deref())
     }
@@ -136,56 +138,83 @@ impl Prefs {
     /// `alertMute` and `alertVolume`, saved as this app's own, so an install
     /// that was muted does not start ringing after the move.
     ///
-    /// A file that is there but unreadable is not "no preference": the
-    /// Electron values are used if there are any, and otherwise alerts stay
-    /// silent, and the file is left for the user to see rather than
-    /// overwritten.
-    fn load_from(path: &std::path::Path, legacy: Option<&std::path::Path>) -> Self {
-        let old = || -> Option<Prefs> {
-            let v: serde_json::Value =
-                serde_json::from_slice(&std::fs::read(legacy?).ok()?).ok()?;
-            let mute = v.get("alertMute").and_then(serde_json::Value::as_bool);
-            let volume = v.get("alertVolume").and_then(serde_json::Value::as_f64);
-            if mute.is_none() && volume.is_none() {
-                return None;
-            }
-            let d = Prefs::default();
-            Some(Prefs {
-                mute: mute.unwrap_or(d.mute),
-                volume: volume.map_or(d.volume, |v| v.clamp(0., 100.).round() as u32),
-            })
+    /// Only a missing file is "no preference yet". A file that is there but
+    /// unreadable, or that cannot be read at all, may have been muted, so
+    /// alerts stay silent and the Electron values are not consulted; the
+    /// file is left for the user to see rather than overwritten, and why is
+    /// returned to show.
+    fn load_from(
+        path: &std::path::Path,
+        legacy: Option<&std::path::Path>,
+    ) -> (Self, Option<String>) {
+        let silent = Prefs {
+            mute: true,
+            ..Prefs::default()
+        };
+        let unreadable = |e: &dyn std::fmt::Display| {
+            let why = format!(
+                "{} is unreadable ({e}); alerts are silent until it is fixed or removed",
+                path.display()
+            );
+            eprintln!("[norrlog] {why}");
+            (silent, Some(why))
         };
         match std::fs::read(path) {
-            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
-                eprintln!("[norrlog] {} is unreadable ({e}); alerts are silent until it is fixed or removed", path.display());
-                old().unwrap_or(Prefs { mute: true, ..Prefs::default() })
-            }),
-            Err(_) => match old() {
-                Some(p) => {
-                    p.save_to(path);
-                    p
-                }
-                None => Prefs::default(),
+            Ok(b) => match serde_json::from_slice(&b) {
+                Ok(p) => (p, None),
+                Err(e) => unreadable(&e),
             },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let Some(p) = Self::legacy(legacy) else {
+                    return (Prefs::default(), None);
+                };
+                let failed = p.save_to(path).err().map(|e| {
+                    format!(
+                        "the alert volume and mute could not be saved to {} ({e})",
+                        path.display()
+                    )
+                });
+                (p, failed)
+            }
+            Err(e) => unreadable(&e),
         }
     }
 
-    fn save(&self) {
-        if let Some(p) = Self::path() {
-            self.save_to(&p);
+    /// The Electron app's mute and volume, if it saved either.
+    fn legacy(legacy: Option<&std::path::Path>) -> Option<Prefs> {
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(legacy?).ok()?).ok()?;
+        let mute = v.get("alertMute").and_then(serde_json::Value::as_bool);
+        let volume = v.get("alertVolume").and_then(serde_json::Value::as_f64);
+        if mute.is_none() && volume.is_none() {
+            return None;
         }
+        let d = Prefs::default();
+        Some(Prefs {
+            mute: mute.unwrap_or(d.mute),
+            volume: volume.map_or(d.volume, |v| v.clamp(0., 100.).round() as u32),
+        })
     }
 
-    fn save_to(&self, p: &std::path::Path) {
+    /// Save, and say why not if the save failed.
+    fn save(&self) -> Option<String> {
+        let p = Self::path()?;
+        self.save_to(&p).err().map(|e| {
+            format!(
+                "the alert volume and mute were not saved to {} ({e})",
+                p.display()
+            )
+        })
+    }
+
+    /// Written through [`crate::config::replace_file`]: each save stages
+    /// its own file, so two windows saving at once cannot rename each
+    /// other's half-written bytes into place.
+    fn save_to(&self, p: &std::path::Path) -> std::io::Result<()> {
         if let Some(d) = p.parent() {
-            let _ = std::fs::create_dir_all(d);
+            std::fs::create_dir_all(d)?;
         }
-        let tmp = p.with_extension("json.tmp");
-        if let Ok(b) = serde_json::to_vec_pretty(self)
-            && std::fs::write(&tmp, b).is_ok()
-        {
-            let _ = std::fs::rename(&tmp, p);
-        }
+        let b = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
+        crate::config::replace_file(p, &b)
     }
 
     /// The playing gain: nothing when muted.
@@ -225,6 +254,9 @@ pub struct AlertsView {
     speak: bool,
     inputs: Inputs,
     prefs: Prefs,
+    /// Why the mute and volume could not be read or saved, kept apart from
+    /// the status line, which every list reload rewrites.
+    prefs_error: Option<String>,
     volume: Entity<SliderState>,
     /// Newest first; this session only.
     fires: Vec<AlertFire>,
@@ -265,7 +297,7 @@ fn input(
 
 impl AlertsView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let prefs = Prefs::load();
+        let (prefs, prefs_error) = Prefs::load();
         let volume = cx.new(|_| {
             SliderState::new()
                 .min(0.)
@@ -278,7 +310,7 @@ impl AlertsView {
             cx.subscribe(&volume, |v: &mut Self, _, ev: &SliderEvent, cx| {
                 if let SliderEvent::Release(val) = ev {
                     v.prefs.volume = val.start().round().clamp(0., 100.) as u32;
-                    v.prefs.save();
+                    v.prefs_error = v.prefs.save();
                     cx.notify();
                 }
             }),
@@ -317,6 +349,7 @@ impl AlertsView {
             speak: false,
             inputs,
             prefs,
+            prefs_error,
             volume,
             fires: Vec::new(),
             cursors: Cursors::default(),
@@ -905,7 +938,7 @@ impl Render for AlertsView {
                     .checked(self.prefs.mute)
                     .on_click(cx.listener(|v, checked: &bool, _, cx| {
                         v.prefs.mute = *checked;
-                        v.prefs.save();
+                        v.prefs_error = v.prefs.save();
                         cx.notify();
                     })),
             )
@@ -932,6 +965,7 @@ impl Render for AlertsView {
                     .tooltip("Every alert as a GINA package (.gtp), to share")
                     .on_click(cx.listener(|v, _, window, cx| v.export_gina(window, cx))),
             )
+            .when_some(self.prefs_error.clone(), |el, e| el.child(dim(e)))
             .child(dim(self.status.clone()));
         let toolbar = v_flex().gap_2().child(toolbar).when_some(
             self.imported.as_ref(),
@@ -1564,7 +1598,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let (new, old) = (d.join("alerts.json"), d.join("config.json"));
-        let load = || Prefs::load_from(&new, Some(&old));
+        let load = || Prefs::load_from(&new, Some(&old)).0;
 
         assert!(
             !load().mute && load().volume == 70,
@@ -1592,6 +1626,82 @@ mod tests {
             "{not json",
             "and is not overwritten"
         );
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// Only a missing file is "no preference yet". Any other read error
+    /// leaves alerts silent and says why, whatever the Electron app had,
+    /// and the file is not replaced.
+    #[test]
+    fn an_unreadable_prefs_file_stays_silent_and_is_reported() {
+        use super::Prefs;
+        let d = std::env::temp_dir().join(format!("norrlog-prefs-err-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let old = d.join("config.json");
+        std::fs::write(&old, r#"{"alertMute":false,"alertVolume":90}"#).unwrap();
+
+        // A directory where the file should be: a read error that is not
+        // NotFound, on every platform and for every user.
+        let dir = d.join("alerts.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (p, err) = Prefs::load_from(&dir, Some(&old));
+        assert!(p.mute, "a read error is not permission to ring");
+        assert!(err.is_some(), "and is reported");
+        assert!(dir.is_dir(), "nothing was written over it");
+
+        let bad = d.join("bad.json");
+        std::fs::write(&bad, "{not json").unwrap();
+        let (p, err) = Prefs::load_from(&bad, Some(&old));
+        assert!(
+            p.mute,
+            "the legacy unmute does not replace a muted, unreadable file"
+        );
+        assert!(err.is_some());
+
+        // A write that cannot land is an error, not silence.
+        let (p, _) = Prefs::load_from(&d.join("missing.json"), None);
+        assert!(p.save_to(&dir).is_err(), "a directory in the way");
+        let parent_is_file = d.join("config.json").join("alerts.json");
+        assert!(
+            p.save_to(&parent_is_file).is_err(),
+            "a file where the folder goes"
+        );
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// Several windows saving at once each stage their own file, so no
+    /// save renames another's half-written bytes into place.
+    #[test]
+    fn overlapping_saves_leave_a_whole_file() {
+        use super::Prefs;
+        let d = std::env::temp_dir().join(format!("norrlog-prefs-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let path = d.join("alerts.json");
+        std::thread::scope(|s| {
+            for i in 0..8u32 {
+                let path = &path;
+                s.spawn(move || {
+                    for _ in 0..50 {
+                        let p = Prefs {
+                            mute: i % 2 == 0,
+                            volume: i * 10,
+                        };
+                        p.save_to(path).unwrap();
+                    }
+                });
+            }
+        });
+        let (p, err) = Prefs::load_from(&path, None);
+        assert!(err.is_none(), "the file parses");
+        assert_eq!(p.mute, p.volume % 20 == 0, "and is one writer's whole save");
+        let left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name() != "alerts.json")
+            .collect();
+        assert!(left.is_empty(), "no staging files left behind");
         std::fs::remove_dir_all(&d).ok();
     }
 
