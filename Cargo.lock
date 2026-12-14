@@ -4191,7 +4191,7 @@ dependencies = [
 [[package]]
 name = "norrlog-api"
 version = "0.3.1"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#d67b8237d0f6420a421ff5a325bda76758f4488e"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#0883629f2de5a4fb64c9565be607bf72c4a265f3"
 dependencies = [
  "libc",
  "norrlog-core",
@@ -4216,20 +4216,18 @@ dependencies = [
 [[package]]
 name = "norrlog-core"
 version = "0.3.1"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#d67b8237d0f6420a421ff5a325bda76758f4488e"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#0883629f2de5a4fb64c9565be607bf72c4a265f3"
 dependencies = [
  "anyhow",
- "flate2",
  "regex",
  "serde",
  "serde_json",
- "sha2 0.10.9",
 ]
 
 [[package]]
 name = "norrlog-engine"
 version = "0.3.1"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#d67b8237d0f6420a421ff5a325bda76758f4488e"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#0883629f2de5a4fb64c9565be607bf72c4a265f3"
 dependencies = [
  "anyhow",
  "norrlog-api",
