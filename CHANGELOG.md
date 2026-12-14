@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Opening Norrlog no longer re-reads a long log for minutes.** Reading a
+  log from the top slowed down as it went when the log never stated a
+  class (no `/who`, class channel or spell set in the last day): a 460 MB
+  Legends log took over ten minutes, so closing the app before it finished
+  meant starting over next time. The same log now reads in about 20 s
+  (engine).
+- **A new release keeps the startup checkpoint** when it changes nothing
+  about how lines are read. A version bump alone used to throw it away, so
+  the first start after every update read the whole log again.
+
 ## 0.5.0 (2026-12-14)
 
 - **`norrlogd --version`** (or `-V`) prints the version and exits, touching

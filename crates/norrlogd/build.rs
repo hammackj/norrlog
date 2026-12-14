@@ -26,13 +26,13 @@ const NOT_ENGINE: &[&str] = &[
     "catchup.rs",
 ];
 
-/// A fingerprint of norrlogd's engine-facing side and the locked dependency
-/// versions. The engine's own crates fingerprint themselves
-/// (`norrlog_engine::FINGERPRINT`, which holds however they were fetched,
-/// a local checkout included), and the checkpoint key combines the two. A
-/// checkpoint is used only by a build with the same key, so a build that
-/// changes none of it (the app, the server, the collector) keeps the last
-/// one.
+/// A fingerprint of norrlogd's engine-facing side and the locked versions of
+/// everything else it is built with (see [`others_locked`]). The engine's
+/// own crates fingerprint themselves (`norrlog_engine::FINGERPRINT`, which
+/// holds however they were fetched, a local checkout included), and the
+/// checkpoint key combines the two. A checkpoint is used only by a build
+/// with the same key, so a build that changes none of it (the app, the
+/// server, a release that only bumps the version) keeps the last one.
 fn engine_hash() -> u64 {
     let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
     let mut files = Vec::new();
@@ -47,7 +47,6 @@ fn engine_hash() -> u64 {
         }
     }
     println!("cargo:rerun-if-changed=../../Cargo.lock");
-    files.push(root.join("Cargo.lock"));
     files.sort();
     // FNV-1a over each file's path (from the root) and contents.
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -68,5 +67,28 @@ fn engine_hash() -> u64 {
         eat(&std::fs::read(f).unwrap_or_default());
         eat(&[0]);
     }
+    eat(b"Cargo.lock\0");
+    let lock = std::fs::read_to_string(root.join("Cargo.lock")).unwrap_or_default();
+    eat(others_locked(&lock).as_bytes());
     h
+}
+
+/// The lock file without this project's own packages: Norrlog's crates and
+/// the engine's. Their versions and the engine's commit change with every
+/// release, and say nothing about what a line means: the engine's code is
+/// fingerprinted on its own (`norrlog_engine::FINGERPRINT`), and norrlogd's
+/// above. Every other dependency counts as locked.
+fn others_locked(lock: &str) -> String {
+    let mut out = String::new();
+    for block in lock.split("\n[[package]]\n").skip(1) {
+        let ours = block
+            .lines()
+            .find_map(|l| l.strip_prefix("name = \""))
+            .is_some_and(|n| n.starts_with("norrlog"));
+        if !ours {
+            out.push_str(block);
+            out.push('\n');
+        }
+    }
+    out
 }
