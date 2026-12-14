@@ -4,7 +4,7 @@
 //! `config`). A change to something the daemon reads only at
 //! startup restarts it through the daemon thread, which stops the old one
 //! on the old port, whoever started it, and attaches to or starts the new
-//! one; every other app attached, the collector among them, reconnects.
+//! one; every other app attached reconnects.
 //!
 //! `/api/logs` and `/api/history` are fetched on every attach and on every
 //! visit to the tab, `/api/logs/status` on every visit only. The daemon's
@@ -46,13 +46,6 @@ const SINCE: &[(&str, &str)] = &[
     ("2h", "Last 2 hours"),
 ];
 
-/// `#cfg-eqdb-mode`: the stored value is `""`, `off`, or the URL itself.
-const EQDB: &[(&str, &str)] = &[
-    ("", "On — eqldb.hammackj.com"),
-    ("url", "On — another site"),
-    ("off", "Off — no item site"),
-];
-
 /// What a restart needs beyond the config: where to send it, and which
 /// daemon binary to start.
 pub struct Restart {
@@ -71,7 +64,6 @@ struct Inputs {
     log_file: Entity<InputState>,
     logs_dir: Entity<InputState>,
     game_dir: Entity<InputState>,
-    eqdb_url: Entity<InputState>,
     port: Entity<InputState>,
 }
 
@@ -85,7 +77,6 @@ pub struct SettingsView {
     visible: bool,
     restart: Restart,
     inputs: Inputs,
-    eqdb_mode: &'static str,
     since: String,
     /// `None` before the daemon has answered; `Some(Err)` when it did not.
     logs: Option<Result<LogsReply, ()>>,
@@ -125,15 +116,10 @@ pub struct SettingsView {
     pub overlay: Entity<crate::overlay_settings::OverlayControls>,
 }
 
-/// Plane of Sky tracking was turned on or off: the views that show it redraw.
-pub struct QuestsChanged;
-
 /// Check now, under Updates: the shell's update bar answers.
 pub struct CheckUpdates;
 
 impl EventEmitter<CheckUpdates> for SettingsView {}
-
-impl EventEmitter<QuestsChanged> for SettingsView {}
 
 fn input(
     window: &mut Window,
@@ -143,14 +129,6 @@ fn input(
 ) -> Entity<InputState> {
     let (p, v) = (placeholder.to_string(), value.to_string());
     cx.new(|cx| InputState::new(window, cx).placeholder(p).default_value(v))
-}
-
-fn eqdb_mode_of(eqdb: &str) -> &'static str {
-    match eqdb {
-        "" => "",
-        "off" => "off",
-        _ => "url",
-    }
 }
 
 impl SettingsView {
@@ -174,16 +152,6 @@ impl SettingsView {
                 &guess.map(|g| g.display().to_string()).unwrap_or_default(),
                 &cfg.game_dir,
             ),
-            eqdb_url: input(
-                window,
-                cx,
-                "https://your-eqldb.example",
-                if eqdb_mode_of(&cfg.eqdb) == "url" {
-                    &cfg.eqdb
-                } else {
-                    ""
-                },
-            ),
             port: input(window, cx, "", &port),
         };
         SettingsView {
@@ -192,7 +160,6 @@ impl SettingsView {
             visible: false,
             restart,
             inputs,
-            eqdb_mode: eqdb_mode_of(&cfg.eqdb),
             since: if cfg.since.is_empty() {
                 "all".into()
             } else {
@@ -549,13 +516,6 @@ impl SettingsView {
             // `parseInt(…) || 8777`.
             Err(_) => norrlog_client::DEFAULT_PORT,
         };
-        // "" is the default site, "off" none, anything else a site of your own.
-        let eqdb = match self.eqdb_mode {
-            "url" => text(&self.inputs.eqdb_url)
-                .trim_end_matches('/')
-                .to_string(),
-            m => m.to_string(),
-        };
         let (log_file, logs_dir, game_dir) = (
             text(&self.inputs.log_file),
             text(&self.inputs.logs_dir),
@@ -574,14 +534,12 @@ impl SettingsView {
         let restart = log_file != old.log_file
             || logs_dir != old.logs_dir
             || game_dir != old.game_dir
-            || Some(port) != old.port
-            || eqdb != old.eqdb;
+            || Some(port) != old.port;
         let mut patch = serde_json::Map::new();
         patch.insert("logFile".into(), log_file.into());
         patch.insert("logsDir".into(), logs_dir.into());
         patch.insert("gameDir".into(), game_dir.into());
         patch.insert("port".into(), port.into());
-        patch.insert("eqdb".into(), eqdb.into());
         match self.apply(patch, restart) {
             Ok(true) => self.say("Saved — daemon restarting…", 4, cx),
             Ok(false) => self.say("Saved.", 4, cx),
@@ -845,11 +803,8 @@ const SWITCH_HINT: &str = "Switches the log, logs directory and game directory t
 const GAME_HINT: &str = "Needs spells_us.txt. Without it, buff timers and class detection are unavailable. Empty \
     means the install found by looking, shown greyed when there is one.";
 const SINCE_HINT: &str = "A shorter window starts far faster, but every figure derived from the log shrinks with it: \
-    loot, kills, encounters and totals cover the window, not a lifetime. The lockout grid, Sky progress and turn-in \
+    loot, kills, encounters and totals cover the window, not a lifetime. The lockout grid and level \
     history are kept in the database and are unaffected. Changing this restarts the parser.";
-const EQDB_HINT: &str = "Item tooltips, icons and the Quest Tracker's Plane of Sky record are asked of an eqldb site. Off asks no \
-    site anything; tooltips then show only what the log says about an item, with no stats or icons. \
-    Saved with Save & restart daemon, which restarts the shared daemon with it, whichever app started it.";
 const EXPORT_HINT: &str = "Boss kills grouped by loadout, with kill counts, average and best times, and your DPS. \
     Drawn from the durable history, so it spans every log file ever parsed — not just the one being followed. Timing \
     and DPS averages exclude kills whose fight could not be bounded, rather than counting them as zero.";
@@ -859,10 +814,7 @@ fn scale_json(v: f32) -> f64 {
     (f64::from(v) * 100.).round() / 100.
 }
 
-const SKY_HINT: &str = "The Quest Tracker tab, the dashboard's Plane of Sky bars and the overlay's turn-in panel. \
-    Off stops the app asking for them; the daemon keeps reading the lines, so nothing is missed if you turn it back on.";
-
-const THEME_HINT: &str = "The default matches eqldb and hammackj.com, so the tools read as one family. Applies to \
+const THEME_HINT: &str = "The default matches hammackj.com, so the tools read as one family. Applies to \
     this window; the overlay keeps its own palette, tuned against game footage rather than a desktop.";
 const SCALE_HINT: &str =
     "Scales the whole window, text and spacing alike, to taste. Applies immediately.";
@@ -1004,7 +956,6 @@ impl Render for SettingsView {
             "display" => v_flex()
                 .gap_3()
                 .child(self.render_display(cx))
-                .children(self.render_quests(cx))
                 .child(self.render_updates(cx)),
             "overlay" => v_flex().child(self.overlay.clone()),
             "classes" => v_flex()
@@ -1089,30 +1040,6 @@ impl SettingsView {
             .when_some(self.display_err.clone(), |d, e| {
                 d.child(div().text_sm().text_color(hex(ERR)).child(e))
             })
-    }
-
-    /// The Quest Tracker's sections, each on or off. Only for a game that
-    /// has one: Plane of Sky quests are Legends'.
-    fn render_quests(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if !crate::features::has("sky") {
-            return None;
-        }
-        Some(
-            card("Quest Tracker")
-                .child(
-                    Checkbox::new("track-sky")
-                        .label("Track Plane of Sky quests")
-                        .checked(crate::features::sky_wanted())
-                        .on_click(cx.listener(|v, on: &bool, _, cx| {
-                            crate::features::set_sky_wanted(*on);
-                            v.save_display("trackSkyQuests", serde_json::json!(*on), cx);
-                            // Its panel comes and goes from the overlay list.
-                            v.overlay.update(cx, |_, cx| cx.notify());
-                            cx.emit(QuestsChanged);
-                        })),
-                )
-                .child(hint(SKY_HINT)),
-        )
     }
 
     fn render_updates(&self, cx: &mut Context<Self>) -> Div {
@@ -1223,27 +1150,6 @@ impl SettingsView {
                 menu
             });
 
-        let mode = self.eqdb_mode;
-        let w = this.clone();
-        let eqdb_menu = Button::new("set-eqdb")
-            .label(EQDB.iter().find(|m| m.0 == mode).map_or("", |m| m.1))
-            .small()
-            .w_full()
-            .dropdown_menu(move |mut menu, _, _| {
-                for &(val, label) in EQDB {
-                    let w = w.clone();
-                    menu = menu.item(PopupMenuItem::new(label).checked(mode == val).on_click(
-                        move |_, _, cx| {
-                            let _ = w.update(cx, |v, cx| {
-                                v.eqdb_mode = val;
-                                cx.notify();
-                            });
-                        },
-                    ));
-                }
-                menu
-            });
-
         let shown = self.shown_game(cx);
         let game_button = |id: &'static str, game: Game| {
             let b = Button::new(id)
@@ -1336,14 +1242,6 @@ impl SettingsView {
                         },
                     )
                     .child(hint(SINCE_HINT)),
-            )
-            .child(
-                field("Item info from eqldb")
-                    .child(eqdb_menu)
-                    .when(mode == "url", |d| {
-                        d.child(Input::new(&self.inputs.eqdb_url).small())
-                    })
-                    .child(hint(EQDB_HINT)),
             )
             .child(
                 field("Daemon port").child(
@@ -1699,8 +1597,8 @@ impl SettingsView {
 mod tests {
     // Not `super::*`: that brings in `gpui::test`, which shadows `#[test]`.
     use super::{
-        HistoryBrief, LogFile, builds, bytes, eqdb_mode_of, file_time, log_option_at,
-        markdown_rows, refusal, scale_json,
+        HistoryBrief, LogFile, builds, bytes, file_time, log_option_at, markdown_rows, refusal,
+        scale_json,
     };
 
     /// A module switch or preset alert the daemon refused shows its reason,
@@ -1754,7 +1652,6 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(builds(&h), ["SHD/BRD", "unknown"]);
-        assert_eq!(eqdb_mode_of("https://x.example"), "url");
     }
 
     #[test]

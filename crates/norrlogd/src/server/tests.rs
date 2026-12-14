@@ -16,44 +16,6 @@ fn the_log_clock_is_out_by_whole_quarter_hours() {
 }
 
 #[test]
-fn bag_counts_sum_stacks_and_fold_grades() {
-    let dump = "Location\tName\tID\tCount\tSlots\n\
-        General1-Slot1\tCelestial Essence\t1\t3\t0\n\
-        Bank2-Slot4\tCelestial Essence\t1\t2\t0\n\
-        General2\tEmpty\t0\t0\t0\n\
-        Charm\tLucky Cabbage +1\t2\t1\t0\n";
-    let c = bag_counts(&[("Tharn_drinal-Inventory.txt".into(), dump.into())]);
-    assert_eq!(c.get("celestial essence"), Some(&5));
-    assert_eq!(c.get("lucky cabbage"), Some(&1));
-    assert_eq!(c.len(), 2);
-
-    let dump = "Location\tName\tID\tCount\tSlots\n\
-        Equipment\tBrewmaster's Mug\t95021\r\n\
-        Personal-Depot\tRed Wine\t13030\t111\t6\n";
-    let c = bag_counts(&[("Tharn_drinal-Inventory.txt".into(), dump.into())]);
-    assert_eq!(
-        c.get("brewmaster's mug"),
-        Some(&1),
-        "no Count column is one"
-    );
-    assert_eq!(c.get("red wine"), Some(&111));
-}
-
-#[test]
-fn recipe_dumps_are_named_for_their_skill() {
-    let p = "Tharn_drinal";
-    assert_eq!(
-        recipe_file_skill("Tharn_drinal-Make Poison-Recipes.txt", p),
-        Some("Make Poison")
-    );
-    assert_eq!(recipe_file_skill("Tharn_drinal-Inventory.txt", p), None);
-    assert_eq!(
-        recipe_file_skill("Brynn_drinal-Baking-Recipes.txt", p),
-        None
-    );
-}
-
-#[test]
 fn only_this_daemons_own_pages_and_hosts_are_local() {
     assert!(is_local_origin("http://127.0.0.1:8777", 8777));
     assert!(is_local_origin("http://localhost:8777", 8777));
@@ -163,7 +125,6 @@ pub(crate) fn test_hello() -> norrlog_api::Hello {
         zone: None,
         features: None,
         parsing: None,
-        collect: false,
     }
 }
 
@@ -283,12 +244,6 @@ pub(super) fn state_with(lines: &[&str]) -> AppState {
         engine: Arc::new(Mutex::new(engine)),
         snapshot: Arc::new(RwLock::new(snap)),
         updates: tx,
-        // An origin nothing is listening on: the tests must never depend
-        // on the companion site being up, and this proves the fallback is
-        // what they exercise.
-        itemdb: Arc::new(crate::itemdb::ItemDb::new(vec![
-            "http://127.0.0.1:1".to_string()
-        ])),
         ids: None,
         panels: Default::default(),
     }
@@ -700,35 +655,6 @@ async fn encounters_endpoint_paginates() {
     assert_eq!(v["encounters"][0]["title"], "a lesser mummy");
 }
 
-/// The item card reads this through the API crate's types. Graded drops
-/// fold onto the base name, and with the site unreachable there is no
-/// bundled copy to fall back on: every name is `unknown`.
-#[tokio::test]
-async fn item_lookup_matches_the_api_type() {
-    let s = state_with(&[]);
-    let ask = |name: &str| {
-        let mut q = std::collections::HashMap::new();
-        q.insert("name".to_string(), name.to_string());
-        Query(q)
-    };
-    let resp = item_lookup(State(s.clone()), ask("Adamantium Earring +2")).await;
-    let body = axum::body::to_bytes(resp.into_body(), 1 << 22)
-        .await
-        .unwrap();
-    let d: norrlog_api::ItemLookup =
-        serde_json::from_slice(&body).expect("lookup matches the API type");
-    assert_eq!(d.name, "Adamantium Earring");
-    assert_eq!(d.source, "unknown");
-    assert!(d.wiki.is_none());
-
-    let resp = item_lookup(State(s), ask("Nothing Anyone Has Heard Of")).await;
-    let body = axum::body::to_bytes(resp.into_body(), 1 << 22)
-        .await
-        .unwrap();
-    let d: norrlog_api::ItemLookup = serde_json::from_slice(&body).unwrap();
-    assert_eq!(d.source, "unknown");
-}
-
 /// The spell card reads this through the API crate's types. The site is
 /// unreachable here, so the card is the spell file's alone; a name the
 /// file does not know is `unknown`, which draws no card.
@@ -844,117 +770,6 @@ async fn loot_endpoint_aggregates() {
     let Json(v) = loot(State(s), Query(LootQuery { session: None })).await;
     assert_eq!(v.total, 1);
     assert_eq!(v.items[0].item, "Mummy Wrap");
-}
-
-/// The site writes a requirement as one string with the source in
-/// brackets; our table keeps the two apart.
-#[test]
-fn a_site_requirement_splits_into_item_and_note() {
-    assert_eq!(
-        split_site_item("Azure Ring (3-Gorga)"),
-        ("Azure Ring".into(), Some("3-Gorga".into()))
-    );
-    assert_eq!(
-        split_site_item("Wind Rune Neza (rune)"),
-        ("Wind Rune Neza".into(), Some("rune".into()))
-    );
-    // No bracket at all, and a bracket that is part of the name.
-    assert_eq!(
-        split_site_item("Efreeti Belt"),
-        ("Efreeti Belt".into(), None)
-    );
-    assert_eq!(
-        split_site_item("Some Item (with (nested) brackets)"),
-        ("Some Item (with (nested) brackets)".into(), None)
-    );
-}
-
-/// The word said to a giver is quoted inside the site's prose.
-#[test]
-fn the_phrase_comes_out_of_the_sites_start_sentence() {
-    assert_eq!(
-        site_phrase("Hail Torgon Blademaster, then say \"skill\"."),
-        Some("skill")
-    );
-    assert_eq!(
-        site_phrase("Hail Cilin Spellsinger, then say \"ready to be tested\"."),
-        Some("ready to be tested")
-    );
-    // Nothing quoted, and nothing at all: both mean "the site does not say".
-    assert_eq!(site_phrase("Hail the giver."), None);
-    assert_eq!(site_phrase(""), None);
-}
-
-/// Only nameds place a drop on an island. Trash is left unplaced rather
-/// than guessed at from a similar name.
-#[test]
-fn a_named_places_a_drop_on_its_island() {
-    assert_eq!(island_of_npc("Gorgalosk"), Some("3-Gorga"));
-    assert_eq!(island_of_npc("gorgalosk"), Some("3-Gorga"));
-    assert_eq!(island_of_npc("The Spiroc Lord"), Some("5-SL"));
-    assert_eq!(island_of_npc("Eye of Veeshan"), Some("8-EoV"));
-    // `a gorgalask` is trash that merely shares a root with the named.
-    assert_eq!(island_of_npc("a gorgalask"), None);
-    assert_eq!(island_of_npc("an azarack"), None);
-    assert_eq!(island_of_npc(""), None);
-}
-
-/// The overlay's whole job is to notice drift, so the comparison has to
-/// fire on a real difference and stay quiet on a cosmetic one.
-#[test]
-fn the_site_and_the_table_are_compared_field_by_field() {
-    let report = Engine::new("Tharn".to_string(), SpellDb::empty()).sky_report();
-    let ours = report
-        .quests
-        .iter()
-        .find(|q| q.name == "Warrior Test of Skill")
-        .expect("the seeded table has this quest");
-
-    // The site as it actually answers today: same giver, phrase, reward
-    // and items, written in its own shapes.
-    let start = "Hail Torgon Blademaster, then say \"skill\".";
-    let agrees = serde_json::json!({
-        "giver": "Torgon Blademaster",
-        "reward": "Azure Ruby Ring",
-    });
-    let items = vec![
-        ("Wind Rune Neza".to_string(), Some("rune".to_string())),
-        ("Azure Ring".to_string(), Some("3-Gorga".to_string())),
-    ];
-    assert!(
-        sky_disagreements(ours, &agrees, start, &items).is_empty(),
-        "the two agree today; a false alarm here would train the eye to ignore it"
-    );
-
-    // Case and spacing are not differences.
-    let loose = serde_json::json!({
-        "giver": "  torgon blademaster ",
-        "reward": "AZURE RUBY RING",
-    });
-    assert!(sky_disagreements(ours, &loose, start, &items).is_empty());
-
-    // A real drift on every field it checks.
-    let drifted = serde_json::json!({
-        "giver": "Someone Else",
-        "reward": "A Different Ring",
-    });
-    let wrong_items = vec![("Azure Ring".to_string(), None)];
-    let out = sky_disagreements(
-        ours,
-        &drifted,
-        "Hail Torgon Blademaster, then say \"strength\".",
-        &wrong_items,
-    );
-    assert_eq!(out.len(), 4, "giver, reward, phrase and items: {out:?}");
-    assert!(out.iter().any(|l| l.starts_with("giver:")));
-    assert!(out.iter().any(|l| l.starts_with("reward:")));
-    assert!(out.iter().any(|l| l.starts_with("phrase:")));
-    assert!(out.iter().any(|l| l.contains("wind rune neza")));
-
-    // An empty item list is the site not saying, not the site disagreeing.
-    assert!(!sky_disagreements(ours, &agrees, start, &[])
-        .iter()
-        .any(|l| l.starts_with("items:")));
 }
 
 /// An alert edit or delete the history database refuses is an error the
@@ -1227,17 +1042,6 @@ pub(super) fn ids_in(
     ))
 }
 
-/// A stand-in for the companion site on a port of the system's choosing,
-/// so nothing here ever reaches the real one. Returns its origin.
-pub(super) async fn fake_site(routes: axum::Router) -> String {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, routes).await;
-    });
-    format!("http://{addr}")
-}
-
 /// A response's status and its body as JSON (`Null` when it is not JSON).
 pub(super) async fn json_of(resp: Response) -> (StatusCode, serde_json::Value) {
     let status = resp.status();
@@ -1266,19 +1070,6 @@ pub(super) async fn get_via_router(s: &AppState, uri: &str) -> Response {
         router(s.clone()),
         axum::http::Request::get(uri)
             .body(axum::body::Body::empty())
-            .unwrap(),
-    )
-    .await
-    .unwrap()
-}
-
-/// `POST uri` with a JSON body through the whole router.
-pub(super) async fn post_via_router(s: &AppState, uri: &str, body: serde_json::Value) -> Response {
-    tower::ServiceExt::oneshot(
-        router(s.clone()),
-        axum::http::Request::post(uri)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(axum::body::Body::from(body.to_string()))
             .unwrap(),
     )
     .await

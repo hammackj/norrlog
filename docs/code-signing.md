@@ -67,19 +67,12 @@ Norrlog reads your EverQuest log and keeps what it finds on your own computer.
 It never sends your log, your characters, your fights or anything it has
 worked out from them anywhere.
 
-It talks to the network in exactly three ways.
+It talks to the network in exactly two ways.
 
 1. **The local server.** The background program, `norrlogd`, serves the app
    and the OBS overlay from `127.0.0.1` (port 8777 by default). That address
    only accepts connections from the same computer.
-2. **Item, spell and zone details** for tooltips. When you look at an item,
-   spell or zone, `norrlogd` asks the companion site for that game for it by
-   name: `eqldb.hammackj.com` for EverQuest Legends, `eqdb.hammackj.com` for
-   EverQuest. The request carries the name asked about, and like any web
-   request it shows the site your IP address. Switch it off in **Settings →
-   Item info from eqldb → Off**, or start the daemon with `--eqdb off`; the
-   data bundled with Norrlog is then used instead.
-3. **The update check.** An installed copy asks GitHub
+2. **The update check.** An installed copy asks GitHub
    (`api.github.com`, about `hammackj/norrlog`) whether there is a newer
    release, when it starts and when you press Check now. A new version is
    downloaded from GitHub only after you agree to it. Switch the check off in

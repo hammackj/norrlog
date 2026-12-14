@@ -10,9 +10,8 @@
 //! A tailer per log would also buy nothing a sweep does not. You can only
 //! play one character at a time, so an unfollowed log **does not grow while
 //! you are elsewhere** — there is no stream to follow, only a gap to close
-//! whenever you come back. `sources` already holds a byte watermark per log
-//! and the one-shot bundle modes already read every log; what is missing is
-//! that nothing closes the gap unless somebody runs a one-shot by hand.
+//! whenever you come back. `sources` already holds a byte watermark per log;
+//! what is missing is something that closes the gap.
 //!
 //! Measured on the workstation, 9 Sep 2026:
 //!
@@ -21,15 +20,15 @@
 //! eqlog_Mirela_freeport.txt     6,522,524 parsed of   6,522,524   <- by hand
 //! ```
 //!
-//! Mirela is complete only because a `--bundle-out` run happened to include it.
-//! Nothing guarantees that, and the failure is silent: the alt's log simply
+//! Mirela is complete only because a one-shot run happened to include it.
+//! Nothing guaranteed that, and the failure is silent: the alt's log simply
 //! stops contributing, and looks identical to an alt nobody played.
 //!
 //! # What this is not
 //!
 //! It does not touch the live [`Engine`]. Each log is parsed into an engine of
-//! its own and flushed under its own `(character, server)`, exactly as
-//! `bundle_once` does — one log, one identity, one flush. Blending a second
+//! its own and flushed under its own `(character, server)` — one log, one
+//! identity, one flush. Blending a second
 //! character into the running engine would corrupt the one view this daemon
 //! exists to give.
 
@@ -267,8 +266,7 @@ pub fn sweep(
 ///
 /// The reporting half of the sweep. Without it nothing says that a log is being
 /// read by nothing — the symptom is a folder that looks exactly like a folder
-/// whose files have all been handled, which is the same shape of silence
-/// eqldb and the screenshot detector each turned up once before.
+/// whose files have all been handled.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct LogStatus {
     pub path: String,

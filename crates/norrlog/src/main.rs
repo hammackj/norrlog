@@ -33,17 +33,13 @@ mod eqlogparser;
 mod forage;
 mod format;
 mod gina;
-mod guides;
-mod item_tip;
 mod loot;
 mod meter_export;
 mod overlay;
 mod overlay_settings;
 mod parts;
-mod questlines;
 mod search;
 mod settings;
-mod sky;
 mod sound;
 mod spell_tip;
 mod state;
@@ -103,7 +99,6 @@ fn main() {
             gpui_component::init(cx);
             theme::set_palette(&cfg.theme);
             theme::set_scale(cfg.ui_scale.unwrap_or(1.));
-            features::set_sky_wanted(cfg.track_sky_quests.unwrap_or(true));
             theme::apply(cx);
             let bounds = match state.bounds {
                 Some(r) => {

@@ -554,10 +554,9 @@ pub fn game_log(entry: &std::fs::DirEntry) -> Option<std::fs::Metadata> {
 ///
 /// `newest_log_in` answers "which character is being played", which is the
 /// question a daemon asks. This one answers "what has this person got", which
-/// is the question a one-shot bundle asks: the record is the union of every
-/// log, and a contributor has one per character per server. Oldest first so a
-/// run reads them in the order they were written and the progress it prints
-/// is chronological.
+/// is the question the catch-up sweep asks: one log per character per server.
+/// Oldest first so a run reads them in the order they were written and the
+/// progress it prints is chronological.
 pub fn logs_in(dir: &Path) -> Vec<PathBuf> {
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -933,10 +932,9 @@ mod tests {
         std::fs::remove_dir_all(dir.parent().unwrap()).ok();
     }
 
-    /// The one-shot bundle takes all of them, oldest first, and applies the
-    /// same name filter. A `--logs-dir` that quietly dropped a character's
-    /// log would produce a bundle that claims a source over a record missing
-    /// that character -- which is the deletion `bundle::OURS` describes.
+    /// The sweep takes all of them, oldest first, and applies the same name
+    /// filter. One that quietly dropped a character's log would leave that
+    /// character's history unread.
     #[test]
     fn every_log_is_taken_oldest_first() {
         let dir = tmpdir().join("logs3");

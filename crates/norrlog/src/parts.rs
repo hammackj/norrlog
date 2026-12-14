@@ -260,9 +260,9 @@ impl BarAnim {
     }
 }
 
-/// Hand a web address to the system browser: only `http:` and `https:`. The addresses come from the daemon and
-/// the item site, and anything else — `file:`, a custom scheme — would have
-/// the desktop run whatever handles it.
+/// Hand a web address to the system browser: only `http:` and `https:`. The
+/// addresses come from the daemon, and anything else — `file:`, a custom
+/// scheme — would have the desktop run whatever handles it.
 pub fn open_web(cx: &App, url: &str) -> bool {
     if is_web(url) {
         cx.open_url(url);
@@ -282,7 +282,7 @@ fn is_web(url: &str) -> bool {
 mod web_tests {
     #[test]
     fn only_http_and_https_open() {
-        assert!(super::is_web("https://eqldb.example/item/x"));
+        assert!(super::is_web("https://example.com/item/x"));
         assert!(super::is_web("HTTP://127.0.0.1:8777/api/encounters/export"));
         assert!(!super::is_web("file:///etc/passwd"));
         assert!(!super::is_web("javascript:alert(1)"));

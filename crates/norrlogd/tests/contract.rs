@@ -58,7 +58,7 @@ fn spawn(s: &Scratch) -> Spawn {
         s.game.clone().into_os_string(),
     ]
     .into_iter()
-    .chain(["--no-shots", "--no-tray", "--eqdb", "http://127.0.0.1:1"].map(Into::into))
+    .chain(["--no-shots", "--no-tray"].map(Into::into))
     .collect();
     sp.env = vec![
         ("HOME".into(), home.clone().into()),
@@ -156,9 +156,6 @@ async fn typed_endpoints_and_events() {
         .expect("dagger");
     assert_eq!(dagger.grades, vec![0, 2]);
 
-    // Decodes as the core `Bundle`, which is the point.
-    c.bundle().await.unwrap();
-
     let mut f = std::fs::OpenOptions::new()
         .append(true)
         .open(&s.log)
@@ -215,21 +212,21 @@ async fn typed_endpoints_and_events() {
         highlight: false,
     };
     let panel = |rows: Vec<PanelRow>| Panel {
-        title: "Worth a picture".into(),
+        title: "Wanted".into(),
         meta: String::new(),
         rows,
         ttl_secs: 30,
     };
-    c.put_panel("eqldb", &panel(vec![row("Rusty Dagger")]))
+    c.put_panel("finder", &panel(vec![row("Rusty Dagger")]))
         .await
         .unwrap();
     c.put_panel("other", &panel(vec![])).await.unwrap();
-    c.put_panel("eqldb", &panel(vec![row("Bone Chips")]))
+    c.put_panel("finder", &panel(vec![row("Bone Chips")]))
         .await
         .unwrap();
     let up: Panels = c.get("/api/panels").await.unwrap();
     let ids: Vec<&str> = up.panels.iter().map(|p| p.id.as_str()).collect();
-    assert_eq!(ids, ["eqldb", "other"], "a refresh keeps its place");
+    assert_eq!(ids, ["finder", "other"], "a refresh keeps its place");
     assert_eq!(up.panels[0].panel.rows[0].name, "Bone Chips");
     assert!(c.put_panel("no/slash", &panel(vec![])).await.is_err());
     assert!(c
@@ -374,74 +371,6 @@ async fn a_page_from_another_site_is_refused() {
     let _ = std::fs::remove_dir_all(&s.dir);
 }
 
-/// `--record-out` reads the game's recipe books as the daemon does: a tool
-/// a book names is handed back, not made, and a product it names is
-/// attributed to its tradeskill.
-#[test]
-fn a_record_export_reads_the_recipe_books() {
-    let s = scratch("record-books");
-    let home = s.dir.join("home");
-    // The config directory, where each platform keeps it (paths::config_base).
-    let config = if cfg!(target_os = "windows") {
-        home.join("AppData/Roaming")
-    } else if cfg!(target_os = "macos") {
-        home.join("Library/Application Support")
-    } else {
-        home.join(".config")
-    };
-    let books = config.join("norrlog/recipe-books/everquest");
-    std::fs::create_dir_all(&books).unwrap();
-    std::fs::write(
-        books.join("test.json"),
-        r#"{"tools": ["Tharn's Whittler"],
-            "recipes": [{"product": "Tharn's Arrow", "skill": "Fletching"}]}"#,
-    )
-    .unwrap();
-    let made = "You have fashioned the items together to create something new:";
-    std::fs::write(
-        &s.log,
-        format!(
-            "[Tue Jul 28 12:00:00 2026] You have entered West Commonlands.\n\
-             [Tue Jul 28 12:00:10 2026] {made} Tharn's Arrow.\n\
-             [Tue Jul 28 12:00:10 2026] {made} Tharn's Whittler.\n"
-        ),
-    )
-    .unwrap();
-    let out = s.dir.join("record");
-    let run = std::process::Command::new(env!("CARGO_BIN_EXE_norrlogd"))
-        .arg("--log")
-        .arg(&s.log)
-        .args(["--game", "eq", "--record-out"])
-        .arg(&out)
-        .env("HOME", &home)
-        .env("XDG_CONFIG_HOME", home.join(".config"))
-        .env("XDG_DATA_HOME", home.join(".local/share"))
-        .env("APPDATA", home.join("AppData/Roaming"))
-        .output()
-        .unwrap();
-    assert!(
-        run.status.success(),
-        "{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    let report: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(out.join("tradeskills.eqlog_Tharn_freeport.json")).unwrap(),
-    )
-    .unwrap();
-    let crafts = report["crafts"].as_array().unwrap();
-    let names: Vec<&str> = crafts.iter().filter_map(|c| c["item"].as_str()).collect();
-    assert!(
-        !names.contains(&"Tharn's Whittler"),
-        "a tool counted as made: {names:?}"
-    );
-    let arrow = crafts
-        .iter()
-        .find(|c| c["item"] == "Tharn's Arrow")
-        .unwrap();
-    assert_eq!(arrow["skill"], "Fletching");
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
 /// Every checkpoint under `dir`.
 fn checkpoints(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -515,196 +444,5 @@ async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
     assert_eq!(after, before);
     drop(b);
     gone(port).await;
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
-/// A one-shot run of the binary with `HOME` and the config and data
-/// directories in `home`.
-fn one_shot(home: &Path, args: &[&std::ffi::OsStr]) -> std::process::Output {
-    std::process::Command::new(env!("CARGO_BIN_EXE_norrlogd"))
-        .args(args)
-        .env("HOME", home)
-        .env("XDG_CONFIG_HOME", home.join(".config"))
-        .env("XDG_DATA_HOME", home.join(".local/share"))
-        .env("APPDATA", home.join("AppData/Roaming"))
-        .env_remove("NORRLOG_COLLECTED")
-        .output()
-        .unwrap()
-}
-
-/// The item ids in a bundle written to `path`.
-fn bundled_ids(path: &Path) -> Vec<u64> {
-    let b: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    b["item_ids"]
-        .as_array()
-        .map(|rows| rows.iter().filter_map(|r| r["item_id"].as_u64()).collect())
-        .unwrap_or_default()
-}
-
-/// Ids read from an EverQuest install never reach a Legends bundle, in the
-/// run that read them or in any later one.
-#[test]
-fn a_legends_bundle_carries_no_everquest_item_ids() {
-    let s = scratch("bundle-games");
-    let home = s.dir.join("home");
-    let eq = s.dir.join("eq.json");
-    let run = one_shot(
-        &home,
-        &[
-            "--game".as_ref(),
-            "eq".as_ref(),
-            "--game-dir".as_ref(),
-            s.game.as_os_str(),
-            "--log".as_ref(),
-            s.log.as_os_str(),
-            "--bundle-out".as_ref(),
-            eq.as_os_str(),
-        ],
-    );
-    assert!(
-        run.status.success(),
-        "{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    assert!(
-        bundled_ids(&eq).is_empty(),
-        "the bundle is Legends', and these ids are EverQuest's"
-    );
-
-    let eql = s.dir.join("eql.json");
-    let run = one_shot(
-        &home,
-        &[
-            "--game".as_ref(),
-            "eql".as_ref(),
-            "--log".as_ref(),
-            s.log.as_os_str(),
-            "--bundle-out".as_ref(),
-            eql.as_os_str(),
-        ],
-    );
-    assert!(
-        run.status.success(),
-        "{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    assert!(
-        bundled_ids(&eql).is_empty(),
-        "a later Legends run still carries EverQuest's ids: {:?}",
-        bundled_ids(&eql)
-    );
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
-/// A bundle aimed at the item-id record or at an inventory dump it reads
-/// is refused, and the file keeps its bytes.
-#[test]
-fn a_bundle_is_not_written_over_the_item_record_or_a_dump() {
-    let s = scratch("bundle-inputs");
-    let home = s.dir.join("home");
-    let config = if cfg!(target_os = "windows") {
-        home.join("AppData/Roaming")
-    } else if cfg!(target_os = "macos") {
-        home.join("Library/Application Support")
-    } else {
-        home.join(".config")
-    };
-    let record = config.join("norrlog/item-ids.json");
-    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
-    let ids = r#"{"note":"","game":"everquest-legends","key":"item_id","sources":[],
-        "items":[{"item_id":7,"item":"Thing","sources":[]}]}"#;
-    std::fs::write(&record, ids).unwrap();
-    let dump = s.game.join("Tharn_freeport-Inventory.txt");
-    let dumped = std::fs::read(&dump).unwrap();
-    for out in [&record, &dump] {
-        let run = one_shot(
-            &home,
-            &[
-                "--game".as_ref(),
-                "eql".as_ref(),
-                "--game-dir".as_ref(),
-                s.game.as_os_str(),
-                "--log".as_ref(),
-                s.log.as_os_str(),
-                "--bundle-out".as_ref(),
-                out.as_os_str(),
-            ],
-        );
-        assert!(!run.status.success(), "{} was written", out.display());
-    }
-    assert_eq!(std::fs::read(&dump).unwrap(), dumped);
-    let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
-    assert_eq!(
-        kept["items"][0]["item_id"], 7,
-        "the record is still a record"
-    );
-    assert!(kept.get("contributor").is_none(), "not a bundle");
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
-/// Run `--record-out` into `out` for `game`, with skills.json seeded.
-fn record_over(s: &Scratch, out: &Path, game: &str, skills: &[u8]) -> std::process::Output {
-    std::fs::create_dir_all(out).unwrap();
-    std::fs::write(out.join("skills.json"), skills).unwrap();
-    one_shot(
-        &s.dir.join("home"),
-        &[
-            "--log".as_ref(),
-            s.log.as_os_str(),
-            "--game".as_ref(),
-            game.as_ref(),
-            "--record-out".as_ref(),
-            out.as_os_str(),
-        ],
-    )
-}
-
-/// A skills aggregate that cannot be read whole is not replaced: the run
-/// fails and the file keeps its bytes.
-#[test]
-fn a_record_export_keeps_a_skills_file_it_cannot_read() {
-    let s = scratch("record-skills-bad");
-    for (n, bad) in [
-        &br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_le"#[..],
-        br#"{"game": "eq", "skills": [{"skill": "Foraging"}]}"#,
-        br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_least": 4294967296, "game": "eq"}]}"#,
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let out = s.dir.join(format!("record-{n}"));
-        let run = record_over(&s, &out, "eq", bad);
-        assert!(!run.status.success(), "case {n} was accepted");
-        assert_eq!(std::fs::read(out.join("skills.json")).unwrap(), bad, "case {n}");
-    }
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
-/// Ceilings from one game are never filed under another's name; the same
-/// game's are kept and merged as before.
-#[test]
-fn a_record_export_keeps_each_game_s_skill_ceilings() {
-    let s = scratch("record-skills-games");
-    let eq = br#"{"game": "eq", "skills": [{"skill": "Foraging", "at_least": 124, "game": "eq"}]}"#;
-    let out = s.dir.join("record");
-    let run = record_over(&s, &out, "eql", eq);
-    assert!(
-        !run.status.success(),
-        "a Legends log took EverQuest's ceilings"
-    );
-    assert_eq!(std::fs::read(out.join("skills.json")).unwrap(), eq);
-
-    let run = record_over(&s, &out, "eq", eq);
-    assert!(
-        run.status.success(),
-        "{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    let kept: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(out.join("skills.json")).unwrap()).unwrap();
-    assert_eq!(kept["game"], "eq");
-    assert_eq!(kept["skills"][0]["skill"], "Foraging");
-    assert_eq!(kept["skills"][0]["at_least"], 124);
-    assert_eq!(kept["skills"][0]["game"], "eq");
     let _ = std::fs::remove_dir_all(&s.dir);
 }

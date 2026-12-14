@@ -38,7 +38,6 @@ overlay.
   lines), and a panel of the class's own (a bard's melody, a rogue's
   backstab share, a shaman's slows and dots). Each comes with preset alerts,
   added from Settings › Class modules.
-- A **Quest Tracker** tab with Plane of Sky quest progress, for EverQuest Legends. Settings › Quest Tracker turns it off.
 - A **mission tracker** on the Dashboard: each mission on a replay timer, with when it can be done again.
 - An **Achievements** tab: the game's `/outputfile achievements` dump by category (Slayer, Hunter, Events, Raids and the rest), with named kills from the log since the dump ticked on top.
 - **Fight detail.** Each fight's breakdown per ability, who cast what, the
@@ -69,9 +68,8 @@ chosen per log from the install path (or `--game eq|eql`):
 | Level cap | 50 | 130 |
 | An unplayed class | level 10 | unknown until something states it |
 | Where the class comes from | `/who`, spell sets, the spellbook | `/who`, the auto-joined class chat channel, the spellbook |
-| Plane of Sky, lockouts, motes | yes | no (the tabs and panels are hidden) |
+| Lockouts, motes | yes | no (the panels are hidden) |
 | Auto-sell on loot | yes | no — most drops are left on the corpse, and counted as seen |
-| Item and quest site | eqldb | eqdb |
 
 The spell file differs too (174 fields against 166), which the loader tells
 apart by shape. Live EverQuest support began as a fork, eqparser, and was
@@ -162,8 +160,8 @@ Open **Settings** and pick your log file and your game folder. The log file is
 game with `/log on`. The game folder is what gives buff timers and class
 detection, which need the game's `spells_us.txt`.
 
-Norrlog keeps two kinds of file. What you made by hand (marks, task and quest
-definitions, settings) is in the config directory: `~/.config/norrlog` on
+Norrlog keeps two kinds of file. What you made by hand (marks, class
+corrections, settings) is in the config directory: `~/.config/norrlog` on
 Linux (`$XDG_CONFIG_HOME`), `~/Library/Application Support/norrlog` on macOS,
 `%APPDATA%\norrlog` on Windows. What it worked out from your logs (the history
 database, `history.db`, and the checkpoints that make a restart quick) is in
@@ -172,15 +170,9 @@ the same place as the config on macOS and Windows. One exception: an install
 that already has `history.db` in `~/.config/norrlog`, from before the split,
 keeps everything there.
 
-Two things use the network, and nothing else leaves your machine:
-
-- **Look-ups.** Item, spell and quest details for tooltips and the quest
-  panels come from eqldb.hammackj.com (EverQuest Legends) or eqdb.hammackj.com
-  (EverQuest). Turn them off in Settings ("Item info"), or start the daemon
-  with `--eqdb off`. With them off, a spell card still shows the classes and
-  levels from your own `spells_us.txt`, but item cards have nothing to show:
-  no item data ships with the app.
-- **The update check**, in installed copies only: see [Updates](#updates).
+One thing uses the network, and nothing else leaves your machine: **the
+update check**, in installed copies only; see [Updates](#updates). Spell
+cards show the classes and levels from your own `spells_us.txt`.
 
 To run the daemon on its own, for the overlay alone:
 
@@ -223,7 +215,7 @@ they are typed into Settings, for OBS they go on the URL:
 | `?idle=1` | Keep the last fight on screen between pulls |
 
 Panels: `meter`, `dps`, `outgoing`, `incoming`, `xp`, `heals`, `taken`,
-`auras`, `buffs`, `class`, `debuffs`, `others`, `fct`, `motes`, `charm`, `sky`, `apps`. Several
+`auras`, `buffs`, `class`, `debuffs`, `others`, `fct`, `motes`, `charm`, `apps`. Several
 hide themselves when they have nothing to say. `others` lists your spells running
 on other people and mobs (a heal over time on each groupmate, your dots and
 slows) with a countdown per target. The countdown starts from the spell file's

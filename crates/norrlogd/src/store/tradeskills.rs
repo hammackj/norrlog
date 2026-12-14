@@ -1,7 +1,6 @@
-//! Tradeskill reports, one per log, for bundles.
+//! Tradeskill reports, one per log.
 
 use super::*;
-use rusqlite::OptionalExtension;
 
 impl Store {
     /// Record this log's tradeskill report. Only called with the whole log
@@ -31,27 +30,5 @@ impl Store {
             params![game, c, sv, source, attempts, json],
         )?;
         Ok(())
-    }
-
-    /// The fullest tradeskill report on file for `game`: the one with the
-    /// most combines, from any log and character. One, not a sum: each
-    /// report's costs are one character's averages. Ties go to the earliest
-    /// source name, so the same history gives the same bundle.
-    pub fn fullest_tradeskills(
-        &self,
-        game: &str,
-    ) -> Result<Option<norrlog_core::tradeskill::TradeskillReport>> {
-        let json: Option<String> = self
-            .conn
-            .query_row(
-                "SELECT report FROM tradeskill_reports WHERE game = ?1
-                 ORDER BY attempts DESC, source, character, server LIMIT 1",
-                params![game],
-                |r| r.get(0),
-            )
-            .optional()?;
-        // A report this build cannot read is left out, not an error: the
-        // rest of the bundle still stands.
-        Ok(json.and_then(|j| serde_json::from_str(&j).ok()))
     }
 }

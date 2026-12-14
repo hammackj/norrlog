@@ -9,7 +9,6 @@
 
 use crate::api::{Api, query};
 use crate::format::when;
-use crate::item_tip::{ItemCards, item_tip};
 use crate::parts::{card, hint, note, stat};
 use crate::table::{self, Col, col, muted};
 use crate::theme::px;
@@ -65,7 +64,6 @@ pub struct LootView {
     coin: Option<norrlog_api::CoinReport>,
     detail: Option<LootDetail>,
     search: Entity<InputState>,
-    items: Entity<ItemCards>,
     /// From the snapshot, for the mote rate.
     played_seconds: i64,
     sessions: u64,
@@ -97,7 +95,6 @@ impl LootView {
             coin: None,
             detail: None,
             search,
-            items: cx.new(|_| ItemCards::new()),
             played_seconds: 0,
             sessions: 0,
             session_note: false,
@@ -109,7 +106,6 @@ impl LootView {
     }
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
-        self.items.update(cx, |c, _| c.set_api(api.clone()));
         self.api = api;
         cx.notify();
     }
@@ -277,22 +273,18 @@ impl LootView {
             .child(muted(count))
     }
 
-    fn row(&self, prefix: &str, i: &LootTally, hover: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, prefix: &str, i: &LootTally, cx: &mut Context<Self>) -> AnyElement {
         let name = i.item.clone();
         // Full width spelled out: a virtual list sizes its rows to their content.
-        let r = table::row(
+        table::row(
             SharedString::from(format!("{prefix}-{}", i.item)),
             COLS,
             cells(i),
         )
         .w_full()
         .cursor_pointer()
-        .on_click(cx.listener(move |v, _, _, cx| v.open(name.clone(), cx)));
-        if hover {
-            item_tip(r, &self.items, &i.item).into_any_element()
-        } else {
-            r.into_any_element()
-        }
+        .on_click(cx.listener(move |v, _, _, cx| v.open(name.clone(), cx)))
+        .into_any_element()
     }
 
     /// The All table draws only the rows in view: a long log has thousands
@@ -325,7 +317,7 @@ impl LootView {
                     // Only the All table carries item cards, as in the renderer.
                     range
                         .filter_map(|k| shown.get(k).and_then(|&n| v.all.get(n)).cloned())
-                        .map(|i| v.row("la", &i, true, cx))
+                        .map(|i| v.row("la", &i, cx))
                         .collect::<Vec<_>>()
                 }),
             )
@@ -361,7 +353,7 @@ impl LootView {
         let body: Vec<AnyElement> = if rows.is_empty() {
             vec![table::empty_row("Nothing seen dropping this session yet").into_any_element()]
         } else {
-            rows.iter().map(|i| self.row("ls", i, true, cx)).collect()
+            rows.iter().map(|i| self.row("ls", i, cx)).collect()
         };
         let summary = format!(
             "{:.2}pp from corpses · {:.2}pp auto-sold",
@@ -617,10 +609,7 @@ impl LootView {
                                 ),
                         )
                         .on_click(cx.listener(move |v, _, _, cx| v.open(name.clone(), cx)));
-                    // The card on every list, not only All: the renderer's
-                    // Session and Motes rows carry `data-item` but were
-                    // never wired.
-                    item_tip(row, &self.items, &m.item).into_any_element()
+                    row.into_any_element()
                 })
                 .collect()
         };

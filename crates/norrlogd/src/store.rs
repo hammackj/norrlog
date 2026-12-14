@@ -7,7 +7,7 @@
 //! is actually for: the client starts a new log file periodically, and when it
 //! does, every boss kill, level record and build attribution from the previous
 //! file is gone the next time the daemon starts. A build history that resets
-//! every few days cannot back a guide.
+//! every few days is no history.
 //!
 //! # Idempotence, not bookkeeping
 //!
@@ -24,10 +24,9 @@
 //! names its logs `eqlog_<Character>_<server>.txt`, which is the only place
 //! either appears — nothing inside a log says which server it came from.
 //!
-//! Without that, following an alt's log would merge their kills, levels and
-//! turn-ins into the same rows as the main's, with nothing left to tell them
-//! apart afterwards. Quest write-ups are deliberately *not* scoped: a guide to
-//! a quest is true whoever is reading it.
+//! Without that, following an alt's log would merge their kills and levels
+//! into the same rows as the main's, with nothing left to tell them apart
+//! afterwards.
 
 mod alerts;
 mod bestiary;
@@ -47,47 +46,6 @@ pub use norrlog_engine::stored::{StoredEncounter, StoredGrant, StoredKill, Store
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-
-/// One boss kill, with the fight it happened in, for export to eqldb.
-///
-/// # Why this exists beside `StoredKill`
-///
-/// `StoredKill` is scoped to the character the daemon is currently following,
-/// because every other reader of this store wants exactly that. An export
-/// wants the opposite: every character on file, because the leaderboard is a
-/// comparison across builds and half the builds on this machine belong to a
-/// character nobody is playing today.
-///
-/// It also carries the containing encounter. The site it goes to does not hold
-/// fights — they are on the never-copy list there, on purpose — so the figures
-/// a kill page can show have to travel with the kill or not at all.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ExportedKill {
-    pub character: String,
-    pub server: String,
-    /// The moment the boss died. Not the fight's start, which is `enc_start`.
-    pub at: i64,
-    pub boss: String,
-    pub difficulty: u8,
-    pub solo: bool,
-    pub zone: String,
-    pub build: String,
-    /// The *finished* encounter's length. Deliberately not `boss_kills.duration`
-    /// -- that is `parser_seconds` below, and it is frequently a snapshot taken
-    /// while the fight was still running.
-    pub duration: i64,
-    /// What `boss_kills` recorded, carried so the far end can see the two
-    /// disagree rather than being handed one number and no way to check it.
-    pub parser_seconds: i64,
-    pub your_damage: i64,
-    pub your_dps: f64,
-    pub enc_start: i64,
-    pub enc_end: i64,
-    pub enc_title: String,
-    pub total_damage: i64,
-    pub enc_kills: i64,
-    pub deaths: i64,
-}
 
 /// A spell the game handed over, rather than one that was bought or looted.
 ///
@@ -137,27 +95,6 @@ pub struct RaidStat {
     pub best_dps: f64,
     pub first_kill: i64,
     pub last_kill: i64,
-}
-
-/// Servers whose logs are not the game being played. The test server runs
-/// changes before they ship, and not all of them ship. The same list as
-/// eqldb's `UNPLAYED_SERVERS`, which refuses a bundle built from one.
-pub const UNPLAYED_SERVERS: &[&str] = &["test"];
-
-/// What [`Store::played_only`] returns. Dropping it drops the views.
-pub struct PlayedOnly<'a> {
-    conn: &'a Connection,
-    views: Vec<String>,
-}
-
-impl Drop for PlayedOnly<'_> {
-    fn drop(&mut self) {
-        for v in &self.views {
-            let _ = self
-                .conn
-                .execute_batch(&format!("DROP VIEW IF EXISTS temp.\"{v}\""));
-        }
-    }
 }
 
 /// One stored coin row: a day's coin of one kind in one zone, from one log.

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Quest tracking is gone.** The Quest Tracker tab (quest lines, Plane of
+  Sky, Epics), the Character page's task list, the Dashboard's Plane of Sky
+  bars and the overlay's Sky and quest-item panels are removed, with
+  `/api/tasks`, `/api/sky`, `/api/guides` and `/api/questlines`. Weekly and
+  daily lockouts and the void rewards stay.
+- **No more eqldb or eqdb.** Norrlog no longer asks either site for items,
+  spells, icons, recipes or guides, and builds no contribution bundle:
+  `/api/bundle`, `/api/item`, `/api/item-brief`, `/api/item-icon`,
+  `/api/wiki`, `/api/item-ids` and `/api/raid-kills` are gone, and with
+  them `--bundle-out`, `--record-out` and `--contributor` (which now stop
+  with an error) and `--eqdb` (accepted and ignored). Item hover cards are
+  removed; spell cards show what the game's spell file says. The history
+  and its in-app pages are unchanged.
+- **Packet capture has left Norrlog** for a project of its own; the last
+  build hooks for it are removed.
 - **Alerts on the overlay can be switched off from Settings.** A new
   "Alerts and their timers" tickbox on each overlay card hides the banners
   and countdowns alerts draw above the panels; the alerts still sound.

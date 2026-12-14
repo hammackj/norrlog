@@ -261,7 +261,7 @@ impl EncountersView {
         if !s.resists.is_empty() {
             out = out.child(resists_card(&s.resists));
         }
-        out.child(split(deaths_card(&e.deaths), loot_card(e, &self.items)))
+        out.child(split(deaths_card(&e.deaths), loot_card(e)))
     }
 
     /// The meter as a text table or a picture, ranked, your side only: see

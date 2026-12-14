@@ -1,4 +1,4 @@
-//! The logs read, the daemon's own log, the contributor bundle and updates.
+//! The logs read, the daemon's own log and updates.
 
 use super::*;
 
@@ -43,72 +43,6 @@ pub(super) async fn logs_status(State(state): State<AppState>) -> impl IntoRespo
         "logs": logs,
     }))
 }
-
-// ---------------------------------------------------------------------------
-// The bundle
-// ---------------------------------------------------------------------------
-//
-// The bundle this daemon builds from its history. The eqldb collector
-// fetches it from `/api/bundle`, previews it and sends it; see
-// `crate::bundle` for what building it involves.
-
-/// Where the contributor's name is kept.
-///
-/// The config directory, with the hand-made state, because that is what it is:
-/// nothing derives it and nothing can regenerate it. Deliberately not taken
-/// from the upload token — a name assigned from a credential is not an
-/// attribution, and rows filed under the wrong one cannot be told apart
-/// afterwards.
-pub(super) fn contributor_path() -> Option<std::path::PathBuf> {
-    crate::paths::config_file("contributor")
-}
-
-pub fn contributor() -> String {
-    contributor_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
-}
-
-/// The bundle as it stands right now.
-///
-/// Built for the panel and built again for the send, rather than built once
-/// and held. A bundle is a statement about what this machine knows *at the
-/// moment it was written*, and sending one a person looked at ten minutes ago
-/// would send a document that no longer describes anything. The cost is one
-/// pass over the record; the alternative is a cache whose staleness nobody
-/// can see.
-pub(super) fn build_current(state: &AppState) -> Result<norrlog_core::bundle::Bundle, String> {
-    let store = state
-        .store
-        .as_ref()
-        .ok_or("no history database, so there is nothing to send")?;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-    // The registry is cloned out from under its lock rather than held across
-    // the build: the sweep thread wants it back every minute.
-    let ids = state
-        .ids
-        .as_ref()
-        .map(|i| i.locked("item ids").registry().clone());
-    let st = store.locked("bundle");
-    crate::bundle::build(&st, ids.as_ref(), &contributor(), now).map_err(|e| e.to_string())
-}
-
-// ---------------------------------------------------------------------------
-// Screenshots wanted
-// ---------------------------------------------------------------------------
-//
-// eqdb publishes the items it still has no tooltip or icon for. It takes no
-// filters and answers with the whole list, so it is fetched here — once, and
-// cached — rather than by each panel that wants it. Going through the daemon
-// also keeps the window's content-security policy closed to remote origins,
-// the same reason item lookups come this way.
-//
-// Cross-referencing against loot happens here too, so the window and the
-// overlay cannot disagree about whether an item is worth photographing.
 
 // ---------------------------------------------------------------------------
 // Alerts
@@ -211,15 +145,5 @@ pub(super) async fn post_update_fetch(Json(req): Json<norrlog_api::FetchUpdate>)
     match crate::update::fetch(&req.tag, &req.asset, &dir).await {
         Ok(got) => Json(got).into_response(),
         Err(e) => api_error(StatusCode::BAD_GATEWAY, e),
-    }
-}
-
-/// `GET /api/bundle`: the export document as it stands, for the collector to
-/// check and send. The daemon builds it because the history it is built from
-/// is the daemon's; sending it is the collector's business.
-pub(super) async fn api_bundle(State(s): State<AppState>) -> Response {
-    match build_current(&s) {
-        Ok(b) => Json(b).into_response(),
-        Err(e) => api_error(StatusCode::SERVICE_UNAVAILABLE, e),
     }
 }

@@ -83,60 +83,17 @@ than shipped, so there is nothing to download, and anything can also be spoken
 aloud. Nothing fires while the backlog is being read, so starting the app is
 silent no matter what is in the log.
 
-## eqldb: screenshots and bundles
-
-Contributing to eqldb is the **eqldb collector**'s job, a separate app that
-attaches to this daemon: it keeps the site's wanted list, reads the screenshots
-you take, sends readings and bundles, and holds the upload token. This daemon
-reads eqldb only for item tooltips and the Quest Tracker's Plane of Sky section, and sends it nothing.
-What the collector reads from here is `/api/events` (a `ScreenshotTaken` event
-when the client writes `Taking a screenshot...`), `/api/pickups`, `/api/bags`
-and `/api/bundle`.
-
-## Plane of Sky
-
-The Quest Tracker's Plane of Sky section reads two sources and shows both rather than picking one. The quest
-table is hand-transcribed and ships in `skyquest.rs`; **eqldb** keeps its own,
-assembled from parsed logs. They currently agree on every quest both know, so
-the useful output is the difference:
-
-- **not on eqldb** — quests only this table has (11 of 95 at the time of
-  writing). The `Not on eqldb yet` filter is that list on its own.
-- **draft on eqldb** — the site has it but has not verified it.
-- **disagrees with eqldb** — the giver, phrase, reward or items have drifted
-  apart. Never quietly resolved in either direction; the row says which is
-  which and the mismatch is shown in full.
-
-eqldb also supplies item icons and links, the giver's recorded dialogue for
-quests this character has never hailed, and observed drop counts per creature
-under each island. Those counts are a floor — what has been seen across
-contributed logs — so they are written as "seen N times", never as a rate.
-No item data ships with the app, so anything the site has not reached yet
-has no card.
-
-## The record, and the bundle
+## The record
 
 Two readings of a log happen at once. The **live** one is what every panel
-shows: encounters, buffs, what is happening now. The **record** is what a site
-can be built from — who else was in the zone, what a creature considered at,
-which faction a kill moved, how high a skill has climbed, where a marker was
-written down, where a corpse fell.
+shows: encounters, buffs, what is happening now. The **record** is what the
+in-app pages are built from — who else was in the zone, what a creature
+considered at, which faction a kill moved, how high a skill has climbed, where
+a marker was written down, where a corpse fell.
 
-Both come out of the same parse. The record's six collectors live in
-`norrlog_core::collect` (in norrlog-engine) and are driven from `Engine::push_entry`, so a rule
-about how to read a line exists once. They were previously read by a second
-program (`eqldb-logscan`) opening the same 161 MB file again.
-
-```sh
-# Parse one log and write the record as JSON — the file names and shapes
-# eqldb's rebuild has always written, so the two readings can be diffed.
-norrlogd --log <log> --game-dir <dir> --record-out <dir>
-```
-
-`GET /api/bundle` is the contribution bundle built from that record, which
-the collector previews and sends. `--bundle-out <file>` writes the same
-bundle with no window, and prints what an ingest of it would do to each table.
-See `crate::bundle` for why that is a set of verdicts rather than row counts.
+Both come out of the same parse. The record's collectors live in
+`norrlog_core::collect` (in norrlog-engine) and are driven from
+`Engine::push_entry`, so a rule about how to read a line exists once.
 
 ## API
 
@@ -146,15 +103,11 @@ See `crate::bundle` for why that is a set of verdicts rather than row counts.
 | `GET /api/encounters` | History — `?search=`, `?zone=`, `?since=`, `?until=`, `?min_duration=`, `?limit=`, `?offset=` |
 | `GET /api/encounters/:id` | Full breakdown for one fight |
 | `GET /api/loot` | Aggregated loot |
-| `GET /api/sky` | Plane of Sky quest progress, with eqldb's own record of the same quests alongside it — `?refresh=1` re-asks the site |
 | `GET /api/missions` | Missions' replay timers: those still running (soonest first) and those run out within a day |
 | `GET /api/hello` | Who this daemon is, what it follows, and its API version |
 | `WS /api/events` | Typed live events: pickups, zoning, screenshots, inventory dumps |
 | `GET /api/pickups` · `/api/bags` | What you picked up (`?since=`), and what your inventory dumps hold |
-| `GET /api/bundle` | The contribution bundle, for the collector to preview and send |
 | `GET /api/panels` · `PUT`/`DELETE /api/panels/{id}` | Panels other apps put up for the overlay |
-| `GET /api/item-brief` | Icons, site slugs and "does eqldb know this" for a batch of items — `?names=` `\|`-separated |
-| `GET /api/bundle/contributor` · `POST` | `{contributor}` — the name your rows are filed under on the site. Kept here rather than taken from the upload token |
 | `GET /api/items` | Item database: recipes, drop sources, prices, combine counts |
 | `GET /api/drops` | What dropped from what, with the kills behind each count |
 | `GET /api/classes` | Detected classes with evidence |
@@ -220,9 +173,8 @@ success and *after* a failure, so both orders are read. The `Consumed` lines
 follow the same asymmetry, and are attributed the same way. What is left is the
 recipe that never skills you up at all, which no reading of the log can reach;
 those come from a recipe book of recipes seen in the game. The daemon reads every
-book in `<config>/recipe-books/<game>/`: for Legends, eqldb's recipe list, which
-it fetches and keeps there (a fresh copy counts from the next start). EverQuest's
-site does not list its recipes yet. EQTraders' listings are not read. The build
+book in `<config>/recipe-books/<game>/` (a book added counts from the next
+start). EQTraders' listings are not read. The build
 does carry the list of
 **tools**, because a combine hands its tools back and the client announces that
 with the same line it uses for the thing you made — on one character's log that

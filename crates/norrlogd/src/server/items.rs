@@ -1,35 +1,7 @@
-//! Items: what the character carries (from inventory dumps), item and spell
-//! lookups, briefs and icons, achievements.
+//! Items: what the character carries (from inventory dumps), spell lookups
+//! and achievements.
 
 use super::*;
-
-/// The item-id record, whole.
-///
-/// Served rather than left as a file for other programs to find, because a
-/// file is a path every reader has to be told and this daemon is already the
-/// thing that knows where the record lives. The capture tree reads it to
-/// decide which items still want photographing; `eqldb-export` reads it into
-/// the bundle.
-///
-/// Whole rather than paged: it is a couple of thousand rows and every caller
-/// so far wants all of them.
-pub(super) async fn item_ids(State(state): State<AppState>) -> impl IntoResponse {
-    let Some(ids) = &state.ids else {
-        return (
-            axum::http::StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({
-                "error": "no item-id record: this daemon has no config directory to keep one in"
-            })),
-        )
-            .into_response();
-    };
-    let guard = ids.locked("item ids");
-    Json(serde_json::json!({
-        "path": guard.path().to_string_lossy(),
-        "registry": guard.registry(),
-    }))
-    .into_response()
-}
 
 // An earlier draft let a carried item answer to the other names its id has been
 // written under, on the reasoning that the site might use a different spelling.
@@ -98,7 +70,7 @@ pub(super) fn my_dumps(state: &AppState, ids: &Arc<Mutex<crate::dumps::Ids>>) ->
     (me, read, seen)
 }
 
-/// Items in the dumps, one per name as [`crate::itemdb::match_key`] folds it,
+/// Items in the dumps, one per name as [`norrlog_core::drops::match_key`] folds it,
 /// with every grade held.
 pub(super) fn bag_items(dumps: &[(String, String)]) -> Vec<norrlog_api::BagItem> {
     let mut out: std::collections::BTreeMap<String, (String, std::collections::BTreeSet<u32>)> =
@@ -108,7 +80,7 @@ pub(super) fn bag_items(dumps: &[(String, String)]) -> Vec<norrlog_api::BagItem>
             continue;
         };
         for r in rows {
-            let k = crate::itemdb::match_key(&r.item);
+            let k = norrlog_core::drops::match_key(&r.item);
             if k.is_empty() {
                 continue;
             }
@@ -280,148 +252,8 @@ pub(super) async fn items(State(s): State<AppState>) -> Json<crate::engine::Item
     Json(db)
 }
 
-/// How many item lookups may be in flight at once.
-///
-/// The site is a small program on somebody's server, and a page listing two
-/// hundred items would otherwise open two hundred connections to it at once.
-/// Eight keeps a cold fetch of the whole Plane of Sky item set to a few
-/// seconds without behaving like a load test.
-pub(super) const BRIEF_CONCURRENCY: usize = 8;
-
-/// The most names one request may ask about, so a caller cannot turn a single
-/// URL into an unbounded fan-out. The renderer chunks past this.
-pub(super) const BRIEF_MAX: usize = 150;
-
-#[derive(Debug, Deserialize)]
-pub(super) struct BriefQuery {
-    /// Item names, `|`-separated. Not commas: item names contain those, and
-    /// `|` appears in none of them.
-    pub(super) names: Option<String>,
-}
-
-/// Icons and site links for a batch of items, in one request.
-///
-/// # Why a batch
-///
-/// A list of quest requirements wants an icon per row, and eqdb answers about
-/// one item at a time. Asking from the renderer would be one request per row
-/// with the window's own connection limit in the way; asking here means the
-/// lookups share this process's cache — already warm for anything hovered —
-/// and run a few at a time against the site.
-///
-/// The reply is deliberately thin. Everything needed to draw a row and link it
-/// is here, and nothing else: the full record is a hover away.
-pub(super) async fn item_brief(State(s): State<AppState>, Query(q): Query<BriefQuery>) -> Response {
-    let names: Vec<String> = q
-        .names
-        .unwrap_or_default()
-        .split('|')
-        .map(|n| n.trim().to_string())
-        .filter(|n| !n.is_empty())
-        .take(BRIEF_MAX)
-        .collect();
-
-    let mut out = serde_json::Map::new();
-    for chunk in names.chunks(BRIEF_CONCURRENCY) {
-        let mut set = tokio::task::JoinSet::new();
-        for name in chunk {
-            let db = s.itemdb.clone();
-            let name = name.clone();
-            set.spawn(async move {
-                // Graded drops are the same item; the site only knows the
-                // ungraded name.
-                let base = norrlog_core::drops::canonical_item(&name).to_string();
-                let found = db.item(&base).await;
-                (name, base, found)
-            });
-        }
-        while let Some(Ok((name, base, found))) = set.join_next().await {
-            let m = found
-                .as_ref()
-                .and_then(|v| v.get("matches"))
-                .and_then(|v| v.as_array())
-                .and_then(|a| a.first());
-            out.insert(
-                name,
-                serde_json::json!({
-                    "on_site": m.is_some(),
-                    // The slug the site files it under, by that site's own
-                    // rule: the card links to the page with it. Derived
-                    // rather than read back: `/api/item` echoes the name it
-                    // was asked for.
-                    "slug": s.itemdb.slug_for(&base),
-                    "icon": m.and_then(|m| m.get("icon")).filter(|i| !i.is_null()),
-                }),
-            );
-        }
-    }
-
-    Json(serde_json::json!({
-        "ok": true,
-        "base": s.itemdb.base(),
-        "count": out.len(),
-        "items": out,
-    }))
-    .into_response()
-}
-
-/// Item reference data: name, stats, icon and a link back to the wiki.
-///
-/// Served as one map rather than folded into the Sky payload, so rewards and
-/// quest items share a single lookup and the quest response stays about
-/// progress.
-/// One item, for a tooltip.
-///
-/// Answers from eqdb when it can (the bundled data behind it is empty now;
-/// see [`WIKI_ITEMS`]), and says which in `source` — a tooltip drawn from a file inside this binary and
-/// one drawn from the live site are not the same claim, and the panel should
-/// be able to say so.
-///
-/// Always 200. A name nothing knows about is a normal outcome, not an error:
-/// the client writes plenty of item names no reference has ever heard of.
-pub(super) async fn item_lookup(
-    State(s): State<AppState>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Response {
-    let raw = q.get("name").cloned().unwrap_or_default();
-    // Graded drops are the same item; the tracker already folds them and the
-    // site only knows the ungraded name.
-    let name = norrlog_core::drops::canonical_item(&raw).to_string();
-
-    let live = s.itemdb.item(&name).await;
-    // The bundled data is empty (see `WIKI_ITEMS`), so `bundled` is always
-    // none and an item eqdb cannot answer for is "unknown": with the site
-    // off or unreachable there are no stats or icons. The field stays so
-    // clients that still read it keep working.
-    let bundled: Option<serde_json::Value> = serde_json::from_str::<serde_json::Value>(WIKI_ITEMS)
-        .ok()
-        .and_then(|m| m.get(name.to_lowercase()).cloned());
-    let source = match (&live, &bundled) {
-        (Some(_), _) => "eqdb",
-        (None, Some(_)) => "bundled",
-        (None, None) => "unknown",
-    };
-    Json(serde_json::json!({
-        "name": name,
-        "source": source,
-        "base": s.itemdb.base(),
-        "eqdb": live,
-        "wiki": bundled,
-    }))
-    .into_response()
-}
-
-/// One spell, for a tooltip.
-///
-/// The name is resolved against the local spell file first so the site can be
-/// asked by id: ranks share a display name, and "Puma Maw II" and "Puma Maw
-/// III" are one word to a text search but different spells to a player reading
-/// a tooltip. Only when the file cannot place the name does this fall back to
-/// asking by name.
-///
-/// The local file answers on its own too — which classes can cast it and at
-/// what level — so a tooltip still has something to show when the site is
-/// unreachable.
+/// One spell, for a tooltip: which classes can cast it and at what level,
+/// from the local spell file.
 pub(super) async fn spell_lookup(
     State(s): State<AppState>,
     Query(q): Query<std::collections::HashMap<String, String>>,
@@ -432,7 +264,7 @@ pub(super) async fn spell_lookup(
     }
 
     // What this binary knows by itself, from spells_us.txt.
-    let (id, local) = {
+    let local = {
         let engine = s.engine.locked("engine");
         let db = engine.spell_db();
         let base = norrlog_core::spell::base_spell_name(&name);
@@ -440,70 +272,23 @@ pub(super) async fn spell_lookup(
         if ids.is_empty() {
             ids = db.candidates_for_name(base).to_vec();
         }
-        let first = ids.first().copied();
-        let local = first.and_then(|i| db.get(i)).map(|sp| {
+        ids.first().and_then(|&i| db.get(i)).map(|sp| {
             serde_json::json!({
                 "id": sp.id,
                 "name": sp.name,
                 "is_charm": sp.is_charm,
                 "classes": db.class_levels_for_name(&sp.name),
             })
-        });
-        (first, local)
+        })
     };
 
-    let live = s.itemdb.spell(id, &name).await;
-    let source = match (&live, &local) {
-        (Some(_), _) => "eqdb",
-        (None, Some(_)) => "local",
-        (None, None) => "unknown",
-    };
+    let source = if local.is_some() { "local" } else { "unknown" };
     Json(serde_json::json!({
         "name": name,
         "source": source,
-        "base": s.itemdb.base(),
-        "eqdb": live,
         "local": local,
     }))
     .into_response()
-}
-
-/// An item icon sheet, fetched from the companion site and passed through.
-///
-/// Exists so the window's content-security policy names this daemon and
-/// nothing else. The site is moving from localhost to a public domain, and a
-/// policy that lists origins would need editing — and a rebuild — every time
-/// that changed.
-pub(super) async fn item_icon(
-    State(s): State<AppState>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> Response {
-    let path = q.get("path").cloned().unwrap_or_default();
-    match s.itemdb.icon(&path).await {
-        Some((content_type, bytes)) => (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, content_type),
-                // The sheets are static and the daemon caches them anyway;
-                // this stops the window re-asking as panels redraw.
-                (header::CACHE_CONTROL, "public, max-age=3600".to_string()),
-            ],
-            bytes,
-        )
-            .into_response(),
-        // A missing icon is not an error worth a red line in the console: the
-        // card simply renders without one.
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-/// This character's `<Name>_<server>-Achievements.txt`, from beside its
-/// inventory dump.
-pub(super) fn achievements_dump(
-    s: &AppState,
-    ids: &Arc<Mutex<crate::dumps::Ids>>,
-) -> Option<String> {
-    achievements_dump_file(s, ids).and_then(|p| std::fs::read_to_string(p).ok())
 }
 
 pub(super) fn achievements_dump_file(
@@ -541,8 +326,10 @@ pub(super) async fn achievements(
         .and_then(unix);
     let now = unix(std::time::SystemTime::now()).unwrap_or(0);
     let mut categories = norrlog_core::achievements::parse(&text);
-    // The dump's time in the log's clock, as for the inventory dump: see
-    // `questline_inputs`.
+    // When the dump was written, in the log's clock: the client writes local
+    // time with no zone on it, so a file's time is out by the zone. The log
+    // file's own time is when its newest line was written, which measures
+    // the zone to the quarter hour.
     let killed: std::collections::HashSet<String> = {
         let e = s.engine.locked("engine");
         let newest = e.last_timestamp();
@@ -595,50 +382,6 @@ pub(super) fn my_dump_prefixes(
             Some((dump.parent()?.to_path_buf(), prefix))
         })
         .collect()
-}
-
-/// The skill a recipe dump is for, if `file` is one of `prefix`'s.
-pub(super) fn recipe_file_skill<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
-    file.strip_prefix(prefix)?
-        .strip_prefix('-')?
-        .strip_suffix("-Recipes.txt")
-        .filter(|s| !s.is_empty())
-}
-
-/// How many of each item the dumps hold, bank included, by
-/// [`norrlog_core::questline::item_key`].
-pub(super) fn bag_counts(dumps: &[(String, String)]) -> std::collections::HashMap<String, u64> {
-    let mut out = std::collections::HashMap::new();
-    for (_, text) in dumps {
-        let mut lines = text.lines().map(|l| l.trim_end_matches('\r'));
-        let header: Vec<&str> = lines
-            .next()
-            .map(|h| h.split('\t').map(str::trim).collect())
-            .unwrap_or_default();
-        let col = |want: &str| header.iter().position(|h| h.eq_ignore_ascii_case(want));
-        let (Some(name_at), Some(count_at)) = (col("Name"), col("Count")) else {
-            continue;
-        };
-        for line in lines {
-            let cells: Vec<&str> = line.split('\t').collect();
-            let Some(name) = cells.get(name_at) else {
-                continue;
-            };
-            // The Equipment section writes Name and ID and no Count: one
-            // each. It holds the maxed tradeskill trophies, among others.
-            let n: u64 = match cells.get(count_at) {
-                Some(c) => c.trim().parse().unwrap_or(0),
-                None => 1,
-            };
-            let name = name.trim();
-            if n == 0 || name.is_empty() || name.eq_ignore_ascii_case("empty") {
-                continue;
-            }
-            *out.entry(norrlog_core::questline::item_key(name))
-                .or_default() += n;
-        }
-    }
-    out
 }
 
 #[derive(Deserialize)]

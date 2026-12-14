@@ -589,11 +589,7 @@ pub(super) fn death_window_line(x: &norrlog_api::DeathRecord) -> String {
     }
 }
 
-/// With the item card on each name, which the renderer's table lacks.
-pub(super) fn loot_card(
-    e: &norrlog_api::Encounter,
-    items: &Entity<crate::item_tip::ItemCards>,
-) -> Div {
+pub(super) fn loot_card(e: &norrlog_api::Encounter) -> Div {
     let c = card("Loot & coin");
     if e.loot.is_empty() && e.coin_copper == 0 {
         return c.child(empty("No loot"));
@@ -611,14 +607,7 @@ pub(super) fn loot_card(
                 SharedString::from(format!("loot-{i}")),
                 LOOT_COLS,
                 vec![
-                    crate::item_tip::item_tip(
-                        div()
-                            .id(SharedString::from(format!("loot-item-{i}")))
-                            .child(l.item.clone()),
-                        items,
-                        &l.item,
-                    )
-                    .into_any_element(),
+                    cell(l.item.clone()),
                     cell(l.quantity.to_string()),
                     dim(l.source.clone().unwrap_or_else(|| "—".into())),
                 ],

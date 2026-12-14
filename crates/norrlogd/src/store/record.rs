@@ -85,10 +85,9 @@ impl Store {
 
     /// The whole record on file, merged across every log and character.
     ///
-    /// This is what a bundle is built from. The per-log reports the engine
-    /// serves are one log's reading; this is the accumulation, which is the
-    /// only thing that can honestly be sent — the daemon follows one log at a
-    /// time and the site is owed everything ever seen.
+    /// The per-log reports the engine serves are one log's reading; this is
+    /// the accumulation — the daemon follows one log at a time, and the pages
+    /// want everything ever seen.
     ///
     /// `source` on each report reads `history` rather than a log's stem, for
     /// the same reason: there is no one log this came from.

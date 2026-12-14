@@ -1,105 +1,5 @@
 use super::*;
 
-/// A bundle carries only what was played, and the daemon's own reads do
-/// not change.
-#[test]
-fn a_bundle_leaves_out_the_test_server_and_scratch_logs() {
-    let s = Store::in_memory().unwrap();
-    for (server, source, item, n) in [
-        (
-            "freeport",
-            "/mnt/Logs/eqlog_Tharn_freeport.txt",
-            "Rusty Dagger",
-            3,
-        ),
-        (
-            "test",
-            "/mnt/Logs/eqlog_Brennagh_test.txt",
-            "Rusty Dagger",
-            5,
-        ),
-        (
-            "freeport",
-            "/tmp/scratch/eqlog_Capped_freeport.txt",
-            "Bone Chips",
-            7,
-        ),
-    ] {
-        s.conn
-            .execute(
-                "INSERT INTO item_drops (game, character, server, source, item, npc,
-                                         zones, looted, quantity, first_seen, last_seen)
-                 VALUES ('everquest-legends', 'X', ?1, ?2, ?3, 'a skeleton', '', ?4, ?4, 1, 2)",
-                params![server, source, item, n],
-            )
-            .unwrap();
-        s.conn
-            .execute(
-                "INSERT INTO npc_kills (game, character, server, source, npc, kills)
-                 VALUES ('everquest-legends', 'X', ?1, ?2, 'a skeleton', ?3)",
-                params![server, source, n],
-            )
-            .unwrap();
-        s.conn
-            .execute(
-                "INSERT INTO sources (path, last_seen, bytes) VALUES (?1, 2, 1)",
-                params![source],
-            )
-            .unwrap();
-    }
-    let b = crate::bundle::build(&s, None, "operator", 10).unwrap();
-    let drops: Vec<(String, u64)> = b.drops.iter().map(|d| (d.item.clone(), d.looted)).collect();
-    assert_eq!(drops, [("Rusty Dagger".to_string(), 3)]);
-    assert_eq!(b.kills.iter().map(|k| k.kills).sum::<u64>(), 3);
-    let logs: Vec<String> = b.logs.iter().map(|l| l.id.clone()).collect();
-    assert_eq!(
-        logs,
-        [crate::bundle::log_id("/mnt/Logs/eqlog_Tharn_freeport.txt")]
-    );
-
-    // Gone with the guard: the daemon's own pages still see every log.
-    let all: u64 = s.all_drops().unwrap().iter().map(|d| d.looted).sum();
-    assert_eq!(all, 15);
-    assert_eq!(s.sources().unwrap().len(), 3);
-}
-
-/// The raid-kill export obeys the same guard as a bundle.
-///
-/// One history held 46 test-server kills, and the first export sent every
-/// one of them to the site.
-#[test]
-fn the_raid_kill_export_leaves_out_the_test_server() {
-    let s = Store::in_memory().unwrap();
-    for (at, character, server) in [(100, "Tharn", "freeport"), (200, "Brennagh", "test")] {
-        s.conn
-            .execute(
-                "INSERT INTO boss_kills (timestamp, boss, difficulty, character, server)
-                 VALUES (?1, 'Lady Vox', 0, ?2, ?3)",
-                params![at, character, server],
-            )
-            .unwrap();
-    }
-    {
-        let _played = s.played_only().unwrap();
-        let kills: Vec<String> = s
-            .exported_kills()
-            .unwrap()
-            .into_iter()
-            .map(|k| k.character)
-            .collect();
-        assert_eq!(kills, ["Tharn"]);
-        assert_eq!(
-            s.kill_scopes().unwrap(),
-            [("Tharn".to_string(), "freeport".to_string())]
-        );
-    }
-    assert_eq!(
-        s.exported_kills().unwrap().len(),
-        2,
-        "unguarded, the daemon sees both"
-    );
-}
-
 /// A record built the way the engine builds one, so these exercise the
 /// real collectors rather than hand-written rows.
 fn record_over(text: &str) -> crate::record::Settled {
@@ -238,151 +138,6 @@ fn re_reading_one_log_replaces_only_its_own_rows() {
         both.consider.considers[0].considers,
         twice.consider.considers[0].considers * 2,
         "two logs that saw the same thing saw it twice"
-    );
-}
-
-/// Where a drop happened survives the trip to disk, folds a graded name
-/// onto its base the way the parent row does, and does not double when
-/// the same log is read twice.
-///
-/// The fold is the part worth a test. `all_drops` folds
-/// `Woven Skull Cap +1` onto `Woven Skull Cap`; if the breakdown did not
-/// fold identically, a row would carry places summing to more loots than
-/// the row itself records, and the difference would look like a parser
-/// fault rather than a join.
-#[test]
-fn drop_places_survive_the_round_trip_and_fold_like_their_row() {
-    use norrlog_core::drops::{DropPlace, DropReport, DropSighting, ItemDrops};
-    use norrlog_core::game::Game;
-
-    let sighting = |zone: &str, mode: &str, difficulty: u8, looted: u64| DropSighting {
-        npc: "a black wolf".into(),
-        zones: vec![zone.to_string()],
-        places: vec![DropPlace {
-            zone: zone.to_string(),
-            mode: mode.to_string(),
-            difficulty,
-            looted,
-            quantity: looted,
-        }],
-        looted,
-        left: 0,
-        quantity: looted,
-        kills: looted,
-        grades: Vec::new(),
-        first_seen: 1,
-        last_seen: 2,
-    };
-    let report = DropReport {
-        game: Game::EverQuestLegends,
-        kills: Vec::new(),
-        items: vec![
-            ItemDrops {
-                item: "Woven Skull Cap".into(),
-                game: Game::EverQuestLegends,
-                sources: vec![sighting("rivervale", "open", 0, 5)],
-                looted: 5,
-                left: 0,
-                quantity: 5,
-                grades: Vec::new(),
-            },
-            // The same item under its graded name, as rows written before
-            // the ungraded key are still on file.
-            ItemDrops {
-                item: "Woven Skull Cap +1".into(),
-                game: Game::EverQuestLegends,
-                sources: vec![sighting("misty thicket", "instance", 1, 3)],
-                looted: 3,
-                left: 0,
-                quantity: 3,
-                grades: Vec::new(),
-            },
-        ],
-    };
-
-    let mut st = Store::in_memory().unwrap();
-    st.put_drops("everquest-legends", "log-a", &report).unwrap();
-    st.put_drops("everquest-legends", "log-a", &report).unwrap();
-
-    let places = st.all_drop_places().unwrap();
-    let key = (
-        "everquest-legends".to_string(),
-        "woven skull cap".to_string(),
-        "a black wolf".to_string(),
-    );
-    let got = places
-        .get(&key)
-        .expect("both names fold onto the base item");
-    assert_eq!(got.len(), 2, "two places, not four: {got:?}");
-    assert_eq!(
-        got.iter().map(|p| p.3).sum::<u64>(),
-        8,
-        "reading one log twice is not twice as many loots: {got:?}"
-    );
-    // Biggest first.
-    assert_eq!(got[0].0, "rivervale");
-    assert_eq!(got[0].1, "open");
-    assert_eq!(got[1].2, 1, "the instance tier is kept, not flattened");
-}
-
-/// A place that stops being reported is gone, not left behind.
-///
-/// The parent row is keyed on the pairing so a rewrite replaces it. A
-/// place is keyed on the place, so `INSERT OR REPLACE` alone would leave
-/// a zone nothing supports any more sitting on file forever.
-#[test]
-fn a_place_that_stops_being_reported_is_removed() {
-    use norrlog_core::drops::{DropPlace, DropReport, DropSighting, ItemDrops};
-    use norrlog_core::game::Game;
-
-    let report = |zone: &str| DropReport {
-        game: Game::EverQuestLegends,
-        kills: Vec::new(),
-        items: vec![ItemDrops {
-            item: "Chunk of Meat".into(),
-            game: Game::EverQuestLegends,
-            sources: vec![DropSighting {
-                npc: "a black wolf".into(),
-                zones: vec![zone.to_string()],
-                places: vec![DropPlace {
-                    zone: zone.to_string(),
-                    mode: "open".into(),
-                    difficulty: 0,
-                    looted: 1,
-                    quantity: 1,
-                }],
-                looted: 1,
-                left: 0,
-                quantity: 1,
-                kills: 1,
-                grades: Vec::new(),
-                first_seen: 1,
-                last_seen: 2,
-            }],
-            looted: 1,
-            left: 0,
-            quantity: 1,
-            grades: Vec::new(),
-        }],
-    };
-
-    let mut st = Store::in_memory().unwrap();
-    st.put_drops("everquest-legends", "log-a", &report("rivervale"))
-        .unwrap();
-    st.put_drops("everquest-legends", "log-a", &report("misty thicket"))
-        .unwrap();
-    let places = st.all_drop_places().unwrap();
-    let got = places
-        .get(&(
-            "everquest-legends".to_string(),
-            "chunk of meat".to_string(),
-            "a black wolf".to_string(),
-        ))
-        .expect("the pairing is on file");
-    assert_eq!(
-        got.iter().map(|p| p.0.as_str()).collect::<Vec<_>>(),
-        vec!["misty thicket"],
-        "the zone the re-read no longer reports is gone: {got:?}"
     );
 }
 
@@ -1203,70 +958,6 @@ fn the_aa_game_is_backfilled_from_evidence() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Two characters sharing one database must not share one history.
-#[test]
-fn characters_do_not_see_each_others_history() {
-    let dir = std::env::temp_dir().join("norrlog-identity-test");
-    let _ = std::fs::remove_dir_all(&dir);
-    let path = dir.join("history.db");
-
-    let mut a = Store::open_as(&path, "Tharn", "freeport").unwrap();
-    a.put_kills(&[StoredKill {
-        timestamp: 100,
-        boss: "Innoruuk".into(),
-        difficulty: 4,
-        zone: "Plane of Hate".into(),
-        solo: false,
-        build: "WAR/BRD/DRU".into(),
-        duration: 300,
-        your_damage: 24_274,
-        your_dps: 80.9,
-    }])
-    .unwrap();
-    a.put_sky_turnins(&[turn_in("Nature", 100, 0)]).unwrap();
-    drop(a);
-
-    let mut b = Store::open_as(&path, "Alt", "freeport").unwrap();
-    assert_eq!(b.kills().unwrap().len(), 0, "an alt starts empty");
-    assert_eq!(b.sky_turnin_counts().unwrap().len(), 0);
-    b.put_kills(&[StoredKill {
-        timestamp: 200,
-        boss: "Cazic Thule".into(),
-        difficulty: 1,
-        zone: "Plane of Fear".into(),
-        solo: true,
-        build: "ROG".into(),
-        duration: 60,
-        your_damage: 10,
-        your_dps: 1.0,
-    }])
-    .unwrap();
-    // Same character name on a different server is a different character.
-    let c = Store::open_as(&path, "Tharn", "other").unwrap();
-    assert_eq!(c.kills().unwrap().len(), 0);
-    drop(b);
-    drop(c);
-
-    let a = Store::open_as(&path, "Tharn", "freeport").unwrap();
-    let kills = a.kills().unwrap();
-    assert_eq!(kills.len(), 1);
-    assert_eq!(kills[0].boss, "Innoruuk");
-    assert_eq!(a.counts().unwrap().0, 1);
-    assert_eq!(a.sky_turnin_counts().unwrap().len(), 1);
-
-    let mut seen = a.characters().unwrap();
-    seen.sort();
-    assert_eq!(
-        seen,
-        vec![
-            ("Alt".to_string(), "freeport".to_string(), 1),
-            ("Tharn".to_string(), "freeport".to_string(), 1),
-        ]
-    );
-    drop(a);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// A log read again from its start replaces its span: the fight titled
 /// after you, and the one you were never in, go; a fight outside the
 /// span, from another log, stays.
@@ -1754,176 +1445,62 @@ fn levels_are_keyed_by_level_and_start() {
     assert_eq!(s.levels().unwrap().len(), 1);
 }
 
-fn turn_in(quest: &str, at: i64, occurrence: u32) -> norrlog_core::skyquest::SkyTurnIn {
-    norrlog_core::skyquest::SkyTurnIn {
-        quest: quest.into(),
-        at,
-        occurrence,
-    }
-}
-
-/// Two turn-ins of one quest in the same second are two, and storing the
-/// same records again adds nothing.
 #[test]
-fn sky_turn_ins_in_one_second_are_stored_apart() {
-    let mut s = Store::in_memory().unwrap();
-    let rows = [turn_in("Nature", 100, 0), turn_in("Nature", 100, 1)];
-    s.put_sky_turnins(&rows).unwrap();
-    s.put_sky_turnins(&rows).unwrap();
-    assert_eq!(
-        s.sky_turnin_counts().unwrap(),
-        [("Nature".to_string(), 2, 100)]
-    );
-}
-
-/// A database from before turn-ins were numbered keeps its rows, as
-/// occurrence 0, and takes a second turn-in in an already stored second.
-#[test]
-fn stored_sky_turn_ins_gain_an_occurrence() {
-    let dir = std::env::temp_dir().join("norrlog-sky-occurrence-test");
+fn characters_do_not_see_each_others_history() {
+    let dir = std::env::temp_dir().join("norrlog-identity-test");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("history.db");
-    drop(Store::open_as(&path, "Tharn", "freeport").unwrap());
-    {
-        let conn = Connection::open(&path).unwrap();
-        conn.execute_batch(
-            "DROP TABLE sky_turnins;
-             CREATE TABLE sky_turnins (
-                 character TEXT NOT NULL, server TEXT NOT NULL,
-                 quest TEXT NOT NULL, at INTEGER NOT NULL,
-                 PRIMARY KEY (character, server, quest, at)
-             );
-             INSERT INTO sky_turnins VALUES ('Tharn', 'freeport', 'Nature', 100);",
-        )
-        .unwrap();
-    }
-    let mut s = Store::open_as(&path, "Tharn", "freeport").unwrap();
+
+    let mut a = Store::open_as(&path, "Tharn", "freeport").unwrap();
+    a.put_kills(&[StoredKill {
+        timestamp: 100,
+        boss: "Innoruuk".into(),
+        difficulty: 4,
+        zone: "Plane of Hate".into(),
+        solo: false,
+        build: "WAR/BRD/DRU".into(),
+        duration: 300,
+        your_damage: 24_274,
+        your_dps: 80.9,
+    }])
+    .unwrap();
+    drop(a);
+
+    let mut b = Store::open_as(&path, "Alt", "freeport").unwrap();
+    assert_eq!(b.kills().unwrap().len(), 0, "an alt starts empty");
+    b.put_kills(&[StoredKill {
+        timestamp: 200,
+        boss: "Cazic Thule".into(),
+        difficulty: 1,
+        zone: "Plane of Fear".into(),
+        solo: true,
+        build: "ROG".into(),
+        duration: 60,
+        your_damage: 10,
+        your_dps: 1.0,
+    }])
+    .unwrap();
+    // Same character name on a different server is a different character.
+    let c = Store::open_as(&path, "Tharn", "other").unwrap();
+    assert_eq!(c.kills().unwrap().len(), 0);
+    drop(b);
+    drop(c);
+
+    let a = Store::open_as(&path, "Tharn", "freeport").unwrap();
+    let kills = a.kills().unwrap();
+    assert_eq!(kills.len(), 1);
+    assert_eq!(kills[0].boss, "Innoruuk");
+    assert_eq!(a.counts().unwrap().0, 1);
+
+    let mut seen = a.characters().unwrap();
+    seen.sort();
     assert_eq!(
-        s.sky_turnin_counts().unwrap(),
-        [("Nature".to_string(), 1, 100)]
+        seen,
+        vec![
+            ("Alt".to_string(), "freeport".to_string(), 1),
+            ("Tharn".to_string(), "freeport".to_string(), 1),
+        ]
     );
-    s.put_sky_turnins(&[turn_in("Nature", 100, 0), turn_in("Nature", 100, 1)])
-        .unwrap();
-    assert_eq!(
-        s.sky_turnin_counts().unwrap(),
-        [("Nature".to_string(), 2, 100)]
-    );
-}
-
-/// A bundle carries what was made, from the fullest report of its game:
-/// one report, never a sum, and never another game's.
-#[test]
-fn a_bundle_takes_the_fullest_tradeskill_report_of_its_game() {
-    use norrlog_core::tradeskill::{CraftRecord, TradeskillTracker};
-    let report = |item: &str, made: u32| {
-        let mut r = TradeskillTracker::new().report();
-        r.crafts = vec![CraftRecord {
-            item: item.into(),
-            skill: Some("Baking".into()),
-            successes: made,
-            failures: 1,
-            last_attempt: 0,
-            skill_ups: 0,
-        }];
-        r.total_successes = made;
-        r.total_failures = 1;
-        r
-    };
-    let mut st = Store::in_memory().unwrap();
-    // A played server: "test" is left out of bundles.
-    st.server = "freeport".into();
-    st.put_tradeskills("everquest-legends", "log-a", &report("Bread", 3))
-        .unwrap();
-    st.put_tradeskills("everquest-legends", "log-b", &report("Pie", 9))
-        .unwrap();
-    st.put_tradeskills("everquest", "log-c", &report("Cake", 50))
-        .unwrap();
-    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
-    let made: Vec<_> = b
-        .observed_recipes
-        .iter()
-        .map(|r| (r.product.as_str(), r.basis.as_str(), r.combines))
-        .collect();
-    assert_eq!(made, [("Pie", "combines", 10)]);
-
-    // A whole read that made nothing takes the log's report away.
-    st.put_tradeskills("everquest-legends", "log-b", &report("Pie", 0))
-        .unwrap();
-    let mut none = TradeskillTracker::new().report();
-    none.prices.clear();
-    st.put_tradeskills("everquest-legends", "log-b", &none)
-        .unwrap();
-    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
-    assert_eq!(b.observed_recipes[0].product, "Bread");
-}
-
-/// A Legends bundle lists the Legends logs that gave it something, not live
-/// EverQuest's beside them, and names each by eqldb's id for it.
-#[test]
-fn a_bundle_lists_only_its_games_logs() {
-    let st = Store::in_memory().unwrap();
-    let quiet = "/g/EverQuest Legends/Logs/eqlog_Quiet_freeport.txt";
-    for path in [
-        "/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt",
-        "/g/EverQuest/Logs/eqlog_Tharn_drinal.txt",
-        "/elsewhere/eqlog_Orrin_freeport.txt",
-        quiet,
-    ] {
-        st.conn
-            .execute(
-                "INSERT INTO sources (path, last_seen, bytes) VALUES (?1, 1, 1)",
-                params![path],
-            )
-            .unwrap();
-        // Every log but the quiet one gave a row.
-        if path != quiet {
-            st.conn
-                .execute(
-                    "INSERT INTO npc_kills (game, character, server, source, npc, kills)
-                     VALUES ('everquest-legends', 'X', 'freeport', ?1, 'a rat', 1)",
-                    params![path],
-                )
-                .unwrap();
-        }
-    }
-    let b = crate::bundle::build(&st, None, "tester", 0).unwrap();
-    let mut ids: Vec<_> = b.logs.iter().map(|l| l.id.clone()).collect();
-    ids.sort();
-    // Not readable here, so each is named by its path's hash.
-    let mut want = vec![
-        crate::bundle::log_id("/elsewhere/eqlog_Orrin_freeport.txt"),
-        crate::bundle::log_id("/g/EverQuest Legends/Logs/eqlog_Tharn_freeport.txt"),
-    ];
-    want.sort();
-    assert_eq!(ids, want);
-    assert!(ids.iter().all(|id| id.len() == 16));
-}
-
-/// A log's id is eqldb's: the SHA-256 of its first 64 KiB, unpacked when
-/// gzipped, cut to 16 hex digits.
-#[test]
-fn a_log_is_named_by_its_first_64_kib() {
-    use sha2::{Digest, Sha256};
-    use std::io::Write;
-    let dir = std::env::temp_dir().join(format!("norrlogd-log-id-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let text: Vec<u8> = (0..100_000u32).map(|i| b'a' + (i % 26) as u8).collect();
-    let plain = dir.join("eqlog_Tharn_freeport.txt");
-    std::fs::write(&plain, &text).unwrap();
-    let gz = dir.join("eqlog_Tharn_freeport.txt.gz");
-    let mut enc = flate2::write::GzEncoder::new(
-        std::fs::File::create(&gz).unwrap(),
-        flate2::Compression::default(),
-    );
-    enc.write_all(&text).unwrap();
-    enc.finish().unwrap();
-    let want: String = Sha256::digest(&text[..65536])
-        .iter()
-        .take(8)
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    assert_eq!(crate::bundle::log_id(plain.to_str().unwrap()), want);
-    assert_eq!(crate::bundle::log_id(gz.to_str().unwrap()), want);
+    drop(a);
     let _ = std::fs::remove_dir_all(&dir);
 }

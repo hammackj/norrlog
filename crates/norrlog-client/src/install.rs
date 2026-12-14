@@ -83,8 +83,7 @@ pub fn guess_install(game: Game) -> Option<PathBuf> {
     guess_in(home.as_deref(), game)
 }
 
-/// An EverQuest Legends install, found without asking. The eqldb collector
-/// looks in the same places.
+/// An EverQuest Legends install, found without asking.
 ///
 /// `$NORRLOG_GAME_DIR` first, then the client's default folder inside every
 /// Wine prefix the usual tools make (CrossOver bottles on Linux and macOS,

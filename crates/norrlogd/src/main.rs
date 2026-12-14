@@ -13,14 +13,11 @@
 // release runs clean without it: `cargo clippy -p norrlogd`.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
-mod bundle;
 mod catchup;
 mod checkpoint;
 mod dumps;
 mod files;
-mod guides;
 use norrlog_engine as engine;
-mod itemdb;
 mod locks;
 mod logring;
 mod paths;
@@ -62,12 +59,6 @@ struct Config {
     /// Which game the log is from, when declared. Left `None` to infer it
     /// from the install path.
     game: Option<Game>,
-    /// Origins of the eqdb companion site, tried in order.
-    ///
-    /// A list, because both defaults are right at different times: a local
-    /// instance while the site is being worked on, and the published one
-    /// otherwise. A wrong guess costs a refused connection.
-    eqdb: Vec<String>,
     /// How far back to read on startup, in seconds. `None` reads everything.
     since: Option<i64>,
     /// Exit this many seconds after the last client has gone and nothing has
@@ -79,17 +70,6 @@ struct Config {
     no_tray: bool,
     /// A previously accumulated item-id record to take on, once.
     adopt_item_ids: Option<PathBuf>,
-    /// Read the log once, write the record's reports as JSON, and exit.
-    record_out: Option<PathBuf>,
-    /// Every `--log` given, in order. `log` above is the one the daemon
-    /// follows; this is the whole list, which only the one-shot bundle modes
-    /// read. A contributor has one log per character per server and the
-    /// record is the union of all of them.
-    logs: Vec<PathBuf>,
-    /// Build the bundle from the record and write it here, then exit.
-    bundle_out: Option<PathBuf>,
-    /// Whose rows these are, for this run. Falls back to the name on file.
-    contributor: Option<String>,
 }
 
 /// Parse a load window: `2h`, `4h`, `8h`, `1d`, `2d`, `all`. Shared with
@@ -98,18 +78,6 @@ struct Config {
 fn parse_since(raw: &str) -> Option<Option<i64>> {
     norrlog_client::since::parse(raw)
 }
-
-/// Where to look for the companion site when nothing says otherwise.
-///
-/// The published site, and only it, now that there is one. A local instance
-/// was tried first while the site was being built, which was right then and is
-/// wrong now: it meant whoever happened to be running a copy on port 8788 got
-/// different answers from everyone else, and a half-built local copy silently
-/// took precedence over the finished article.
-///
-/// Developing against a local instance is still a `--eqdb http://localhost:8788`
-/// away — deliberately something you say rather than something you get.
-const DEFAULT_EQDB: &[&str] = &["https://eqldb.hammackj.com"];
 
 const HELP: &str = "norrlogd — EverQuest Legends log parser daemon
 
@@ -149,43 +117,11 @@ OPTIONS:
                        been overwritten, which no rescan can recover. Ids
                        already known are left alone, so running it twice
                        changes nothing.
-    --bundle-out <file>
-                       Parse, build the contribution bundle, print what
-                       sending it would do to the site, write it here and
-                       exit. Follows nothing and opens no port. This daemon
-                       never sends it.
-
-                       Reads *every* log it is given, not the newest: pass
-                       --log more than once, or --logs-dir on its own to read
-                       the whole folder. A bundle says what you know, and
-                       that is the union of your characters. The record
-                       accumulates in the same history the app uses, so a log
-                       read today still counts after it has rotated away.
-    --contributor <name>
-                       Whose rows these are, for this run. A name, given by
-                       the person it belongs to -- never taken from the
-                       token, which would be a credential filing rows under
-                       a name nobody chose.
-    --record-out <dir> Parse the log once, write the record — considers,
-                       faction, players, skills, carto, spots — into <dir> as
-                       <what>.<log stem>.json, and exit. The file names and
-                       shapes eqldb's rebuild has always written, so the two
-                       readings of one log can be diffed against each other.
-                       Touches no history database and follows nothing.
     --idle-exit <secs> Exit once no client has held a socket open and nothing
                        has been asked of the daemon for <secs> seconds. For a
                        daemon shared by several apps: whichever starts it, it
                        outlives any one of them and goes when all are done.
                        The OBS overlay holds a socket, so a stream keeps it up.
-    --eqdb <url>       Origin of the eqdb companion site, used for item
-                       tooltips (default https://eqldb.hammackj.com, or
-                       $NORRLOG_EQDB). May be given more than once, or as a
-                       comma-separated list, and is tried in order — pass a
-                       local instance to develop against one. Never required:
-                       when none can be reached, tooltips show only what the
-                       log itself says about an item (no stats or icons).
-                       `--eqdb off` (or NORRLOG_EQDB=off) asks no site
-                       anything; tooltips are then from the log alone.
 
 EXIT STATUS:
     3                  The port is already taken -- most likely by another
@@ -199,7 +135,6 @@ ENDPOINTS:
     /api/pickups       What you picked up since ?since= (log clock; default an hour)
     /api/bags          What the followed character's inventory dumps hold
     /api/panels        Panels other apps put up for the overlay
-    /api/bundle        The contribution bundle itself, as --bundle-out writes it
     /overlay           The overlay (add to OBS as a Browser Source)
     /api/snapshot      Current state
     /api/encounters    Historical encounters (filter, search, paginate)
@@ -213,22 +148,8 @@ fn usage() -> ! {
     std::process::exit(2)
 }
 
-/// `--eqdb off` (or `none`): no item site at all.
-fn is_off(v: &str) -> bool {
-    matches!(v.trim().to_ascii_lowercase().as_str(), "off" | "none")
-}
-
-/// Split a comma-separated list of origins, dropping blanks.
-fn split_origins(raw: &str) -> Vec<String> {
-    raw.split(',')
-        .map(|s| s.trim().trim_end_matches('/'))
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
 fn parse_args() -> Config {
-    match parse_args_from(std::env::args().skip(1), std::env::var("NORRLOG_EQDB").ok()) {
+    match parse_args_from(std::env::args().skip(1)) {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("[norrlogd] {e}");
@@ -256,12 +177,8 @@ fn parse_port(raw: &str) -> Result<u16, String> {
     }
 }
 
-/// The command line, without its program name. `eqdb_env` is
-/// `NORRLOG_EQDB`.
-fn parse_args_from(
-    args: impl Iterator<Item = String>,
-    eqdb_env: Option<String>,
-) -> Result<Config, String> {
+/// The command line, without its program name.
+fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String> {
     let mut cfg = Config {
         log: None,
         logs_dir: None,
@@ -269,36 +186,20 @@ fn parse_args_from(
         port: DEFAULT_PORT,
         game: None,
         since: None,
-        eqdb: match eqdb_env {
-            Some(v) if is_off(&v) => Vec::new(),
-            v => v
-                .map(|v| split_origins(&v))
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| DEFAULT_EQDB.iter().map(|s| s.to_string()).collect()),
-        },
         // Off by default: run from a terminal, this daemon belongs to whoever
         // started it and should outlive nothing in particular.
         idle_exit: None,
         shots: None,
         no_tray: false,
         adopt_item_ids: None,
-        record_out: None,
-        logs: Vec::new(),
-        bundle_out: None,
-        contributor: None,
     };
-    let mut saw_eqdb = false;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--log" => {
-                // Kept in both: `log` is what the daemon follows and `logs`
-                // is everything that was named. Given twice, a daemon can
-                // only follow one and takes the last -- which is what it did
-                // before this list existed.
-                let p = PathBuf::from(value(&mut args, "--log")?);
-                cfg.log = Some(p.clone());
-                cfg.logs.push(p);
+                // Given twice, a daemon can only follow one and takes the
+                // last.
+                cfg.log = Some(value(&mut args, "--log")?.into());
             }
             "--logs-dir" => cfg.logs_dir = Some(value(&mut args, &a)?.into()),
             "--game-dir" => cfg.game_dir = Some(value(&mut args, &a)?.into()),
@@ -316,21 +217,11 @@ fn parse_args_from(
                     format!("unknown --since {raw:?}; expected 2h, 4h, 8h, 1d, 2d or all")
                 })?;
             }
+            // Gone with the item sites it named. Still swallowed, with its
+            // argument, so a saved command line keeps working.
             "--eqdb" => {
-                let u = value(&mut args, &a)?;
-                // Repeating the flag adds an origin rather than replacing
-                // the last one, but the first `--eqdb` replaces the
-                // defaults: having asked for a specific site, being
-                // silently fallen back to another is not what was meant.
-                if !saw_eqdb {
-                    cfg.eqdb.clear();
-                    saw_eqdb = true;
-                }
-                // `off` asks no site anything: tooltips show what the
-                // log says, with no stats or icons.
-                if !is_off(&u) {
-                    cfg.eqdb.extend(split_origins(&u));
-                }
+                let _ = args.next();
+                eprintln!("[norrlogd] --eqdb is ignored: Norrlog asks no item site");
             }
             // Gone: nothing in Norrlog reads screenshots any more. Still
             // swallowed, with any argument, so a saved command
@@ -344,19 +235,13 @@ fn parse_args_from(
             "--no-archive" | "--archive-dry-run" | "--backlog" => {
                 eprintln!("[norrlogd] {a} is ignored: Norrlog does not read or file screenshots");
             }
-            "--send" => {
-                eprintln!(
-                    "[norrlogd] --send is gone: norrlogd does not send bundles. \
-                     --bundle-out <file> still writes one."
-                );
+            "--send" | "--bundle-out" | "--contributor" | "--record-out" => {
+                eprintln!("[norrlogd] {a} is gone: Norrlog no longer builds bundles or records");
                 std::process::exit(2);
             }
             "--shots" => cfg.shots = Some(value(&mut args, &a)?.into()),
             "--no-tray" => cfg.no_tray = true,
             "--adopt-item-ids" => cfg.adopt_item_ids = Some(value(&mut args, &a)?.into()),
-            "--record-out" => cfg.record_out = Some(value(&mut args, &a)?.into()),
-            "--bundle-out" => cfg.bundle_out = Some(value(&mut args, &a)?.into()),
-            "--contributor" => cfg.contributor = Some(value(&mut args, &a)?),
             "--idle-exit" => {
                 let raw = value(&mut args, &a)?;
                 cfg.idle_exit =
@@ -446,18 +331,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let log_path = resolve_log(&cfg)?;
 
-    // The other one-shot. Unlike the migration above this needs a log, so it
-    // sits after `resolve_log` and before anything opens a database or a port.
-    if let Some(dir) = cfg.record_out.clone() {
-        return record_out_once(&cfg, &log_path, &dir);
-    }
-
-    // The one-shot a contributor runs. Above the identity line below because
-    // it reads every log rather than one, and resolves its own.
-    if cfg.bundle_out.is_some() {
-        return bundle_once(&cfg).await;
-    }
-
     // The port, before anything slow. The initial parse takes the better part
     // of a minute on a long log, and a second daemon started meanwhile used to
     // parse all of it before finding the port taken. Bound here, the second
@@ -487,31 +360,15 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let game = decide_game(&cfg, &log_path);
 
-    // The site that describes this game, unless one was asked for.
-    let sites = if cfg.eqdb == DEFAULT_EQDB {
-        vec![norrlog_core::profile::profile(game).item_site.to_string()]
-    } else {
-        cfg.eqdb.clone()
-    };
-
     // The recipe books, named before the first engine reads them.
-    recipes::prepare(game, sites.clone()).await;
     let books = recipes::load(game);
     eprintln!(
         "[norrlogd] recipe books for {}: {}",
         game.slug(),
         books.len()
     );
-    // The quest guides, the same way.
-    guides::prepare(game, sites.clone()).await;
-    let guide_files = guides::files(game);
-    eprintln!(
-        "[norrlogd] quest guides for {}: {}",
-        game.slug(),
-        guide_files.len()
-    );
     // Before the engine reads them; see `checkpoint::Loaded::take`.
-    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books, &guide_files);
+    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books);
 
     let ids = open_item_ids(&cfg, game);
 
@@ -533,12 +390,9 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    let itemdb = std::sync::Arc::new(crate::itemdb::ItemDb::for_game(sites, game));
-
     if let Some(ids) = &ids {
         spawn_id_sweep(Arc::clone(ids), events.clone());
     }
-    spawn_aa_recasts(Arc::clone(&engine), Arc::clone(&itemdb));
     start_catchup(&cfg, &log_path, game);
 
     let screenshots_dir = cfg
@@ -581,7 +435,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         ),
         // Filled by `Life::hello` while the initial parse runs.
         parsing: None,
-        collect: false,
     }));
     // After `life`, which the initial parse holds off the idle exit with.
     spawn_follower_since(
@@ -618,7 +471,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         updates,
         events,
         store: history,
-        itemdb,
         ids: ids.clone(),
         panels: Default::default(),
     };
@@ -895,512 +747,6 @@ fn start_catchup(cfg: &Config, log_path: &Path, game: Game) {
     }
 }
 
-/// Fold a previously accumulated item-id record in, sweep once, and stop.
-///
-/// One-shot rather than a mode the daemon runs in, because adopting is a
-/// migration: it happens once per machine, the record it reads is going away,
-/// and running it twice must be — and is — a no-op, since an id already known
-/// is left alone.
-/// Parse one log and write the record's reports, then stop.
-///
-/// The proof that moving the collectors into the daemon changed nothing: the
-/// same six answers, from the same lines, under the same file names the
-/// rebuild has always written. Nothing here opens the history database — this
-/// is a reading of one file, not a contribution to the record.
-/// Build the bundle from a person's own logs, and write it.
-///
-/// # Why this exists beside a daemon that already does it
-///
-/// The panel and the button need the desktop app, and most of the people who
-/// contribute to this site have never run it: they send a log file and
-/// somebody parses it on the server. That works and it is the wrong shape --
-/// a 366 MB upload for facts that compress to 670 KB, and a parse that has to
-/// happen on the machine serving the site rather than on the one that has the
-/// game installed.
-///
-/// So this parses what you have, says what sending it would do, and writes
-/// it. This daemon never sends it; a written bundle can be handed to
-/// whoever files it with the site.
-///
-/// # Every log, not the newest one
-///
-/// The daemon follows one log because it is showing you the fight you are in.
-/// A bundle is a different claim -- it says *this is what I know* -- and the
-/// record behind it is the union of every character on every server. That
-/// distinction is not academic: declaring a source over a record built from
-/// one log is how four turn-ins recorded on another character came to be
-/// marked for deletion, which is written up in `crate::bundle`'s `OURS`.
-///
-/// So `--log` may be given more than once, and with none of them a
-/// `--logs-dir` means all of it.
-///
-/// # It writes to the same history every other run uses
-///
-/// Deliberately, and unlike `--record-out`, which touches no database. The
-/// record accumulates: a log rotates, an old one is deleted, and what was
-/// parsed out of it stays. A one-shot that built its own throwaway store
-/// would send less than the same machine sent last week and call it an
-/// update.
-async fn bundle_once(cfg: &Config) -> anyhow::Result<()> {
-    let logs: Vec<PathBuf> = if !cfg.logs.is_empty() {
-        cfg.logs.clone()
-    } else if let Some(dir) = &cfg.logs_dir {
-        let all = tail::logs_in(dir);
-        if all.is_empty() {
-            anyhow::bail!("no eqlog_*.txt found in {}", dir.display());
-        }
-        all
-    } else {
-        anyhow::bail!(
-            "specify --log <file> (more than once for more than one) or \
-             --logs-dir <dir> to read all of them"
-        );
-    };
-
-    let db = history_path()
-        .ok_or_else(|| anyhow::anyhow!("no absolute home directory; set HOME, or XDG_DATA_HOME"))?;
-    // Before anything is read: an output that is an input would be read,
-    // then overwritten with the export. The item-id records and the dumps
-    // swept into them are inputs too, and the only ones that cannot be
-    // rebuilt: a record outlives the dumps it was read from.
-    let inputs = || -> Vec<PathBuf> {
-        logs.iter()
-            .cloned()
-            .chain(store_files(&db))
-            .chain(dumps::files_read(cfg.game_dir.as_deref()))
-            .collect()
-    };
-    if let Some(out) = &cfg.bundle_out {
-        refuse_an_input(out, &inputs())?;
-    }
-    let game = cfg.game.unwrap_or_else(|| {
-        Game::detect(
-            [cfg.game_dir.as_deref(), logs.first().map(|p| p.as_path())]
-                .into_iter()
-                .flatten(),
-        )
-    });
-
-    // The game's recipe books, fetched as the daemon fetches them when there
-    // is no copy yet: a craft the log does not name a skill for takes it from
-    // the book, and without one a bundle's recipes came out skill-less.
-    let sites = if cfg.eqdb == DEFAULT_EQDB {
-        vec![norrlog_core::profile::profile(game).item_site.to_string()]
-    } else {
-        cfg.eqdb.clone()
-    };
-    recipes::prepare(game, sites).await;
-    recipes::load(game);
-
-    // Parsed one at a time rather than into one engine: the engine is built
-    // around a character, and history rows are keyed on character and server
-    // so an alt keeps its own. One log, one identity, one flush.
-    let mut identity = None;
-    for path in &logs {
-        let Some((player, server)) = Parser::identity_from_filename(&path.to_string_lossy()) else {
-            eprintln!(
-                "[norrlogd] skipping {}: the client names a log \
-                 eqlog_<Character>_<server>.txt and nothing inside states either",
-                path.display()
-            );
-            continue;
-        };
-        let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-        eprint!(
-            "[norrlogd] reading {} ({} MB, {player} on {server})… ",
-            path.display(),
-            bytes / 1_048_576
-        );
-        let spells = Engine::load_spell_db(cfg.game_dir.as_deref());
-        let engine = Arc::new(Mutex::new(
-            Engine::with_game(player.clone(), spells, game).with_settings_dir(paths::config_dir()),
-        ));
-        let file =
-            std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
-        let ident = tail::ident(&file);
-        let started = std::time::Instant::now();
-        let mut counted = tail::Counted::new(file);
-        let lines = {
-            let mut e = engine.locked("parse");
-            norrlog_core::lines::each_line(std::io::BufReader::new(&mut counted), |l| {
-                e.push_line(l)
-            })
-            .with_context(|| format!("reading {}", path.display()))?
-        };
-        let read = tail::Mark::taken(path, counted.consumed(), ident);
-        let store = Arc::new(Mutex::new(
-            store::Store::open_as(&db, &player, &server)
-                .with_context(|| format!("opening {}", db.display()))?,
-        ));
-        if let Err(e) = flush_history(&engine, &store, path, Some(read)) {
-            anyhow::bail!("writing the history of {}: {e}", path.display());
-        }
-        eprintln!("{lines} lines in {:.1}s", started.elapsed().as_secs_f64());
-        identity = Some((player, server));
-    }
-    let Some((player, server)) = identity else {
-        anyhow::bail!("none of the logs given could be attributed to a character");
-    };
-
-    // The client's own files, on the same sweep the daemon runs every minute.
-    // They are where item ids come from, and they are not in any log.
-    let ids = dumps::Ids::open(cfg.game_dir.as_deref(), game).map(|mut ids| {
-        let sweep = ids.sweep(&dumps::today());
-        report_sweep(&sweep, ids.registry().items.len(), ids.path());
-        ids
-    });
-    if ids.is_none() {
-        eprintln!("[norrlogd] item ids: no record open for {}", game.slug());
-    } else if cfg.game_dir.is_none() {
-        eprintln!("[norrlogd] item ids: no --game-dir, so no dumps were read this run");
-    }
-    if ids.is_some() && game != Game::EverQuestLegends {
-        eprintln!(
-            "[norrlogd] item ids: kept in {}'s record, and not sent: the bundle is Legends'",
-            game.slug()
-        );
-    }
-
-    let who = cfg
-        .contributor
-        .clone()
-        .unwrap_or_else(crate::server::contributor);
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-    let store = store::Store::open_as(&db, &player, &server)?;
-    let b = crate::bundle::build(&store, ids.as_ref().map(|i| i.registry()), &who, now)?;
-    let p = crate::bundle::preview(&b);
-    print_verdicts(&p);
-
-    if let Some(out) = &cfg.bundle_out {
-        // Compact, not pretty. This file is meant to *be* the upload -- sent
-        // by hand, or mailed to somebody who will send it -- and the site
-        // files a bundle under the digest of the bytes it received. Pretty
-        // printing would give the same document a different id from the one
-        // the collector sends, which is a difference nobody would look for.
-        let json = serde_json::to_vec(&b)?;
-        // Again, for a link made while the bundle was built, or a dump the
-        // client wrote meanwhile.
-        refuse_an_input(out, &inputs())?;
-        write_replacing(out, &json).with_context(|| format!("writing {}", out.display()))?;
-        eprintln!(
-            "\n[norrlogd] wrote {} ({} KB of JSON)",
-            out.display(),
-            json.len().div_ceil(1024)
-        );
-    }
-    Ok(())
-}
-
-/// The history database's files: the database and SQLite's own beside it.
-fn store_files(db: &Path) -> Vec<PathBuf> {
-    let name = db.as_os_str().to_owned();
-    let mut files = vec![db.to_path_buf()];
-    for suffix in ["-wal", "-shm", "-journal"] {
-        let mut n = name.clone();
-        n.push(suffix);
-        files.push(PathBuf::from(n));
-    }
-    files
-}
-
-/// Refuse to write `out` when it is one of `inputs`: by path, or as the
-/// same file under another name (a hard or symbolic link).
-fn refuse_an_input(out: &Path, inputs: &[PathBuf]) -> anyhow::Result<()> {
-    let id = |p: &Path| std::fs::File::open(p).ok().and_then(|f| tail::ident(&f));
-    // A file that is not there yet (a record no sweep has saved) is
-    // resolved through its directory, so another spelling of it still
-    // matches.
-    let resolved = |p: &Path| {
-        std::fs::canonicalize(p)
-            .ok()
-            .or_else(|| {
-                let dir = std::fs::canonicalize(p.parent()?).ok()?;
-                Some(dir.join(p.file_name()?))
-            })
-            .unwrap_or_else(|| p.to_path_buf())
-    };
-    let same_path = |p: &Path| resolved(out) == resolved(p);
-    let out_id = id(out);
-    for input in inputs {
-        if same_path(input) || (out_id.is_some() && id(input) == out_id) {
-            anyhow::bail!(
-                "{} is {}, which this reads: choose another file to write",
-                out.display(),
-                input.display()
-            );
-        }
-    }
-    Ok(())
-}
-
-/// Write `bytes` to `path` through a staging file beside it, renamed into
-/// place: a failed write leaves what was there as it was. The staging file
-/// is this write's own; see [`files`].
-fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    files::replace_file(path, bytes)
-}
-
-/// The panel's four groups, as text.
-///
-/// Ordered by consequence rather than by table name, and the deletions first,
-/// for the reason `crate::bundle` gives: a table carrying nothing that the
-/// bundle has claimed is a deletion, and a tidy zero in an alphabetical list
-/// has technically shown that and in practice hidden it.
-fn print_verdicts(p: &crate::bundle::Preview) {
-    use crate::bundle::Verdict;
-    eprintln!();
-    eprintln!(
-        "  contributor  {}",
-        if p.contributor.is_empty() {
-            "— not set —"
-        } else {
-            &p.contributor
-        }
-    );
-    eprintln!("  game         {}", p.game);
-    eprintln!(
-        "  document     {} rows, {} KB of JSON, {} KB gzipped",
-        p.rows,
-        p.bytes.div_ceil(1024),
-        p.gzip_bytes.div_ceil(1024)
-    );
-    eprintln!(
-        "  claims       {}",
-        if p.sources.is_empty() {
-            "nothing — every table is added to rather than replaced".to_string()
-        } else {
-            p.sources.join(", ")
-        }
-    );
-    for (verdict, title) in [
-        (Verdict::Deletes, "WOULD DELETE"),
-        (Verdict::Replaces, "replaces"),
-        (Verdict::Merges, "merges"),
-    ] {
-        let rows: Vec<&crate::bundle::TableView> =
-            p.tables.iter().filter(|t| t.verdict == verdict).collect();
-        if rows.is_empty() {
-            continue;
-        }
-        eprintln!("\n  {title}");
-        for t in rows {
-            eprintln!("    {:<22} {:>8}", t.table, t.rows);
-        }
-    }
-    let absent = p
-        .tables
-        .iter()
-        .filter(|t| t.verdict == Verdict::Absent)
-        .count();
-    eprintln!("\n  {absent} table(s) left alone: nothing here claims them.");
-    for why in &p.blocked {
-        eprintln!("\n  NOT SAFE TO SEND: {why}");
-    }
-}
-
-fn record_out_once(cfg: &Config, log_path: &Path, dir: &Path) -> anyhow::Result<()> {
-    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    let (player, _server) = Parser::identity_from_filename(&log_path.to_string_lossy())
-        .with_context(|| {
-            format!(
-                "cannot tell whose log {} is. The client names a log \
-                 eqlog_<Character>_<server>.txt and nothing inside it states \
-                 either.",
-                log_path.display()
-            )
-        })?;
-    let game = cfg.game.unwrap_or_else(|| {
-        Game::detect(
-            [cfg.game_dir.as_deref(), Some(log_path)]
-                .into_iter()
-                .flatten(),
-        )
-    });
-    // Before anything is written: an aggregate that cannot be folded into
-    // fails the run now, not after the per-log files are out.
-    read_skills(&dir.join("skills.json"), game)?;
-    // The game's recipe books, as the daemon names them, so the tradeskill
-    // report tells tools from products the same way. Only those on disk: an
-    // export stays offline.
-    recipes::load(game);
-    // The spell database matters here even though none of the six collectors
-    // reads one: class detection does, and the Sky report is gated on which
-    // classes you have played. Skipping it would make this run answer a
-    // different question from the daemon's.
-    let spells = Engine::load_spell_db(cfg.game_dir.as_deref());
-    let mut engine = Engine::with_game(player, spells, game).with_settings_dir(paths::config_dir());
-    let file =
-        std::fs::File::open(log_path).with_context(|| format!("opening {}", log_path.display()))?;
-    let start = std::time::Instant::now();
-    let lines =
-        norrlog_core::lines::each_line(std::io::BufReader::new(file), |l| engine.push_line(l))
-            .with_context(|| format!("reading {}", log_path.display()))?;
-    // The tag is the log's stem, as it was when a script fetched these off
-    // this daemon's API.
-    let tag = log_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let reports = engine.record_reports(&tag);
-    // Straight from the struct, never through `serde_json::Value`. A `Value`
-    // is a sorted map here, so a round trip through one alphabetises every
-    // object and the file stops matching the one the rebuild wrote — same
-    // bytes, different order, and a diff that is all noise.
-    for (what, json) in [
-        ("players", serde_json::to_string_pretty(&reports.players)?),
-        ("consider", serde_json::to_string_pretty(&reports.consider)?),
-        ("faction", serde_json::to_string_pretty(&reports.faction)?),
-        ("spots", serde_json::to_string_pretty(&reports.spots)?),
-        ("carto", serde_json::to_string_pretty(&reports.carto)?),
-        // The other three the rebuild writes per log. These come off the
-        // engine's own trackers rather than the record's collectors — it has
-        // always had them — and are written here so the same one command
-        // covers everything a log gives up.
-        ("sky", serde_json::to_string_pretty(&engine.sky_report())?),
-        (
-            "tasks",
-            serde_json::to_string_pretty(&engine.task_report())?,
-        ),
-        (
-            "quests",
-            serde_json::to_string_pretty(&engine.task_report())?,
-        ),
-        (
-            "tradeskills",
-            serde_json::to_string_pretty(&engine.tradeskill_report())?,
-        ),
-    ] {
-        let p = dir.join(format!("{what}.{tag}.json"));
-        std::fs::write(&p, json + "\n").with_context(|| format!("writing {}", p.display()))?;
-    }
-    // A ceiling is the highest anybody has reached, so it has no log's stem
-    // in its name and is folded into whatever is already there — the same
-    // rule, and for the same reason, as the rebuild that wrote it before.
-    let skills_path = dir.join("skills.json");
-    let skills = fold_skills(&skills_path, game, &reports.skills.skills)
-        .with_context(|| format!("folding this log's skills into {}", skills_path.display()))?;
-
-    eprintln!(
-        "[norrlogd] record: {tag} — {lines} lines in {:.2}s; {} consider(s), \
-         {} faction hit(s), {} turn-in(s), {} player(s), {} marker(s), {} spot(s), \
-         {} skill(s) into {}",
-        start.elapsed().as_secs_f64(),
-        reports.consider.considers.len(),
-        reports.faction.hits.len(),
-        reports.faction.turnins.len(),
-        reports.players.players.len(),
-        reports.carto.markers.len(),
-        reports.spots.spots.len(),
-        skills,
-        dir.display()
-    );
-    Ok(())
-}
-
-/// One row of a skills aggregate already on disk.
-#[derive(serde::Deserialize)]
-struct PriorSkill {
-    skill: String,
-    at_least: u32,
-    /// Absent on a row means the document's game.
-    game: Option<String>,
-}
-
-/// A skills aggregate already on disk: only the part that is merged.
-#[derive(serde::Deserialize)]
-struct PriorSkills {
-    game: Option<String>,
-    skills: Vec<PriorSkill>,
-}
-
-/// The ceilings already in `path`, by skill, for `game`.
-///
-/// One directory holds one game's ceilings. The record keys rows on the
-/// game, and a ceiling merged by name and stamped with this run's game
-/// would file another game's achievement under this one's — an EverQuest
-/// Foraging of 124 rewritten as Legends' by a Legends log with no skill
-/// lines at all. So an aggregate that says another game, or none, is
-/// refused rather than merged.
-///
-/// Only a file that is not there is an empty aggregate. One that cannot be
-/// read, will not parse, or has a row without a name or a value in range is
-/// an error: it is the only copy of ceilings from logs that may be gone,
-/// and merging around it would write a smaller aggregate over it.
-fn read_skills(path: &Path, game: Game) -> anyhow::Result<std::collections::BTreeMap<String, u32>> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
-        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
-    };
-    let prior: PriorSkills = serde_json::from_str(&text).with_context(|| {
-        format!(
-            "{} is not a skills aggregate this can fold into; move it aside",
-            path.display()
-        )
-    })?;
-    let want = record::tag(game);
-    let Some(theirs) = prior.game.as_deref() else {
-        anyhow::bail!(
-            "{} does not say which game its skill ceilings are; move it aside",
-            path.display()
-        );
-    };
-    let mut best = std::collections::BTreeMap::new();
-    for row in prior.skills {
-        let row_game = row.game.as_deref().unwrap_or(theirs);
-        if row_game != want {
-            anyhow::bail!(
-                "{} holds skill ceilings for {row_game:?} and this log is {want:?}; \
-                 write each game's record to a directory of its own",
-                path.display()
-            );
-        }
-        if row.skill.trim().is_empty() {
-            anyhow::bail!("{} has a row with no skill name", path.display());
-        }
-        let e = best.entry(row.skill).or_insert(0);
-        *e = (*e).max(row.at_least);
-    }
-    Ok(best)
-}
-
-/// Fold `seen` into the skills aggregate at `path` and write it back,
-/// returning how many skills it holds.
-///
-/// The read, the merge and the write hold a lock beside the file, so two
-/// exports into one directory take turns rather than each writing what it
-/// read before the other wrote; the write goes through a staging file of
-/// its own and a rename, so a failed one leaves the old aggregate whole.
-fn fold_skills(path: &Path, game: Game, seen: &[record::SkillRow]) -> anyhow::Result<usize> {
-    let _turn = files::lock_beside(path)?;
-    let mut best = read_skills(path, game)?;
-    for s in seen {
-        let e = best.entry(s.skill.clone()).or_insert(0);
-        *e = (*e).max(s.at_least);
-    }
-    let skills = record::SkillsReport {
-        note: record::SKILLS_NOTE,
-        source: "logs",
-        game: record::tag(game),
-        skills: best
-            .into_iter()
-            .map(|(skill, at_least)| record::SkillRow {
-                skill,
-                at_least,
-                game: record::tag(game),
-            })
-            .collect(),
-    };
-    files::replace_file(
-        path,
-        (serde_json::to_string_pretty(&skills)? + "\n").as_bytes(),
-    )?;
-    Ok(skills.skills.len())
-}
-
 fn adopt_item_ids_once(cfg: &Config, legacy: &Path) -> anyhow::Result<()> {
     let game = cfg.game.unwrap_or_else(|| {
         Game::detect(
@@ -1517,51 +863,6 @@ fn spawn_log_catchup(
     });
 }
 
-/// How often the class being played is looked at for its AA recasts.
-const AA_LOOK: std::time::Duration = std::time::Duration::from_secs(30);
-/// How long to wait before asking again for a class eqdb did not answer
-/// for (no AA section yet, or unreachable).
-const AA_RETRY: std::time::Duration = std::time::Duration::from_secs(3600);
-
-/// Give the engine the AA recasts of the class being played, from eqdb,
-/// once per class: the server holds AA recasts and the log says them only
-/// after an ability is pressed early. The engine is only tried, never
-/// waited on, as the tray's zone is: the first read holds it for minutes.
-fn spawn_aa_recasts(engine: Arc<Mutex<Engine>>, itemdb: Arc<crate::itemdb::ItemDb>) {
-    if itemdb.off() {
-        return;
-    }
-    tokio::spawn(async move {
-        let mut given = std::collections::HashSet::new();
-        let mut asked: std::collections::HashMap<norrlog_core::class::Class, std::time::Instant> =
-            std::collections::HashMap::new();
-        loop {
-            tokio::time::sleep(AA_LOOK).await;
-            let class = match engine.try_lock() {
-                Ok(e) => e.played_class(),
-                Err(_) => continue,
-            };
-            let Some(class) = class.filter(|c| !given.contains(c)) else {
-                continue;
-            };
-            if asked.get(&class).is_some_and(|at| at.elapsed() < AA_RETRY) {
-                continue;
-            }
-            asked.insert(class, std::time::Instant::now());
-            let Some(recasts) = itemdb.aa_recasts(class.index() + 1).await else {
-                continue;
-            };
-            let engine = Arc::clone(&engine);
-            let set = tokio::task::spawn_blocking(move || {
-                engine.locked("engine").set_aa_recasts(class, recasts);
-            });
-            if set.await.is_ok() {
-                given.insert(class);
-            }
-        }
-    });
-}
-
 fn spawn_id_sweep(ids: Arc<Mutex<dumps::Ids>>, events: broadcast::Sender<norrlog_api::Event>) {
     tokio::spawn(async move {
         loop {
@@ -1612,8 +913,8 @@ fn tray_zone(engine: Arc<Mutex<Engine>>) -> Box<dyn Fn() -> Option<String> + Sen
 ///   spots), each log's rows replaced as a whole;
 /// - by game: `map_zones`;
 /// - by log path: `sources`, how far each log has been read;
-/// - by nothing: `encounters`, `boss_kills`, `levels`, `aa_purchases`,
-///   `sky_turnins` and `alerts`, which are the machine's as a whole.
+/// - by nothing: `encounters`, `boss_kills`, `levels`, `aa_purchases`
+///   and `alerts`, which are the machine's as a whole.
 fn history_path() -> Option<PathBuf> {
     paths::data_file("history.db")
 }
@@ -1630,7 +931,7 @@ fn history_path() -> Option<PathBuf> {
 /// prices, the bestiary and the record are written by replacing everything
 /// stored for the source, so an engine that saw only part of the log (a
 /// `--since` window) must not write them: it would swap the log's totals for
-/// the window's. The keyed rows (kills, encounters, levels, AA, grants, Sky)
+/// the window's. The keyed rows (kills, encounters, levels, AA, grants)
 /// are upserts and safe either way.
 ///
 /// An error means nothing after the failed write was stored, and the caller
@@ -1647,7 +948,6 @@ pub(crate) fn flush_history(
 ) -> Result<(), String> {
     let whole = read.is_some();
     let (kills, encs, levels, aa) = { engine.locked("engine").history_to_persist() };
-    let sky_turn_ins = { engine.locked("engine").sky_turn_ins() };
     let grants = { engine.locked("engine").grants_to_persist() };
     let (drops, tradeskills, game, bestiary, health, record) = {
         let e = engine.locked("engine");
@@ -1698,7 +998,6 @@ pub(crate) fn flush_history(
         })
         .and_then(|_| st.put_levels(&levels))
         .and_then(|_| st.put_aa(game.slug(), &aa))
-        .and_then(|_| st.put_sky_turnins(&sky_turn_ins))
         .and_then(|_| st.put_grants(&grants));
     let written = if whole {
         keyed
@@ -2361,86 +1660,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// An export named as one of its inputs, directly or through a hard link,
-    /// is refused, and the input is left alone.
-    #[test]
-    fn a_bundle_is_not_written_over_what_it_reads() {
-        let dir = std::env::temp_dir().join(format!("norrlogd-alias-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("eqlog_Tharn_halas.txt");
-        std::fs::write(&log, "[Tue Jul 28 10:00:00 2026] Welcome to EverQuest!\n").unwrap();
-        let db = dir.join("history.db");
-        std::fs::write(&db, "").unwrap();
-        let inputs: Vec<PathBuf> = std::iter::once(log.clone())
-            .chain(store_files(&db))
-            .collect();
-        let linked = dir.join("bundle.json");
-        std::fs::hard_link(&log, &linked).unwrap();
-        for out in [
-            log.clone(),
-            dir.join(".").join("eqlog_Tharn_halas.txt"),
-            linked,
-            db.clone(),
-        ] {
-            assert!(refuse_an_input(&out, &inputs).is_err(), "{}", out.display());
-        }
-        // An input not written yet, named another way.
-        let record = dir.join("item-ids.everquest.json");
-        let with_record: Vec<PathBuf> = inputs.iter().cloned().chain([record]).collect();
-        let spelled = dir.join(".").join("item-ids.everquest.json");
-        assert!(refuse_an_input(&spelled, &with_record).is_err());
-        let fine = dir.join("out.json");
-        assert!(refuse_an_input(&fine, &inputs).is_ok());
-        write_replacing(&fine, b"{}").unwrap();
-        assert_eq!(std::fs::read(&fine).unwrap(), b"{}");
-        // Failing (a directory where the file goes) leaves no staging file.
-        let blocked = dir.join("blocked");
-        std::fs::create_dir_all(blocked.join("x")).unwrap();
-        assert!(write_replacing(&blocked, b"{}").is_err());
-        let left: Vec<_> = std::fs::read_dir(&dir)
-            .unwrap()
-            .flatten()
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
-            .collect();
-        assert!(left.is_empty());
-        assert!(std::fs::read_to_string(&log).unwrap().contains("Welcome"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// A staging name another process left behind is not this export's to
-    /// remove, even when creating its own staging file runs into it.
-    #[test]
-    fn a_bundle_write_leaves_a_staging_file_it_did_not_make() {
-        let dir = std::env::temp_dir().join(format!("norrlogd-staging-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let out = dir.join("bundle.json");
-        let theirs = dir.join(format!(".bundle.json.{}.tmp", std::process::id()));
-        std::fs::write(&theirs, b"another writer's").unwrap();
-        write_replacing(&out, b"{}").unwrap();
-        assert_eq!(std::fs::read(&out).unwrap(), b"{}");
-        assert_eq!(std::fs::read(&theirs).unwrap(), b"another writer's");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// The help promises only what ships: the bundled item data is empty, so
-    /// it must not say tooltips fall back to it.
-    #[test]
-    fn the_help_does_not_promise_bundled_item_data() {
-        assert!(pages_have_no_bundled_items());
-        let help = HELP.to_lowercase().replace(char::is_whitespace, " ");
-        assert!(!help.contains("bundled"), "{HELP}");
-        assert!(help.contains("never required"));
-    }
-
-    fn pages_have_no_bundled_items() -> bool {
-        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(
-            crate::server::WIKI_ITEMS_FOR_TESTS,
-        )
-        .is_ok_and(|m| m.is_empty())
-    }
-
     /// The tray asks for the zone before the server starts. With the first
     /// read holding the engine, that ask must not wait for it.
     #[test]
@@ -2461,16 +1680,13 @@ mod tests {
     use super::*;
 
     fn args(a: &[&str]) -> Result<Config, String> {
-        parse_args_from(a.iter().map(|s| s.to_string()), None)
+        parse_args_from(a.iter().map(|s| s.to_string()))
     }
 
-    /// A value left off, or a bad port, stops the daemon before it starts,
-    /// rather than becoming absent (and following the log) or the default.
     #[test]
     fn missing_values_and_bad_ports_are_refused() {
         for bad in [
-            &["--log", "x.txt", "--record-out"][..],
-            &["--record-out", "--log", "x.txt"],
+            &["--log"][..],
             &["--port", "88o"],
             &["--port", "0"],
             &["--port", "70000"],
@@ -2481,19 +1697,8 @@ mod tests {
         ] {
             assert!(args(bad).is_err(), "{bad:?} was accepted");
         }
-        let cfg = args(&[
-            "--log",
-            "x.txt",
-            "--port",
-            "8791",
-            "--record-out",
-            "out",
-            "--idle-exit",
-            "5",
-        ])
-        .unwrap();
+        let cfg = args(&["--log", "x.txt", "--port", "8791", "--idle-exit", "5"]).unwrap();
         assert_eq!(cfg.port, 8791);
-        assert_eq!(cfg.record_out.as_deref(), Some(std::path::Path::new("out")));
         assert_eq!(cfg.idle_exit, Some(5));
         assert_eq!(args(&[]).unwrap().port, DEFAULT_PORT);
     }
@@ -2507,15 +1712,10 @@ mod tests {
             port: DEFAULT_PORT,
             game: None,
             since: None,
-            eqdb: DEFAULT_EQDB.iter().map(|s| s.to_string()).collect(),
             idle_exit: None,
             shots: None,
             no_tray: false,
             adopt_item_ids: None,
-            record_out: None,
-            logs: Vec::new(),
-            bundle_out: None,
-            contributor: None,
         };
         assert_eq!(
             resolve_log(&cfg).unwrap(),
@@ -2532,15 +1732,10 @@ mod tests {
             port: DEFAULT_PORT,
             game: None,
             since: None,
-            eqdb: DEFAULT_EQDB.iter().map(|s| s.to_string()).collect(),
             idle_exit: None,
             shots: None,
             no_tray: false,
             adopt_item_ids: None,
-            record_out: None,
-            logs: Vec::new(),
-            bundle_out: None,
-            contributor: None,
         };
         assert!(resolve_log(&cfg).is_err());
     }

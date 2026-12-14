@@ -13,18 +13,13 @@ mod loot;
 mod marks;
 mod pages;
 
-/// The bundled item data, for the daemon's own help test.
-#[cfg(test)]
-pub(crate) const WIKI_ITEMS_FOR_TESTS: &str = pages::WIKI_ITEMS;
 mod panels;
-mod quests;
 mod sockets;
 
 use self::{
     alerts::*, character::*, fights::*, items::*, logs::*, loot::*, marks::*, pages::*, panels::*,
-    quests::*, sockets::*,
+    sockets::*,
 };
-pub use logs::contributor;
 
 use crate::engine::{Engine, Snapshot};
 use crate::locks::{Guarded, Shared};
@@ -59,9 +54,6 @@ pub struct AppState {
     pub updates: broadcast::Sender<()>,
     /// Things that happened, as they happen: `/api/events`.
     pub events: broadcast::Sender<norrlog_api::Event>,
-    /// Item reference data from the eqdb companion site, with the bundled
-    /// data behind it.
-    pub itemdb: Arc<crate::itemdb::ItemDb>,
     /// The accumulated item-id record. Absent when there is nowhere to keep
     /// it; present but empty when there is no game folder to read.
     pub ids: Option<Arc<Mutex<crate::dumps::Ids>>>,
@@ -86,7 +78,6 @@ pub fn router(state: AppState) -> Router {
         .route("/overlay", get(overlay_page))
         .route("/api/logs/status", get(logs_status))
         .route("/api/daemon-log", get(daemon_log))
-        .route("/api/item-ids", get(item_ids))
         .route("/overlay.css", get(overlay_css))
         .route("/overlay.js", get(overlay_js))
         .route("/api/snapshot", get(snapshot))
@@ -112,9 +103,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/items", get(items))
         .route("/api/drops", get(drops))
         .route("/api/bestiary", get(bestiary))
-        .route("/api/tasks", get(tasks).post(define_task))
         .route("/api/history", get(history))
-        .route("/api/raid-kills", get(raid_kills))
         .route("/api/logs", get(logs))
         .route("/api/class-levels", get(class_levels).post(set_class_level))
         .route("/api/export", get(export))
@@ -122,17 +111,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/charm", get(charm))
         .route("/api/tells", get(tells))
         .route("/api/aa", get(aa))
-        .route("/api/item", get(item_lookup))
-        .route("/api/item-icon", get(item_icon))
         .route("/api/spell", get(spell_lookup))
-        .route("/api/sky", get(sky).post(define_sky_quest))
-        .route("/api/guides", get(guides))
-        .route("/api/guides/tick", post(guide_tick))
-        .route("/api/questlines", get(questlines))
-        .route("/api/questlines/tick", post(questline_tick))
-        .route("/api/questlines/here", get(questlines_here))
         .route("/api/achievements", get(achievements))
-        .route("/api/wiki", get(wiki))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
         .route(
@@ -144,7 +124,6 @@ pub fn router(state: AppState) -> Router {
             "/api/class-modules",
             get(get_class_modules).post(set_class_module),
         )
-        .route("/api/item-brief", get(item_brief))
         .route("/api/alerts", get(alerts).post(put_alert))
         .route("/api/xp-bar", post(put_xp_bar))
         .route("/api/update/latest", get(get_update_latest))
@@ -157,8 +136,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/hello", get(hello))
         .route("/api/events", get(events_upgrade))
         .route("/api/pickups", get(api_pickups))
-        .route("/api/bags", get(api_bags))
-        .route("/api/bundle", get(api_bundle));
+        .route("/api/bags", get(api_bags));
     router
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state.life),
@@ -182,8 +160,8 @@ pub fn router(state: AppState) -> Router {
 
 /// The daemon's identity and its clients.
 ///
-/// One daemon is shared by the parser app and the eqldb collector, and
-/// whichever starts first starts it. So nothing owns it, and it has to know
+/// One daemon is shared by every app that reads the log, and whichever
+/// starts first starts it. So nothing owns it, and it has to know
 /// for itself when it is no longer wanted: no socket open, and nothing asked
 /// of it for a while. Both halves count, because the OBS overlay holds a
 /// socket but a script polling `/api/snapshot` does not.
@@ -559,7 +537,5 @@ type QueryMap = HashMap<String, String>;
 mod fights_tests;
 #[cfg(test)]
 mod items_tests;
-#[cfg(test)]
-mod quests_tests;
 #[cfg(test)]
 pub(crate) mod tests;

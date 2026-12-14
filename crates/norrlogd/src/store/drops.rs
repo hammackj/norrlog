@@ -2,13 +2,6 @@
 
 use super::*;
 
-/// Where each drop was looted, by (game, server, item, creature); the
-/// server is empty when summed across servers.
-pub type DropPlaces = std::collections::HashMap<
-    (String, String, String, String),
-    Vec<(String, String, u8, u64, u64)>,
->;
-
 impl Store {
     /// Record what this log has seen dropping, and the kills behind it.
     ///
@@ -112,12 +105,6 @@ impl Store {
         self.drops(false)
     }
 
-    /// The same, kept apart per server: a bundle says which server each
-    /// drop was looted on.
-    pub fn drops_by_server(&self) -> Result<Vec<StoredDrop>> {
-        self.drops(true)
-    }
-
     fn drops(&self, by_server: bool) -> Result<Vec<StoredDrop>> {
         let (server, group) = if by_server {
             ("server", ", server")
@@ -199,95 +186,5 @@ impl Store {
                 .then(a.server.cmp(&b.server))
         });
         Ok(out)
-    }
-
-    /// Where every drop was looted, folded the same way `all_drops` folds.
-    ///
-    /// Keyed on the *base* item name and the creature, both lowercased, so a
-    /// caller that has an `all_drops` row can look its breakdown up directly.
-    /// The fold has to happen here for the same reason it happens there: rows
-    /// written before drops were keyed on the ungraded name are still on file
-    /// under `Woven Skull Cap +1`, and SQL groups them apart from the base.
-    /// A breakdown that folded differently from the row it belongs to would
-    /// report places summing to more loots than the drop records.
-    #[cfg(test)]
-    #[allow(clippy::type_complexity)]
-    pub fn all_drop_places(
-        &self,
-    ) -> Result<
-        std::collections::HashMap<(String, String, String), Vec<(String, String, u8, u64, u64)>>,
-    > {
-        Ok(self
-            .drop_places(false)?
-            .into_iter()
-            .map(|((game, _, item, npc), v)| ((game, item, npc), v))
-            .collect())
-    }
-
-    /// The same, kept apart per server, keyed (game, server, item, creature)
-    /// to match [`Store::drops_by_server`].
-    pub fn drop_places_by_server(&self) -> Result<DropPlaces> {
-        self.drop_places(true)
-    }
-
-    #[allow(clippy::type_complexity)]
-    fn drop_places(&self, by_server: bool) -> Result<DropPlaces> {
-        let (server, group) = if by_server {
-            ("server", ", server")
-        } else {
-            ("''", "")
-        };
-        let mut stmt = self.conn.prepare(&format!(
-            "SELECT game, item, npc, zone, mode, difficulty,
-                    SUM(looted), SUM(quantity), {server}
-             FROM item_drop_places
-             GROUP BY game{group}, lower(item), lower(npc), zone, mode, difficulty"
-        ))?;
-        let rows = stmt.query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, String>(4)?,
-                r.get::<_, i64>(5)? as u8,
-                r.get::<_, i64>(6)? as u64,
-                r.get::<_, i64>(7)? as u64,
-                r.get::<_, String>(8)?,
-            ))
-        })?;
-        // Two folds, not one: the graded-name fold above, and then places
-        // that were separate rows only because they came off different
-        // characters or logs. Summed on the way out, as the parent row is.
-        let mut out: std::collections::HashMap<
-            (String, String, String, String),
-            std::collections::HashMap<(String, String, u8), (u64, u64)>,
-        > = std::collections::HashMap::new();
-        for row in rows {
-            let (game, item, npc, zone, mode, difficulty, looted, quantity, server) = row?;
-            let base = norrlog_core::drops::canonical_item(&item).to_lowercase();
-            let e = out
-                .entry((game, server, base, npc.to_lowercase()))
-                .or_default()
-                .entry((zone, mode, difficulty))
-                .or_insert((0, 0));
-            e.0 += looted;
-            e.1 += quantity;
-        }
-        Ok(out
-            .into_iter()
-            .map(|(k, places)| {
-                let mut v: Vec<(String, String, u8, u64, u64)> = places
-                    .into_iter()
-                    .map(|((zone, mode, difficulty), (looted, quantity))| {
-                        (zone, mode, difficulty, looted, quantity)
-                    })
-                    .collect();
-                // Biggest first, so a page showing two of five shows the two
-                // that account for most of the drops.
-                v.sort_by(|a, b| b.3.cmp(&a.3).then(a.0.cmp(&b.0)).then(a.1.cmp(&b.1)));
-                (k, v)
-            })
-            .collect())
     }
 }

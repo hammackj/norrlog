@@ -205,7 +205,7 @@ impl Inbox {
 }
 
 /// Long enough that closing one app and opening another within a minute
-/// does not reparse the whole log; the same as the collector.
+/// does not reparse the whole log.
 const IDLE_EXIT: Duration = Duration::from_secs(60);
 
 /// Starts the daemon thread and its runtime; the handle is for views'
@@ -345,7 +345,7 @@ async fn session(
     let started = client.started_daemon();
     // An older daemon still running from before an update: stop it and start
     // this build's. Once per run, so a daemon binary that is itself old
-    // (a collector's, say) is not restarted for ever.
+    // (another app's, say) is not restarted for ever.
     if !started
         && crate::update::is_newer(crate::update::VERSION, &hello.version)
         && !RESTARTED_OLD.swap(true, std::sync::atomic::Ordering::SeqCst)

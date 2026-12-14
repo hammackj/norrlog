@@ -27,8 +27,8 @@
 //!
 //! # More than one process writes it
 //!
-//! The daemon sweeps on a timer, and `--bundle-out` and `--adopt-item-ids`
-//! sweep or adopt from processes of their own. Each holds the record in
+//! The daemon sweeps on a timer, and `--adopt-item-ids` adopts from a
+//! process of its own. Each holds the record in
 //! memory, and a save used to write that copy over the file — so a daemon
 //! that had read the record before an adoption erased the adopted ids on its
 //! next save. Every write now happens under an interprocess lock, on top of
@@ -38,11 +38,10 @@
 //!
 //! An item id is the game's number for an item, and EverQuest and Legends
 //! number theirs separately. A single record opened for either game mixed
-//! them: ids read from a live EverQuest install were sent in a later Legends
-//! contribution, and nothing in the record could tell them apart afterwards.
-//! So each game keeps its own file ([`file_for`]), a record is only ever
-//! opened for the game it declares, and the bundle takes only a Legends
-//! record. `item-ids.json` stays Legends', which is the record that has
+//! them: ids read from a live EverQuest install landed in the Legends
+//! record, and nothing in the record could tell them apart afterwards.
+//! So each game keeps its own file ([`file_for`]) and a record is only ever
+//! opened for the game it declares. `item-ids.json` stays Legends', which is the record that has
 //! always lived there; one that says it is another game's is moved to that
 //! game's file the first time it is opened.
 //!
@@ -218,9 +217,8 @@ impl Ids {
     ///
     /// The dumps land in the game folder itself and the loot filters under
     /// `userdata/`. Found by walking the directories rather than by being
-    /// told: `eqldb.json` names two inventory dumps while three have been
-    /// folded and a fourth character's pair has been sitting on disk unread,
-    /// which is what a list of paths maintained by hand does over time.
+    /// told: a list of paths maintained by hand misses the dumps of a
+    /// character added later.
     pub fn sources(&self) -> Vec<(PathBuf, Source)> {
         self.game_dir.as_deref().map(sources_in).unwrap_or_default()
     }
@@ -486,33 +484,6 @@ fn sources_in(game: &Path) -> Vec<(PathBuf, Source)> {
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
-    out
-}
-
-/// Every file a sweep of `game_dir` reads or writes: each game's record,
-/// the lock they share, and the dumps and loot filters themselves.
-///
-/// For an export to refuse as its destination. Each game's record and not
-/// only the current one's: any of them is the only copy of ids whose dumps
-/// are gone. Listed fresh each time, because a dump can appear between two
-/// checks.
-pub fn files_read(game_dir: Option<&Path>) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = [Game::EverQuestLegends, Game::EverQuest, Game::Unknown]
-        .into_iter()
-        .filter_map(|g| crate::paths::config_file(file_for(g)))
-        .collect();
-    if let Some(shared) = crate::paths::config_file(FILE) {
-        let mut lock = shared.into_os_string();
-        lock.push(".lock");
-        out.push(lock.into());
-    }
-    out.extend(
-        game_dir
-            .map(sources_in)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(p, _)| p),
-    );
     out
 }
 

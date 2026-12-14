@@ -421,14 +421,9 @@ fn kill(ts: i64, boss: &str, build: &str, difficulty: u8, dps: f64) -> crate::st
 #[tokio::test]
 async fn the_raid_export_needs_the_history_database() {
     let s = state_with(SAMPLE);
-    for uri in ["/api/export", "/api/raid-kills"] {
-        let (status, _, body) = text_of(get_via_router(&s, uri).await).await;
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{uri}");
-        assert!(
-            body.contains("history database unavailable"),
-            "{uri}: {body}"
-        );
-    }
+    let (status, _, body) = text_of(get_via_router(&s, "/api/export").await).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(body.contains("history database unavailable"), "{body}");
     let (status, v) = json_of(get_via_router(&s, "/api/history").await).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(v["available"], false);
@@ -509,55 +504,6 @@ async fn the_raid_export_groups_by_build_and_filters_on_one() {
     assert_eq!(v["counts"]["kills"], 4);
     assert_eq!(v["kills"].as_array().unwrap().len(), 4);
     assert!(v["sources"].as_array().unwrap().is_empty());
-}
-
-/// Every character's kills, but never the test server's.
-#[tokio::test]
-async fn raid_kills_cover_every_played_character_and_not_the_test_server() {
-    let dir = TempDir::new("raid-kills");
-    let mut s = state_with(SAMPLE);
-    let main = store_in(dir.path(), "Tharn", "halas");
-    main.lock()
-        .unwrap()
-        .put_kills(&[kill(100, "Vexil", "WAR/DRU/BRD", 3, 50.0)])
-        .unwrap();
-    store_in(dir.path(), "Mirela", "halas")
-        .lock()
-        .unwrap()
-        .put_kills(&[kill(150, "Morgrath", "SHM/ENC/MAG", 4, 80.0)])
-        .unwrap();
-    store_in(dir.path(), "Tharn", "test")
-        .lock()
-        .unwrap()
-        .put_kills(&[kill(200, "Vexil", "WAR/DRU/BRD", 3, 999.0)])
-        .unwrap();
-    s.store = Some(main);
-
-    let (status, v) = json_of(get_via_router(&s, "/api/raid-kills").await).await;
-    assert_eq!(status, StatusCode::OK, "{v}");
-    let mut covers: Vec<(String, String)> = v["covers"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| {
-            (
-                c["character"].as_str().unwrap().to_string(),
-                c["server"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect();
-    covers.sort();
-    assert_eq!(
-        covers,
-        [
-            ("Mirela".to_string(), "halas".to_string()),
-            ("Tharn".to_string(), "halas".to_string())
-        ]
-    );
-    let kills = v["kills"].as_array().unwrap();
-    assert_eq!(kills.len(), 2, "{v}");
-    assert!(kills.iter().all(|k| k["your_dps"] != 999.0));
-    assert_eq!(v["orphans"], 2, "no fights on file to place them in");
 }
 
 #[tokio::test]

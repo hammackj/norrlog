@@ -31,15 +31,10 @@ pub struct ParserConfig {
     pub port: Option<u16>,
     /// `all`, or a date the daemon reads from.
     pub since: String,
-    /// eqldb lookups: empty for the default, a URL, or `off`.
-    pub eqdb: String,
     /// The palette: empty for the house one, or `spellbook`.
     pub theme: String,
     /// A multiplier on the whole layout; absent means 1.
     pub ui_scale: Option<f32>,
-    /// Whether the Quest Tracker follows Plane of Sky quests; absent means
-    /// yes, as it always did.
-    pub track_sky_quests: Option<bool>,
     /// Whether an installed copy asks for a newer release on launch; absent
     /// means yes.
     pub check_for_updates: Option<bool>,
@@ -257,7 +252,7 @@ impl ParserConfig {
 
     /// The patch that follows `log`, chosen by name (Browse or the list).
     ///
-    /// The game folder decides the game, its spells and its site, and the
+    /// The game folder decides the game and its spells, and the
     /// daemon takes it before the log, so changing the log alone could pair
     /// a live EverQuest log with the Legends install. The rule:
     /// - A log in an install's `Logs` folder brings that install with it:
@@ -419,9 +414,6 @@ impl ParserConfig {
         }
         if let Some(since) = self.since_arg() {
             a.extend(["--since".into(), since.into()]);
-        }
-        if !self.eqdb.is_empty() {
-            a.extend(["--eqdb".into(), (&self.eqdb).into()]);
         }
         a
     }
@@ -770,17 +762,8 @@ mod tests {
             .iter()
             .map(|s| s.to_string_lossy().into_owned())
             .collect();
-        assert_eq!(
-            a,
-            [
-                "--log",
-                "/l/eqlog_A_b.txt",
-                "--game-dir",
-                "/g",
-                "--eqdb",
-                "off"
-            ]
-        );
+        // An item site saved by an older build is not passed on.
+        assert_eq!(a, ["--log", "/l/eqlog_A_b.txt", "--game-dir", "/g"]);
         let c = ParserConfig {
             logs_dir: "/l".into(),
             game_dir: "/g".into(),

@@ -1,7 +1,7 @@
 //! Attach to the shared `norrlogd`, starting it if nobody has.
 //!
-//! The parser app and the eqldb collector share one daemon, and whichever
-//! starts first starts it. Neither owns it: the daemon is started with
+//! Every app that reads the log shares one daemon, and whichever starts
+//! first starts it. None owns it: the daemon is started with
 //! `--idle-exit`, counts the sockets held open on it, and exits once the last
 //! one has gone and nothing has asked it anything for that long. So a client
 //! does three things, and this crate is those three things:
@@ -384,11 +384,6 @@ impl Client {
     /// `GET /api/bags`.
     pub async fn bags(&self) -> Result<Bags> {
         self.get("/api/bags").await
-    }
-
-    /// `GET /api/bundle`: the export document as it stands.
-    pub async fn bundle(&self) -> Result<norrlog_core::bundle::Bundle> {
-        self.get("/api/bundle").await
     }
 
     /// Put a panel up on the overlay, or refresh it. See
@@ -798,7 +793,6 @@ mod tests {
             zone: None,
             features: None,
             parsing: None,
-            collect: false,
         }
     }
 
