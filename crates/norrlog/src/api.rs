@@ -9,6 +9,67 @@ use std::future::Future;
 pub struct Api {
     pub rt: tokio::runtime::Handle,
     pub client: Client,
+    /// The daemon and log this client reads, for views that must not mix
+    /// one log's answers into another's.
+    pub source: Source,
+}
+
+/// Which daemon answered and which log it follows. A reply is only good for
+/// the source it was asked of: two logs number their fights from 1 alike, and
+/// their lines alike, so a fight id or a search cursor from one means
+/// something else in the other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    pub pid: u32,
+    pub started_at: i64,
+    pub port: u16,
+    pub log: String,
+}
+
+impl Source {
+    pub fn of(hello: &norrlog_api::Hello) -> Source {
+        Source {
+            pid: hello.pid,
+            started_at: hello.started_at,
+            port: hello.port,
+            log: hello.log.clone(),
+        }
+    }
+}
+
+/// The source a view's state was fetched from, and a count that moves
+/// whenever it changes, so a reply asked of the old one can be dropped.
+#[derive(Debug, Default)]
+pub struct Followed {
+    source: Option<Source>,
+    epoch: u64,
+}
+
+impl Followed {
+    /// Take on `source`. True when it is not the one the view's state came
+    /// from, which the view must then clear. Losing the daemon (`None`)
+    /// changes nothing: the same daemon coming back keeps what was shown.
+    pub fn attach(&mut self, source: Option<&Source>) -> bool {
+        match source {
+            Some(s) if self.source.as_ref() != Some(s) => {
+                self.source = Some(s.clone());
+                self.epoch += 1;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// What a request carries, to be checked with [`Followed::current`]
+    /// when its reply arrives.
+    pub fn ticket(&self) -> u64 {
+        self.epoch
+    }
+
+    /// Whether a reply asked under `ticket` is still about this source.
+    pub fn current(&self, ticket: u64) -> bool {
+        ticket == self.epoch
+    }
 }
 
 impl Api {
@@ -110,7 +171,48 @@ pub fn query(pairs: &[(&str, String)]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use super::{Followed, Source};
+
+    /// A source for tests: a daemon `pid` following `log`.
+    pub(crate) fn source(pid: u32, log: &str) -> Source {
+        Source {
+            pid,
+            started_at: 1_800_000_000,
+            port: 49152,
+            log: log.into(),
+        }
+    }
+
+    #[test]
+    fn a_reply_is_kept_only_while_its_source_is_followed() {
+        let (a, b) = (
+            source(10, "eqlog_Alpha_test.txt"),
+            source(10, "eqlog_Beta_test.txt"),
+        );
+        let mut f = Followed::default();
+        assert!(f.attach(Some(&a)), "the first source is a change");
+        let asked_of_a = f.ticket();
+        assert!(!f.attach(Some(&a)), "the same one again is not");
+        assert!(!f.attach(None), "losing the daemon is not");
+        assert!(!f.attach(Some(&a)), "nor is it coming back");
+        assert!(f.current(asked_of_a));
+
+        // Another log, even on the same daemon process, is a new source.
+        assert!(f.attach(Some(&b)));
+        assert!(!f.current(asked_of_a), "a late reply from the old log");
+        assert!(f.current(f.ticket()));
+
+        // The same log under a restarted daemon is a new source too.
+        let restarted = Source {
+            started_at: 1_800_000_100,
+            ..b.clone()
+        };
+        let asked_of_b = f.ticket();
+        assert!(f.attach(Some(&restarted)));
+        assert!(!f.current(asked_of_b));
+    }
+
     #[test]
     fn query_encodes_as_urlsearchparams_does() {
         let q = super::query(&[

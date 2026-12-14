@@ -6,7 +6,7 @@
 //! daemon scans the file on disk (`/api/search`), which for a 390 MB log is
 //! a quarter of a second, so there is no index to fall behind the game.
 
-use crate::api::{Api, query};
+use crate::api::{Api, Followed, Source, query};
 use crate::format::grouped;
 use crate::parts::{card_suffixed, empty, hint, note};
 use crate::theme::px;
@@ -23,17 +23,72 @@ use norrlog_api::{SearchHit, SearchReply};
 /// Lines per page; "Show older" fetches the next page back.
 const PAGE: usize = 200;
 
-pub struct SearchView {
-    api: Option<Api>,
-    input: Entity<InputState>,
-    regex: bool,
-    case: bool,
+/// What is on screen, what it was asked with and of which log, apart from
+/// the view so the paging can be tested without a window.
+#[derive(Default)]
+struct Results {
+    followed: Followed,
     /// What the hits on screen were searched with, so "Show older" asks the
     /// same question even after the box is edited.
     asked: Option<(String, bool, bool)>,
     hits: Vec<SearchHit>,
     reply: Option<SearchReply>,
     error: Option<String>,
+}
+
+impl Results {
+    /// Take on the source of a new client. Another log, or another daemon,
+    /// clears everything: its line numbers point elsewhere, so the cursor
+    /// for "Show older" would page through the new log from a line of the
+    /// old one, appending its matches under the old filename.
+    fn attach(&mut self, source: Option<&Source>) -> bool {
+        if !self.followed.attach(source) {
+            return false;
+        }
+        *self = Results {
+            followed: std::mem::take(&mut self.followed),
+            ..Results::default()
+        };
+        true
+    }
+
+    /// The line "Show older" pages back from.
+    fn cursor(&self) -> Option<u64> {
+        self.hits.last().map(|h| h.line)
+    }
+
+    /// A reply to a request made under `ticket` for the page before
+    /// `before` (the first page when `None`). False, and nothing changed,
+    /// when it was asked of a source no longer followed.
+    fn take(&mut self, ticket: u64, before: Option<u64>, got: Result<SearchReply, String>) -> bool {
+        if !self.followed.current(ticket) {
+            return false;
+        }
+        match got {
+            Ok(r) => {
+                self.error = r.error.clone();
+                if before.is_none() {
+                    self.hits.clear();
+                }
+                self.hits.extend(r.hits.iter().cloned());
+                // The first page's total is the whole count; a page further
+                // back counts only what lies before it.
+                if before.is_none() || self.reply.is_none() {
+                    self.reply = Some(r);
+                }
+            }
+            Err(e) => self.error = Some(e),
+        }
+        true
+    }
+}
+
+pub struct SearchView {
+    api: Option<Api>,
+    input: Entity<InputState>,
+    regex: bool,
+    case: bool,
+    results: Results,
     busy: bool,
     note_open: bool,
     _subs: Vec<Subscription>,
@@ -59,10 +114,7 @@ impl SearchView {
             input,
             regex: false,
             case: false,
-            asked: None,
-            hits: Vec::new(),
-            reply: None,
-            error: None,
+            results: Results::default(),
             busy: false,
             note_open: false,
             _subs: subs,
@@ -71,6 +123,12 @@ impl SearchView {
     }
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
+        if self.results.attach(api.as_ref().map(|a| &a.source)) {
+            // A search still running asks the old log; dropping its task
+            // cancels it.
+            self.task = None;
+            self.busy = false;
+        }
         self.api = api;
         cx.notify();
     }
@@ -81,20 +139,21 @@ impl SearchView {
         if q.trim().is_empty() {
             return;
         }
-        self.asked = Some((q, self.regex, self.case));
+        self.results.asked = Some((q, self.regex, self.case));
         self.fetch(None, cx);
     }
 
     /// The page before the oldest hit on screen.
     fn older(&mut self, cx: &mut Context<Self>) {
-        let before = self.hits.last().map(|h| h.line);
+        let before = self.results.cursor();
         if before.is_some() {
             self.fetch(before, cx);
         }
     }
 
     fn fetch(&mut self, before: Option<u64>, cx: &mut Context<Self>) {
-        let (Some(api), Some((q, regex, case))) = (self.api.clone(), self.asked.clone()) else {
+        let (Some(api), Some((q, regex, case))) = (self.api.clone(), self.results.asked.clone())
+        else {
             return;
         };
         let mut pairs = vec![("q", q), ("limit", PAGE.to_string())];
@@ -108,28 +167,16 @@ impl SearchView {
             pairs.push(("before", b.to_string()));
         }
         let path = format!("/api/search?{}", query(&pairs));
+        let ticket = self.results.followed.ticket();
         self.busy = true;
         cx.notify();
         self.task = Some(cx.spawn(async move |this, cx| {
             let got = api.get::<SearchReply>(path).await;
             let _ = this.update(cx, |v, cx| {
-                v.busy = false;
-                match got {
-                    Ok(r) => {
-                        v.error = r.error.clone();
-                        if before.is_none() {
-                            v.hits.clear();
-                        }
-                        v.hits.extend(r.hits.iter().cloned());
-                        // The first page's total is the whole count; a page
-                        // further back counts only what lies before it.
-                        if before.is_none() || v.reply.is_none() {
-                            v.reply = Some(r);
-                        }
-                    }
-                    Err(e) => v.error = Some(e),
+                if v.results.take(ticket, before, got) {
+                    v.busy = false;
+                    cx.notify();
                 }
-                cx.notify();
             });
         }));
     }
@@ -209,11 +256,12 @@ impl Render for SearchView {
             );
 
         let summary = self
+            .results
             .reply
             .as_ref()
-            .filter(|_| self.error.is_none())
+            .filter(|_| self.results.error.is_none())
             .map(|r| {
-                let shown = self.hits.len() as u64;
+                let shown = self.results.hits.len() as u64;
                 if r.total == 0 {
                     format!("— nothing in {}", r.log)
                 } else if shown >= r.total {
@@ -233,29 +281,31 @@ impl Render for SearchView {
                 }
             });
         let more = self
+            .results
             .reply
             .as_ref()
-            .is_some_and(|r| (self.hits.len() as u64) < r.total);
+            .is_some_and(|r| (self.results.hits.len() as u64) < r.total);
 
         // The log's own "now": the year of its newest match.
         let this_year = self
+            .results
             .hits
             .first()
             .and_then(|h| h.stamp.rsplit(' ').next()?.parse().ok())
             .unwrap_or(0);
-        let body = if let Some(e) = &self.error {
+        let body = if let Some(e) = &self.results.error {
             div()
                 .text_color(hex(ENEMY))
                 .child(e.clone())
                 .into_any_element()
-        } else if self.reply.is_none() {
+        } else if self.results.reply.is_none() {
             empty("Type something and press Enter").into_any_element()
-        } else if self.hits.is_empty() {
+        } else if self.results.hits.is_empty() {
             empty("No line matches").into_any_element()
         } else {
             v_flex()
                 .gap(px(2.))
-                .children(self.hits.iter().map(|h| {
+                .children(self.results.hits.iter().map(|h| {
                     h_flex()
                         .items_start()
                         .gap_3()
@@ -316,7 +366,67 @@ impl Render for SearchView {
 
 #[cfg(test)]
 mod tests {
-    use super::short_stamp;
+    use super::{Results, short_stamp};
+    use crate::api::tests::source;
+    use norrlog_api::{SearchHit, SearchReply};
+
+    fn page(log: &str, lines: &[u64], total: u64) -> SearchReply {
+        SearchReply {
+            hits: lines
+                .iter()
+                .map(|&line| SearchHit {
+                    line,
+                    stamp: "Fri Nov 13 13:36:13 2026".into(),
+                    text: format!("line {line} of {log}"),
+                    marks: Vec::new(),
+                })
+                .collect(),
+            total,
+            log: log.into(),
+            ..SearchReply::default()
+        }
+    }
+
+    /// Log A searched with a page still to come, then log B followed: the
+    /// cursor, the hits and the question go, and A's late answers are
+    /// dropped even where its line numbers overlap B's.
+    #[test]
+    fn a_new_log_starts_the_search_over_and_drops_the_old_logs_replies() {
+        let (a, b) = (
+            source(7, "eqlog_Alpha_test.txt"),
+            source(8, "eqlog_Beta_test.txt"),
+        );
+        let mut r = Results::default();
+        r.attach(Some(&a));
+        r.asked = Some(("rat".into(), false, false));
+        let on_a = r.followed.ticket();
+        assert!(r.take(on_a, None, Ok(page("A", &[900, 800], 4))));
+        assert_eq!(r.cursor(), Some(800), "Show older would page back from 800");
+        // The older page of A is asked for, and has not come back yet.
+        let older_of_a = r.followed.ticket();
+
+        assert!(r.attach(Some(&b)));
+        assert_eq!(r.cursor(), None, "no cursor carried to B");
+        assert!(r.hits.is_empty() && r.reply.is_none() && r.asked.is_none());
+
+        // B is searched; its lines overlap A's numbers.
+        r.asked = Some(("rat".into(), false, false));
+        let on_b = r.followed.ticket();
+        assert!(r.take(on_b, None, Ok(page("B", &[800, 700], 2))));
+        // A's late older page lands now, and is dropped.
+        assert!(!r.take(older_of_a, Some(800), Ok(page("A", &[700, 600], 2))));
+        assert!(!r.take(on_a, None, Err("late".into())));
+        let lines: Vec<u64> = r.hits.iter().map(|h| h.line).collect();
+        assert_eq!(lines, [800, 700]);
+        assert!(r.hits.iter().all(|h| h.text.ends_with("of B")));
+        assert_eq!(r.reply.as_ref().unwrap().log, "B");
+        assert_eq!(r.error, None);
+
+        // Losing and regaining B keeps what B found.
+        assert!(!r.attach(None));
+        assert!(!r.attach(Some(&b)));
+        assert_eq!(r.hits.len(), 2);
+    }
 
     #[test]
     fn a_stamp_loses_the_weekday_and_this_years_year() {

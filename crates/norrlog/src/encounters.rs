@@ -7,7 +7,7 @@
 //! do not move under someone reading them. They are told instead, and get
 //! the new fights by scrolling back up.
 
-use crate::api::{Api, query};
+use crate::api::{Api, Followed, query};
 use crate::fight::FightUi;
 use crate::format::{dur, num, when};
 use crate::table::{self, Col, col, muted, tag};
@@ -85,6 +85,9 @@ enum Detail {
 
 pub struct EncountersView {
     api: Option<Api>,
+    /// The daemon and log the rows, the open fight and the session came
+    /// from; replies asked of another are dropped.
+    followed: Followed,
     search: Entity<InputState>,
     zone: Entity<InputState>,
     build: Entity<InputState>,
@@ -136,6 +139,7 @@ impl EncountersView {
         }
         EncountersView {
             api: None,
+            followed: Followed::default(),
             search,
             zone,
             build,
@@ -163,8 +167,33 @@ impl EncountersView {
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
         self.spells.update(cx, |c, _| c.set_api(api.clone()));
+        if self.followed.attach(api.as_ref().map(|a| &a.source)) {
+            self.forget_log();
+        }
         self.api = api;
         cx.notify();
+    }
+
+    /// Another log, or another daemon: its fights are numbered afresh, so
+    /// nothing shown from the old one is kept, the open fight least of all,
+    /// and the generation moves so a list still loading is dropped.
+    fn forget_log(&mut self) {
+        self.generation += 1;
+        self.loading = None;
+        self.rows = if self.by_mob {
+            Rows::Mobs(Vec::new())
+        } else {
+            Rows::Fights(Vec::new())
+        };
+        self.total = 0;
+        self.error = None;
+        self.last_closed = None;
+        self.new_waiting = false;
+        self.detail = None;
+        self.session = None;
+        self.session_open = None;
+        self.fight = FightUi::default();
+        self.scroll.set_offset(point(px(0.), px(0.)));
     }
 
     /// The filters as query pairs: the list and the export ask the same.
@@ -206,6 +235,9 @@ impl EncountersView {
             cx.spawn(async move |this, cx| {
                 let got = api.get::<SessionReply>("/api/session".into()).await;
                 let _ = this.update(cx, |v, cx| {
+                    if v.generation != generation {
+                        return;
+                    }
                     v.session = got.ok().filter(|s| s.fights > 0);
                     cx.notify();
                 });
@@ -287,6 +319,7 @@ impl EncountersView {
 
     fn open(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
+        let ticket = self.followed.ticket();
         self.detail = Some(Detail::Loading(id));
         self.session_open = None;
         self.fight = FightUi::default();
@@ -295,7 +328,9 @@ impl EncountersView {
         cx.spawn(async move |this, cx| {
             let got = fetch(&api, id).await;
             let _ = this.update(cx, |v, cx| {
-                if matches!(v.detail, Some(Detail::Loading(want)) if want == id) {
+                if matches!(v.detail, Some(Detail::Loading(_)))
+                    && on_screen(v.detail.as_ref(), &v.followed, ticket, id)
+                {
                     v.detail = Some(match got {
                         Ok((d, session)) => {
                             v.session_open = session;
@@ -337,6 +372,7 @@ impl EncountersView {
             return;
         };
         let id = d.summary.id;
+        let ticket = self.followed.ticket();
         cx.spawn(async move |this, cx| {
             if let Err(e) = api.post_json(path.into(), body).await {
                 eprintln!("[norrlog] could not mark {name}: {e}");
@@ -344,8 +380,8 @@ impl EncountersView {
             }
             let got = fetch(&api, id).await;
             let _ = this.update(cx, |v, cx| {
-                if let (Ok((d, session)), Some(Detail::Shown(cur))) = (got, &v.detail)
-                    && cur.summary.id == id
+                if let (Ok((d, session)), Some(Detail::Shown(_))) = (got, &v.detail)
+                    && on_screen(v.detail.as_ref(), &v.followed, ticket, id)
                 {
                     v.session_open = session;
                     v.detail = Some(Detail::Shown(Box::new(d)));
@@ -710,6 +746,18 @@ impl Render for EncountersView {
     }
 }
 
+/// Whether fight `id`, asked for under `ticket`, is still the one open: the
+/// same id from the same log. An id alone is not enough, as every log
+/// numbers its fights from 1.
+fn on_screen(detail: Option<&Detail>, followed: &Followed, ticket: u64, id: u64) -> bool {
+    let open = match detail {
+        Some(Detail::Loading(want)) => *want == id,
+        Some(Detail::Shown(d)) => d.summary.id == id,
+        Some(Detail::Failed(_)) | None => false,
+    };
+    open && followed.current(ticket)
+}
+
 /// A fight's detail, or the session's with what it was made of.
 async fn fetch(api: &Api, id: u64) -> Result<(EncounterDetail, Option<(usize, i64, i64)>), String> {
     if id == SESSION {
@@ -808,7 +856,8 @@ fn blank_zero(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that brings in gpui's `test` macro over the standard one.
-    use super::{count_text, export_url, filter_pairs, matched_opponent, query};
+    use super::{Detail, count_text, export_url, filter_pairs, matched_opponent, on_screen, query};
+    use crate::api::{Followed, tests::source};
 
     #[test]
     fn the_count_says_what_is_shown_and_what_exists() {
@@ -874,5 +923,35 @@ mod tests {
             export_url("http://h", Vec::new(), false),
             "http://h/api/encounters/export?"
         );
+    }
+
+    /// Fight 3 opened on log A, the log switched to B and fight 3 opened
+    /// there: A's answer for its own fight 3, arriving late, is not B's.
+    #[test]
+    fn a_late_fight_from_the_old_log_is_not_shown_under_the_same_id() {
+        let (a, b) = (
+            source(7, "eqlog_Alpha_test.txt"),
+            source(7, "eqlog_Beta_test.txt"),
+        );
+        let mut f = Followed::default();
+        f.attach(Some(&a));
+        let asked_of_a = f.ticket();
+        let detail = Some(Detail::Loading(3));
+        assert!(on_screen(detail.as_ref(), &f, asked_of_a, 3));
+
+        f.attach(Some(&b));
+        let asked_of_b = f.ticket();
+        assert!(
+            !on_screen(detail.as_ref(), &f, asked_of_a, 3),
+            "late, from A"
+        );
+        assert!(on_screen(detail.as_ref(), &f, asked_of_b, 3), "B's own");
+        assert!(
+            !on_screen(detail.as_ref(), &f, asked_of_b, 4),
+            "another fight"
+        );
+        assert!(!on_screen(None, &f, asked_of_b, 3), "closed meanwhile");
+        let failed = Some(Detail::Failed("gone".into()));
+        assert!(!on_screen(failed.as_ref(), &f, asked_of_b, 3));
     }
 }

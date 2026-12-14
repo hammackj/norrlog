@@ -185,11 +185,12 @@ impl Shell {
         client: Box<norrlog_client::Client>,
         cx: &mut Context<Self>,
     ) {
-        self.link = Link::Attached { hello, started };
         let api = crate::api::Api {
             rt: self.rt.clone(),
             client: *client,
+            source: crate::api::Source::of(&hello),
         };
+        self.link = Link::Attached { hello, started };
         self.api = Some(api.clone());
         self.update.update(cx, |u, cx| u.attached(api.clone(), cx));
         let base = api.base();
