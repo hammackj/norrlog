@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Legends spells are categorised again** (engine). Since the December
+  Legends patch the spell file's category was read from the wrong column,
+  so every Legends spell came out as Other. The Shaman panel then said "No
+  slow, malo or dot of yours on anything" while they were ticking.
+- **Spell durations use the level from `/who`** (engine). A log with no
+  "Welcome to level" line timed every spell at level 1, so Turgur's
+  Insects vanished from On others after 6 s.
+- **Class panels list only what the character can have** (engine). Buffs
+  and timers above the character's level, or missing from the game's
+  spell file, are left off until the log shows them used. A Legends or
+  low-level shaman no longer sees a page of "not seen" rows and a red
+  "Talisman of Unity missing".
+
 ## 0.5.1 (2026-12-14)
 
 - **Opening Norrlog no longer re-reads a long log for minutes.** Reading a
