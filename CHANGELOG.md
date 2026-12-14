@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-14)
 
 - **Legends spells are categorised again** (engine). Since the December
   Legends patch the spell file's category was read from the wrong column,
