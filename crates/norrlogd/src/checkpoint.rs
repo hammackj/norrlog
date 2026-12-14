@@ -27,7 +27,7 @@
 //!   the game replaces mid-session does not relabel what was read with the
 //!   old one, and a replacement of the same size within the same second is
 //!   still a different file. A handful of hand-made config files (marks,
-//!   classes, modules, task and quest definitions) are read again as they
+//!   classes, modules) are read again as they
 //!   change, so for them the size and time at the save is what counts.
 //!
 //! The file is one header line of JSON, checked before the rest is touched,
@@ -52,9 +52,6 @@ const CONFIG_INPUTS: &[&str] = &[
     "actor-marks.json",
     "actor-classes.json",
     "class-modules.json",
-    "tasks.json",
-    "sky-quests.json",
-    "questline-ticks.json",
 ];
 
 /// What a log is being read as: enough to say, at any moment, what a
@@ -80,12 +77,11 @@ impl Reading {
 pub struct Loaded(Vec<(String, Option<String>)>);
 
 impl Loaded {
-    /// The spell files in `game_dir`, the recipe books in `books` and the
-    /// quest guides in `guides`. Take
+    /// The spell files in `game_dir` and the recipe books in `books`. Take
     /// it before the engine reads them: a file replaced in between then
     /// fails to match at the next start, which reads the log again, where
     /// taking it after could label what was read with what was not.
-    pub fn take(game_dir: Option<&Path>, books: &[PathBuf], guides: &[PathBuf]) -> Loaded {
+    pub fn take(game_dir: Option<&Path>, books: &[PathBuf]) -> Loaded {
         let mut v = Vec::new();
         for name in ["spells_us.txt", "spells_us_str.txt"] {
             v.push((name.into(), game_dir.and_then(|d| digest(&d.join(name)))));
@@ -96,12 +92,6 @@ impl Loaded {
                 format!("recipe-books/{}", name.unwrap_or_default()),
                 digest(b),
             ));
-        }
-        // Only the names a guide uses are kept as the log is read, so a
-        // guide added or changed reads the log again.
-        for g in guides {
-            let name = g.file_name().map(|n| n.to_string_lossy().into_owned());
-            v.push((format!("guides/{}", name.unwrap_or_default()), digest(g)));
         }
         Loaded(v)
     }
@@ -340,7 +330,7 @@ mod tests {
 
         // Started with the first file; the game replaces it, same length,
         // same second; the run's checkpoint is written after.
-        let started = Loaded::take(Some(&dir), &[], &[]);
+        let started = Loaded::take(Some(&dir), &[]);
         std::fs::write(&spells, "1^Major Healing^\n").unwrap();
         std::fs::File::options()
             .write(true)
@@ -360,7 +350,7 @@ mod tests {
             &log,
             "Tharn",
             Game::EverQuest,
-            &Loaded::take(Some(&dir), &[], &[]),
+            &Loaded::take(Some(&dir), &[]),
         );
         assert!(matches!(load(&at, &next, &log), Err(Miss::Stale)));
         // Unchanged, it is.
@@ -522,7 +512,7 @@ mod tests {
             Path::new(&log),
             "Tharn",
             Game::EverQuest,
-            &Loaded::take(dir.as_deref(), &[], &[]),
+            &Loaded::take(dir.as_deref(), &[]),
         );
         let t = std::time::Instant::now();
         let bytes = write(&at, &key, Mark::default(), &encoded).unwrap();

@@ -1,18 +1,15 @@
 //! Dashboard: the Combat box (one fight, the session or this zone, by
 //! damage, healing or damage taken), the class module, your spells running
-//! on others, the week's lockouts, missions' replay timers and Sky
-//! progress by class.
+//! on others, the week's lockouts and missions' replay timers.
 //!
 //! Every snapshot, whichever tab is open: the live fight is taken from it,
 //! `/api/session` is asked again (at most every 2 s, and only while Session
-//! or This zone is selected), and `/api/lockouts`, `/api/missions` and
-//! `/api/sky` at most every 15 s. The Quest Tracker's own loads redraw the progress bars too. A failed
-//! fetch keeps what was there.
+//! or This zone is selected), and `/api/lockouts` and `/api/missions` at
+//! most every 15 s. A failed fetch keeps what was there.
 
 use crate::api::Api;
 use crate::fight::{Metric, metric, plain_meter};
 use crate::format::{dur, now_log, num, until, when};
-use crate::item_tip::ItemCards;
 use crate::parts::{BarAnim, ROW, ROW_YOU, band, fill, hint, note};
 use crate::table::tag;
 use crate::theme::px;
@@ -24,17 +21,12 @@ use gpui_component::tooltip::Tooltip;
 use gpui_component::{h_flex, v_flex};
 use norrlog_api::{
     ClassPanel, EncounterSummary, LockoutReport, OnOther, ReplayReport, ReplayTimer, SessionReply,
-    SkyReport, SpriteIcon,
 };
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 const SESSION_POLL: Duration = Duration::from_secs(2);
 const SLOW_POLL: Duration = Duration::from_secs(15);
-
-/// The Void-Touched Potential icon: drawn before any item lookup has
-/// happened, so its sheet and cell are fixed, as `VOID_ICON_SHEET` is.
-const VOID_ICON: (&str, i32, i32) = ("/static/items/042.png", -160, -80);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scope {
@@ -75,16 +67,12 @@ pub struct DashboardView {
     others_tick: Option<Task<()>>,
     session: Option<SessionReply>,
     lockouts: Option<LockoutReport>,
-    sky: Option<SkyReport>,
     missions: Option<ReplayReport>,
     last_missions: Option<Instant>,
     last_session: Option<Instant>,
     last_lockouts: Option<Instant>,
-    last_sky: Option<Instant>,
-    notes: [bool; 2],
-    cards: Entity<ItemCards>,
+    notes: [bool; 1],
     tasks: Vec<Task<()>>,
-    _subs: Vec<Subscription>,
 }
 
 impl DashboardView {
@@ -104,9 +92,7 @@ impl DashboardView {
         }))
     }
 
-    pub fn new(cx: &mut Context<Self>) -> Self {
-        let cards = cx.new(|_| ItemCards::new());
-        let subs = vec![cx.observe(&cards, |_, _, cx| cx.notify())];
+    pub fn new(_cx: &mut Context<Self>) -> Self {
         DashboardView {
             api: None,
             scope: Scope::Fight,
@@ -122,25 +108,19 @@ impl DashboardView {
             others_tick: None,
             session: None,
             lockouts: None,
-            sky: None,
             missions: None,
             last_missions: None,
             last_session: None,
             last_lockouts: None,
-            last_sky: None,
-            notes: [false; 2],
-            cards,
+            notes: [false; 1],
             tasks: Vec::new(),
-            _subs: subs,
         }
     }
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
-        self.cards.update(cx, |c, _| c.set_api(api.clone()));
         self.api = api;
         self.last_session = None;
         self.last_lockouts = None;
-        self.last_sky = None;
         self.last_missions = None;
         cx.notify();
     }
@@ -195,24 +175,6 @@ impl DashboardView {
         if self.last_missions.is_none_or(|t| t.elapsed() >= SLOW_POLL) {
             self.load_missions(cx);
         }
-        if crate::features::sky_tracked() && self.last_sky.is_none_or(|t| t.elapsed() >= SLOW_POLL)
-        {
-            self.load_sky(cx);
-        }
-        cx.notify();
-    }
-
-    /// Plane of Sky tracking was turned on or off. On, the bars are asked
-    /// for again rather than drawn from whatever was last loaded.
-    pub fn sky_toggled(&mut self, cx: &mut Context<Self>) {
-        self.sky = None;
-        self.last_sky = None;
-        cx.notify();
-    }
-
-    /// The Quest Tracker loaded `/api/sky`; its bars here follow.
-    pub fn set_sky(&mut self, r: SkyReport, cx: &mut Context<Self>) {
-        self.sky = Some(r);
         cx.notify();
     }
 
@@ -280,17 +242,6 @@ impl DashboardView {
                 .is_some_and(|m| !m.running.is_empty() || !m.ready.is_empty())
     }
 
-    fn load_sky(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = self.api.clone() else { return };
-        self.last_sky = Some(Instant::now());
-        self.track(cx.spawn(async move |this, cx| {
-            let Ok(r) = api.get::<norrlog_api::SkyReply>("/api/sky".into()).await else {
-                return;
-            };
-            let _ = this.update(cx, |v, cx| v.set_sky(r.report, cx));
-        }));
-    }
-
     fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
         if scope == self.scope {
             return;
@@ -306,11 +257,6 @@ impl DashboardView {
 
 impl Render for DashboardView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sky_meta = self
-            .sky
-            .as_ref()
-            .map(|r| sky_meta(&sky_classes(r)))
-            .unwrap_or_default();
         div()
             .id("dashboard-scroll")
             .size_full()
@@ -338,18 +284,6 @@ impl Render for DashboardView {
                     .when(self.missions_shown(), |d| {
                         d.child(band("Missions", "replay timers, from the log"))
                             .child(self.render_missions())
-                    })
-                    // The meta replaces the placeholder note, as `#sky-prog-meta` does.
-                    .when(crate::features::sky_tracked(), |d| {
-                        d.child(band(
-                            "Plane of Sky",
-                            if sky_meta.is_empty() {
-                                "progress by class"
-                            } else {
-                                &sky_meta
-                            },
-                        ))
-                        .child(self.render_sky(cx))
                     }),
             )
     }
@@ -720,19 +654,6 @@ impl DashboardView {
             );
         let f = &d.void_fragment;
 
-        let icon = if v.this_week.is_empty() {
-            None
-        } else {
-            let (path, x, y) = VOID_ICON;
-            let s = SpriteIcon {
-                path: path.into(),
-                x,
-                y,
-                size: 40,
-            };
-            self.cards.update(cx, |c, cx| c.sprite(&s, cx))
-        };
-
         let rows = d.bosses.iter().enumerate().map(|(bi, b)| {
             let tds = diffs.clone().map(|i| {
                 let c = cells.get(&(b.as_str(), i));
@@ -780,8 +701,7 @@ impl DashboardView {
                     .id(SharedString::from(format!("dash-vt-{bi}")))
                     .size(px(28.))
                     .rounded(px(4.))
-                    .when_some(icon.clone(), |d, i| d.child(img(i).size_full()))
-                    .when(icon.is_none(), |d| d.child(tag("VT", ACCENT)))
+                    .child(tag("VT", ACCENT))
                     .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
             });
             let frag = f
@@ -859,52 +779,6 @@ impl DashboardView {
             .map(|t| mission_row(t, now, false))
             .chain(ready.iter().map(|t| mission_row(t, now, true)));
         lead().child(v_flex().gap_1().children(rows))
-    }
-
-    fn render_sky(&self, cx: &mut Context<Self>) -> Div {
-        let toggle = cx.listener(|v, _, _, cx| {
-            v.notes[1] = !v.notes[1];
-            cx.notify();
-        });
-        let notes = note("dash-sky-note", self.notes[1], SKY_NOTE, toggle);
-        let Some(r) = &self.sky else {
-            return lead()
-                .child(empty("Reading the log for Sky turn-ins…"))
-                .child(notes);
-        };
-        let list = sky_classes(r);
-        if list.is_empty() {
-            return lead().child(empty("No Sky quests defined")).child(notes);
-        }
-        lead()
-            .child(v_flex().gap_1().children(list.iter().map(|c| {
-                let share = if c.total > 0 {
-                    c.earned as f64 / c.total as f64
-                } else {
-                    0.
-                };
-                crate::parts::bar_row(
-                    share,
-                    fill(if c.mine { ROW_YOU } else { ROW }),
-                    h_flex()
-                        .gap_1()
-                        .child(c.name.clone())
-                        .when(c.mine, |d| d.child(tag("yours", ACCENT))),
-                    h_flex()
-                        .gap_3()
-                        .child(div().text_color(hex(MUTED)).child(c.note()))
-                        .child(
-                            div()
-                                .min_w(px(44.))
-                                .flex()
-                                .justify_end()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(format!("{}/{}", c.earned, c.total)),
-                        ),
-                )
-                .when(!c.mine, |d| d.opacity(0.55))
-            })))
-            .child(notes)
     }
 }
 
@@ -1121,153 +995,4 @@ fn reward_tip(name: &str, v: &norrlog_api::VoidCurrency) -> String {
         parts.push(format!("Still open:\n{}", open.join("\n")));
     }
     parts.join("\n")
-}
-
-const SKY_NOTE: &str = "One bar per class: how many of that class's quests you have handed in, out of the quests \
-    transcribed for it. The log never records receiving a reward — only the hand-in — so a turn-in is the closest \
-    thing to proof a piece was earned, and anything turned in before this parser read your log cannot be counted at \
-    all. Classes you are playing now come first and carry a note of what is left; the rest are dimmed and show only \
-    the fraction, because held items are counted per item name rather than reserved to a class — a shared drop \
-    would otherwise make a class you have never rolled look part-collected.";
-
-/// One class's Sky set.
-#[derive(Debug, Clone, PartialEq)]
-struct SkyClass {
-    name: String,
-    total: u32,
-    earned: u32,
-    ready: u32,
-    started: u32,
-    mine: bool,
-}
-
-impl SkyClass {
-    /// What is left, in the order you would act on it. Only for a class you
-    /// are playing: held items are not reserved to a class.
-    fn note(&self) -> String {
-        if !self.mine {
-            return String::new();
-        }
-        if self.earned == self.total {
-            return "all handed in".into();
-        }
-        let mut bits = Vec::new();
-        if self.ready > 0 {
-            bits.push(format!("{} ready", self.ready));
-        }
-        if self.started > 0 {
-            bits.push(format!("{} part-collected", self.started));
-        }
-        if bits.is_empty() {
-            "nothing started".into()
-        } else {
-            bits.join(" · ")
-        }
-    }
-}
-
-/// Per class: your classes first, then furthest along, then by name.
-fn sky_classes(r: &SkyReport) -> Vec<SkyClass> {
-    let mut by: Vec<SkyClass> = Vec::new();
-    for q in &r.quests {
-        let i = match by.iter().position(|c| c.name == q.class) {
-            Some(i) => i,
-            None => {
-                by.push(SkyClass {
-                    name: q.class.clone(),
-                    total: 0,
-                    earned: 0,
-                    ready: 0,
-                    started: 0,
-                    mine: false,
-                });
-                by.len() - 1
-            }
-        };
-        let c = &mut by[i];
-        c.total += 1;
-        // Three states that do not overlap: handed in, holding everything,
-        // or part-way.
-        if q.completed > 0 {
-            c.earned += 1;
-        } else if q.complete {
-            c.ready += 1;
-        } else if q.have_count > 0 {
-            c.started += 1;
-        }
-        c.mine |= q.current_class;
-    }
-    let frac = |c: &SkyClass| {
-        if c.total > 0 {
-            c.earned as f64 / c.total as f64
-        } else {
-            0.
-        }
-    };
-    by.sort_by(|a, b| {
-        b.mine
-            .cmp(&a.mine)
-            .then_with(|| frac(b).total_cmp(&frac(a)))
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    by
-}
-
-/// ` — e/t on your classes · E/T across N classes`.
-fn sky_meta(list: &[SkyClass]) -> String {
-    let sum = |it: &mut dyn Iterator<Item = &SkyClass>| {
-        it.fold((0, 0), |(e, t), c| (e + c.earned, t + c.total))
-    };
-    let (e, t) = sum(&mut list.iter());
-    let all = format!("{e}/{t} across {} classes", list.len());
-    let mine: Vec<&SkyClass> = list.iter().filter(|c| c.mine).collect();
-    if mine.is_empty() {
-        format!(" — {all}")
-    } else {
-        let (me, mt) = sum(&mut mine.into_iter());
-        format!(" — {me}/{mt} on your classes · {all}")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{SkyClass, sky_meta};
-
-    fn class(
-        name: &str,
-        total: u32,
-        earned: u32,
-        ready: u32,
-        started: u32,
-        mine: bool,
-    ) -> SkyClass {
-        SkyClass {
-            name: name.into(),
-            total,
-            earned,
-            ready,
-            started,
-            mine,
-        }
-    }
-
-    #[test]
-    fn sky_notes_and_meta_follow_skyprogress_js() {
-        assert_eq!(class("Bard", 6, 6, 0, 0, true).note(), "all handed in");
-        assert_eq!(
-            class("Bard", 6, 1, 2, 1, true).note(),
-            "2 ready · 1 part-collected"
-        );
-        assert_eq!(class("Bard", 6, 0, 0, 0, true).note(), "nothing started");
-        assert_eq!(class("Bard", 6, 0, 2, 0, false).note(), "");
-        let list = [
-            class("Bard", 6, 2, 0, 0, true),
-            class("Cleric", 6, 1, 0, 0, false),
-        ];
-        assert_eq!(
-            sky_meta(&list),
-            " — 2/6 on your classes · 3/12 across 2 classes"
-        );
-        assert_eq!(sky_meta(&list[1..]), " — 1/6 across 1 classes");
-    }
 }

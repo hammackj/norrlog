@@ -1,4 +1,4 @@
-//! The overlay's panels: the meter, XP, timers, class, charm, Sky and the
+//! The overlay's panels: the meter, XP, timers, class, charm and the
 //! rest, and the rows and frames they are built from.
 
 use super::*;
@@ -855,96 +855,7 @@ impl OverlayView {
         Some(panel("Hitting you".into(), Some(meta), false, rows))
     }
 
-    /// `pollSky`: turn-ins that are ready, with who takes them and what to
-    /// say. Hidden while none is.
-    pub(super) fn sky_panel(&self) -> Option<Div> {
-        let d = self.sky.as_ref()?;
-        let ready: Vec<&Value> = d
-            .get("quests")
-            .and_then(Value::as_array)?
-            .iter()
-            .filter(|q| flag(q, "relevant") && flag(q, "complete"))
-            .collect();
-        if ready.is_empty() {
-            return None;
-        }
-        let meta = format!(
-            "{} of {}",
-            ready.len(),
-            d.get("relevant_count").and_then(Value::as_u64).unwrap_or(0)
-        );
-        let mut rows = Vec::new();
-        for q in ready.iter().take(self.opts.rows) {
-            rows.push(
-                bar_row(
-                    div()
-                        .text_color(gpui::rgb(YOU))
-                        .child(s(q, "name").to_string()),
-                    vec![(s(q, "giver").to_string(), TEXT)],
-                    1.,
-                    Side::You.bar(),
-                    1.,
-                )
-                .into_any_element(),
-            );
-            rows.push(
-                bar_row(
-                    div()
-                        .text_color(gpui::rgb(DIM))
-                        .child(format!("→ {}", s(q, "reward"))),
-                    vec![(format!("say \"{}\"", s(q, "phrase")), TEXT)],
-                    0.,
-                    Side::Plain.bar(),
-                    1.,
-                )
-                .into_any_element(),
-            );
-        }
-        Some(panel("Sky turn-ins ready".into(), Some(meta), false, rows))
-    }
-
-    /// `pollCollect`: what the quest lines still want from the zone you are
-    /// in, with how many you have. Hidden when the zone has nothing to give.
-    pub(super) fn collect_panel(&self) -> Option<Div> {
-        let d = self.collect.as_ref()?;
-        let items = d.get("items").and_then(Value::as_array)?;
-        if items.is_empty() {
-            return None;
-        }
-        let meta = format!("{} · {} to get", s(d, "zone"), items.len());
-        let shown = self.opts.rows.max(1);
-        let mut rows: Vec<AnyElement> = items
-            .iter()
-            .take(shown)
-            .map(|n| {
-                let have = n.get("have").and_then(Value::as_u64).unwrap_or(0);
-                let left = n.get("count").and_then(Value::as_u64).unwrap_or(0);
-                let total = (have + left).max(1);
-                bar_row(
-                    div()
-                        .text_color(gpui::rgb(TEXT))
-                        .child(s(n, "item").to_string()),
-                    vec![(collect_source(n), DIM), (format!("{have} / {total}"), YOU)],
-                    have as f64 / total as f64,
-                    Side::You.bar(),
-                    1.,
-                )
-                .into_any_element()
-            })
-            .collect();
-        if items.len() > shown {
-            rows.push(
-                div()
-                    .text_color(gpui::rgb(DIM))
-                    .child(format!("and {} more", items.len() - shown))
-                    .into_any_element(),
-            );
-        }
-        Some(panel("Quest items here".into(), Some(meta), false, rows))
-    }
-
-    /// `pollAppPanels`: what other apps put up through `/api/panels`, such
-    /// as the eqldb collector's "worth a picture".
+    /// `pollAppPanels`: what other apps put up through `/api/panels`.
     pub(super) fn app_panels(&self) -> Option<Div> {
         let panels: Vec<&Value> = self
             .apps
@@ -1270,20 +1181,6 @@ pub(super) fn banner(name: &str, detail: &str) -> Div {
                 .whitespace_nowrap()
                 .child(detail.to_string())
         }))
-}
-
-/// How a quest item is had, short: "forage", "fish", "drop: a Stormrider".
-pub(super) fn collect_source(n: &Value) -> String {
-    let get = s(n, "get");
-    let get = match get {
-        "drop" | "" => "drop",
-        "ground" => "on the ground",
-        other => other,
-    };
-    match n.get("from").and_then(Value::as_str) {
-        Some(from) if !from.is_empty() => format!("{get}: {from}"),
-        _ => get.to_string(),
-    }
 }
 
 pub(super) fn panel(title: String, meta: Option<String>, idle: bool, rows: Vec<AnyElement>) -> Div {

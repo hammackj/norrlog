@@ -1,8 +1,7 @@
-//! Fights, kills, levels, AAs, grants, Sky turn-ins, class levels and the XP
+//! Fights, kills, levels, AAs, grants, class levels and the XP
 //! bar: what a character did, stored and read back.
 
 use super::*;
-use norrlog_core::skyquest::SkyTurnIn;
 
 impl Store {
     /// Record boss kills. Existing rows are replaced, so a re-parse that now
@@ -184,40 +183,6 @@ impl Store {
         Ok(rows.len())
     }
 
-    /// Record Sky turn-ins. One already stored (the same quest, second and
-    /// occurrence within that second) is left alone, so reading a log
-    /// again adds nothing.
-    pub fn put_sky_turnins(&mut self, rows: &[SkyTurnIn]) -> Result<usize> {
-        let (c, sv) = (self.character.clone(), self.server.clone());
-        let tx = self.conn.transaction()?;
-        {
-            let mut stmt = tx.prepare(
-                "INSERT OR IGNORE INTO sky_turnins (character, server, quest, at, occurrence)
-                 VALUES (?1,?2,?3,?4,?5)",
-            )?;
-            for t in rows {
-                stmt.execute(params![c, sv, t.quest, t.at, t.occurrence])?;
-            }
-        }
-        tx.commit()?;
-        Ok(rows.len())
-    }
-
-    /// Turn-ins per quest, as (count, most recent), across every log ever
-    /// parsed.
-    pub fn sky_turnin_counts(&self) -> Result<Vec<(String, u32, i64)>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT quest, COUNT(*), MAX(at) FROM sky_turnins
-             WHERE character = ?1 AND server = ?2 GROUP BY quest",
-        )?;
-        let rows = stmt
-            .query_map(params![self.character, self.server], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
     /// Record a level the player stated for one class.
     pub fn put_class_level(&mut self, class: &str, level: u32, at: i64) -> Result<()> {
         self.conn.execute(
@@ -378,112 +343,6 @@ impl Store {
                     your_dps: r.get(8)?,
                 })
             })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
-    /// Every boss kill on file, every character, with its fight.
-    ///
-    /// Unscoped, unlike [`Self::kills`], and that is the whole point — see
-    /// [`ExportedKill`]. Oldest first, because an export is read as a record
-    /// and a record reads forwards.
-    ///
-    /// # The join
-    ///
-    /// A kill is matched to the encounter whose span contains it. The parser
-    /// already did this once, when the kill was recorded — `duration`,
-    /// `your_damage` and `your_dps` on the row came from exactly this match —
-    /// so this is not a second opinion; it is recovering the rest of the
-    /// columns from the same row. `LEFT JOIN`, because a kill whose encounter
-    /// has since been pruned is still a kill, and dropping it here would make
-    /// the export quietly smaller than the history it claims to be.
-    ///
-    /// # Picking one encounter out of several
-    ///
-    /// A kill can sit inside more than one stored encounter, and on this
-    /// machine 46 of 198 do. Two causes, and they need different care.
-    ///
-    /// The first is re-titling: a growing pull is stored again under a new
-    /// title -- `a Pickclaw Arroweater`, then `(+3 more)`, then `(+7 more)` --
-    /// and the primary key is `(character, server, start, title)`, so every
-    /// re-title is a new row at the same start. Sixteen of them on one fight.
-    ///
-    /// The second is overlap, and it is the dangerous one. A fight beginning
-    /// at the instant the boss dies contains the kill by a `BETWEEN`: the
-    /// Innoruuk kill at 1786543026 is inside `Innoruuk\`s Chosen`, which
-    /// starts exactly then and is plainly the *next* fight. An obvious
-    /// `MAX(start)` rule picks it every time.
-    ///
-    /// So the pick prefers, in order: the encounter whose own figures match
-    /// what the kill row recorded -- which identifies it exactly, since those
-    /// figures were copied from it; then one ending at the kill; then one that
-    /// had already started; then the tightest span. 169 of 198 are settled by
-    /// the first test alone, and the rest are the rows whose stored figure was
-    /// a mid-fight snapshot and matches nothing.
-    pub fn exported_kills(&self) -> Result<Vec<ExportedKill>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT k.character, k.server, k.timestamp, k.boss, k.difficulty,
-                    k.solo, k.zone, k.build,
-                    COALESCE(e.duration, k.duration), k.duration,
-                    k.your_damage, k.your_dps,
-                    COALESCE(e.start, 0), COALESCE(e.end, 0),
-                    COALESCE(e.title, ''), COALESCE(e.total_damage, 0),
-                    COALESCE(e.kills, 0), COALESCE(e.deaths, 0)
-               FROM boss_kills k
-               LEFT JOIN encounters e
-                 ON e.character = k.character AND e.server = k.server
-                AND (e.start, e.title) = (
-                      SELECT x.start, x.title FROM encounters x
-                       WHERE x.character = k.character AND x.server = k.server
-                         AND k.timestamp BETWEEN x.start AND x.end
-                       ORDER BY (x.duration = k.duration
-                                 AND x.your_damage = k.your_damage) DESC,
-                                (x.end = k.timestamp) DESC,
-                                (x.start < k.timestamp) DESC,
-                                (x.end - x.start) ASC,
-                                x.title ASC
-                       LIMIT 1)
-              ORDER BY k.timestamp ASC, k.boss ASC",
-        )?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok(ExportedKill {
-                    character: r.get(0)?,
-                    server: r.get(1)?,
-                    at: r.get(2)?,
-                    boss: r.get(3)?,
-                    difficulty: r.get(4)?,
-                    solo: r.get::<_, i64>(5)? != 0,
-                    zone: r.get(6)?,
-                    build: r.get(7)?,
-                    duration: r.get(8)?,
-                    parser_seconds: r.get(9)?,
-                    your_damage: r.get(10)?,
-                    your_dps: r.get(11)?,
-                    enc_start: r.get(12)?,
-                    enc_end: r.get(13)?,
-                    enc_title: r.get(14)?,
-                    total_damage: r.get(15)?,
-                    enc_kills: r.get(16)?,
-                    deaths: r.get(17)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
-    /// Every (character, server) that has a boss kill on file.
-    ///
-    /// The export declares this as its scope, so the ingest knows what it is
-    /// allowed to replace. Derived from the kills rather than from the logs:
-    /// the claim being made is "this is the whole of what I have for these
-    /// characters", and only the kills can support it.
-    pub fn kill_scopes(&self) -> Result<Vec<(String, String)>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT character, server FROM boss_kills ORDER BY character, server",
-        )?;
-        let rows = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }

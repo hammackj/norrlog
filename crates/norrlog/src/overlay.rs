@@ -247,13 +247,10 @@ pub struct OverlayView {
     /// The daemon is gone; the page shows "Reconnecting…".
     lost: bool,
     /// What the page polls for, each at the page's own interval, and only
-    /// while its panel is shown: `/api/charm`, `/api/incoming`, `/api/sky`,
+    /// while its panel is shown: `/api/charm`, `/api/incoming`,
     /// `/api/panels` and `/api/session`.
     charm: Option<Value>,
     incoming: Option<Value>,
-    sky: Option<Value>,
-    /// `/api/questlines/here`: what the quest lines want from this zone.
-    collect: Option<Value>,
     apps: Vec<Value>,
     session: Option<Value>,
     dps: Dps,
@@ -429,8 +426,6 @@ impl OverlayView {
             lost: false,
             charm: None,
             incoming: None,
-            sky: None,
-            collect: None,
             apps: Vec::new(),
             session: None,
             dps: Dps::default(),
@@ -518,8 +513,8 @@ impl OverlayView {
     }
 
     /// The page's polls, on its intervals: charm every second, incoming
-    /// and the session every two, other apps' panels every five, Sky every
-    /// twenty. Each starts on the first tick.
+    /// and the session every two, other apps' panels every five. Each
+    /// starts on the first tick.
     fn poll(&mut self, cx: &mut Context<Self>) {
         let n = self.ticks;
         let o = &self.opts;
@@ -557,14 +552,6 @@ impl OverlayView {
                     .cloned()
                     .unwrap_or_default();
             });
-        }
-        if o.has("collect") && n.is_multiple_of(10) {
-            self.fetch("/api/questlines/here".into(), cx, |me, v| {
-                me.collect = Some(v)
-            });
-        }
-        if o.has("sky") && n.is_multiple_of(20) && crate::features::sky_tracked() {
-            self.fetch("/api/sky".into(), cx, |me, v| me.sky = Some(v));
         }
     }
 
@@ -767,9 +754,9 @@ impl OverlayView {
         // The page's fixed order, whatever order `panels=` names them in.
         for p in [
             "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "class", "fct", "charm", "apps", "sky", "collect",
+            "debuffs", "others", "buffs", "class", "fct", "charm", "apps",
         ] {
-            // Motes and Sky are Legends'; live EverQuest has neither.
+            // Motes are Legends'; live EverQuest has none.
             if !o.has(p) || !crate::features::panel_shown(p) {
                 continue;
             }
@@ -804,8 +791,6 @@ impl OverlayView {
                 "outgoing" => self.outgoing(snap),
                 "incoming" => self.incoming_panel(),
                 "apps" => self.app_panels(),
-                "sky" => self.sky_panel(),
-                "collect" => self.collect_panel(),
                 _ => None,
             };
             if let Some(el) = el {

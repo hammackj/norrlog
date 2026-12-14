@@ -32,8 +32,6 @@ pub const PANELS: &[(&str, &str)] = &[
     ("incoming", "Hitting you"),
     ("xp", "Experience"),
     ("motes", "Motes this session"),
-    ("sky", "Plane of Sky turn-ins"),
-    ("collect", "Quest items in this zone (quest lines)"),
     ("apps", "Other apps' panels"),
     ("charm", "Charm"),
 ];
@@ -732,7 +730,7 @@ mod tests {
     fn every_panel_the_overlay_draws_has_a_box() {
         for p in [
             "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "class", "fct", "charm", "apps", "sky",
+            "debuffs", "others", "buffs", "class", "fct", "charm", "apps",
         ] {
             assert!(PANELS.iter().any(|(k, _)| *k == p), "{p}");
         }

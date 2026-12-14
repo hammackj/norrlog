@@ -1,4 +1,4 @@
-//! The character: experience, levels, AAs, lockouts, tasks and the other
+//! The character: experience, levels, AAs, lockouts and the other
 //! per-character reports.
 
 use super::*;
@@ -201,22 +201,6 @@ pub(super) async fn put_xp_bar(
             format!("Changed for now, but not saved: {e}"),
         ),
     }
-}
-
-/// Assigned tasks with step counts, and achievements earned.
-pub(super) async fn tasks(State(s): State<AppState>) -> Json<norrlog_core::task::TaskReport> {
-    let engine = s.engine.locked("engine");
-    Json(engine.task_report())
-}
-
-/// Seed a task's objectives. The client never reports them, so this is the
-/// only way they can ever be known.
-pub(super) async fn define_task(
-    State(s): State<AppState>,
-    Json(def): Json<norrlog_core::task::TaskDef>,
-) -> Response {
-    let saved = s.engine.locked("engine").define_task(def);
-    saved_or_not(saved)
 }
 
 /// Private conversations, threaded by correspondent.

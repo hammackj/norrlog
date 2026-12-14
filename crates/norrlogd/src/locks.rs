@@ -46,7 +46,7 @@ fn warn(what: &str) {
 /// A mutex that hands over its contents even after a holder has panicked.
 ///
 /// An extension trait rather than free functions so a call site keeps the
-/// shape it had — `s.engine.locked("engine").sky_report()` — and so the `Arc`
+/// shape it had — `s.engine.locked("engine").lockouts()` — and so the `Arc`
 /// wrapping every one of these derefs on its own.
 pub trait Guarded<T> {
     /// `what` names the lock, for the one line printed if it was poisoned.

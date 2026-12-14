@@ -4,10 +4,9 @@
 //!
 //! `history.db` is derived: every row in it can be rebuilt by re-reading the
 //! logs, and deleting it costs time rather than information. The JSON files
-//! beside it are not — `sky-quests.json` holds a hand-transcribed quest table,
-//! `buff-marks.json` and `tasks.json` hold corrections nothing can regenerate.
-//! Filing both under "config" meant clearing a cache and losing a
-//! transcription were the same gesture.
+//! beside it are not — `buff-marks.json` and `actor-classes.json` hold
+//! corrections nothing can regenerate. Filing both under "config" meant
+//! clearing a cache and losing a correction were the same gesture.
 //!
 //! So derived data goes to the platform's data directory and the hand-made
 //! files to its config directory.
@@ -355,18 +354,18 @@ mod tests {
         let base = scratch("clash");
         std::fs::create_dir_all(base.join("eqlparser")).unwrap();
         std::fs::create_dir_all(base.join("norrlog")).unwrap();
-        std::fs::write(base.join("eqlparser/tasks.json"), "old").unwrap();
+        std::fs::write(base.join("eqlparser/buff-marks.json"), "old").unwrap();
         std::fs::write(base.join("eqlparser/item-ids.json"), "ids").unwrap();
-        std::fs::write(base.join("norrlog/tasks.json"), "new").unwrap();
+        std::fs::write(base.join("norrlog/buff-marks.json"), "new").unwrap();
 
         let note = migrate(&base).unwrap();
-        assert!(note.contains("tasks.json"), "{note}");
+        assert!(note.contains("buff-marks.json"), "{note}");
         assert_eq!(
-            std::fs::read_to_string(base.join("norrlog/tasks.json")).unwrap(),
+            std::fs::read_to_string(base.join("norrlog/buff-marks.json")).unwrap(),
             "new"
         );
         assert_eq!(
-            std::fs::read_to_string(base.join("eqlparser/tasks.json")).unwrap(),
+            std::fs::read_to_string(base.join("eqlparser/buff-marks.json")).unwrap(),
             "old"
         );
         assert_eq!(
@@ -431,7 +430,7 @@ mod tests {
         a_database_with_rows_in_its_log(&old, 12);
         // Only a sidecar's name is taken on the other side: still a clash.
         std::fs::write(new.join("history.db-shm"), "other").unwrap();
-        std::fs::write(old.join("tasks.json"), "[]").unwrap();
+        std::fs::write(old.join("buff-marks.json"), "[]").unwrap();
 
         let note = migrate(&base).unwrap();
         assert!(note.contains("history.db-wal"), "{note}");
@@ -443,10 +442,10 @@ mod tests {
         );
         assert_eq!(rows_in(&old.join("history.db")), 12);
         // Everything else still moved.
-        assert!(new.join("tasks.json").exists());
+        assert!(new.join("buff-marks.json").exists());
         // And the database left behind is the one a lookup finds.
         assert_eq!(stranded(&base, "history.db"), Some(old.join("history.db")));
-        assert_eq!(stranded(&base, "tasks.json"), None);
+        assert_eq!(stranded(&base, "buff-marks.json"), None);
         std::fs::remove_dir_all(base).unwrap();
     }
 
@@ -456,7 +455,7 @@ mod tests {
         assert_eq!(family_of("history.db-shm"), "history.db");
         assert_eq!(family_of("history.db-journal"), "history.db");
         assert_eq!(family_of("history.db"), "history.db");
-        assert_eq!(family_of("tasks.json"), "tasks.json");
+        assert_eq!(family_of("buff-marks.json"), "buff-marks.json");
         assert_eq!(family_of("-wal"), "-wal");
     }
 

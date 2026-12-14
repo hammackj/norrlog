@@ -361,14 +361,6 @@ body {
   display: none !important;
 }
 
-/* Sky turn-ins: the reward line sits under the quest name as a continuation,
-   so it reads as one entry rather than two rows. */
-.row .name.reward {
-  color: var(--accent);
-  padding-left: 8px;
-  font-size: 12px;
-}
-
 /* Dragging.
  *
  * The Electron overlay window is frameless, so it has no titlebar to grab.

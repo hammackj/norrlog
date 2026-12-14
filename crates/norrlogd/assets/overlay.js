@@ -7,8 +7,7 @@
  *   ?panels=meter,buffs   panels: meter, dps, outgoing, xp, heals, taken,
  *                                 incoming, auras, buffs, debuffs, others,
  *                                 fct (floating combat text), motes,
- *                                 charm, sky, collect (quest items in
- *                                 this zone), apps (wanted is an alias)
+ *                                 charm, apps (wanted is an alias)
  *   ?rows=6               max meter rows (applies to each meter panel)
  *   ?buffs=8              max buff timers
  *   ?scale=1.25           zoom, for high-resolution captures
@@ -24,9 +23,6 @@
 
 (() => {
   "use strict";
-
-  // Until the hello says otherwise (see `applyFeatures`).
-  let gameHasSky = true;
 
   const params = new URLSearchParams(location.search);
   const opt = {
@@ -130,12 +126,6 @@
     charmMeta: document.getElementById("charm-meta"),
     charmRows: document.getElementById("charm-rows"),
     appPanels: document.getElementById("app-panels"),
-    skyPanel: document.getElementById("sky-panel"),
-    collectPanel: document.getElementById("collect-panel"),
-    collectMeta: document.getElementById("collect-meta"),
-    collectRows: document.getElementById("collect-rows"),
-    skyMeta: document.getElementById("sky-meta"),
-    skyRows: document.getElementById("sky-rows"),
     status: document.getElementById("status"),
     banners: document.getElementById("alert-banners"),
     timerPanel: document.getElementById("timer-panel"),
@@ -406,106 +396,11 @@
     setInterval(pollIncoming, INCOMING_POLL_MS);
   }
 
-  /* Sky turn-ins.
-   *
-   * Polled rather than pushed: the snapshot goes out on every log line, and a
-   * quest list that changes a few times an hour has no business riding along
-   * with it. Twenty seconds is well inside the time it takes to walk to an
-   * island.
-   *
-   * The panel hides itself when nothing is ready, so it costs no screen space
-   * on the overwhelming majority of frames — the same rule the XP potion line
-   * follows. */
-  const SKY_POLL_MS = 20000;
-
-  async function pollSky() {
-    if (!opt.panels.includes("sky")) return;
-    if (!gameHasSky) {
-      el.skyPanel.classList.add("hidden");
-      return;
-    }
-    try {
-      const r = await fetch("/api/sky");
-      if (!r.ok) return;
-      const d = await r.json();
-      const ready = d.quests.filter((q) => q.relevant && q.complete);
-      el.skyPanel.classList.toggle("hidden", ready.length === 0);
-      if (!ready.length) return;
-      el.skyMeta.textContent = `${ready.length} of ${d.relevant_count}`;
-      el.skyRows.innerHTML = ready
-        .slice(0, opt.rows)
-        .map(
-          (q) => `<div class="row you" style="--share:100%">
-            <span class="name">${esc(q.name)}</span>
-            <span class="nums"><span class="dmg">${esc(q.giver)}</span></span>
-          </div>
-          <div class="row"><span class="name reward">→ ${esc(q.reward)}</span>
-            <span class="nums"><span class="dmg">say "${esc(q.phrase)}"</span></span>
-          </div>`
-        )
-        .join("");
-    } catch (e) {
-      /* daemon busy or restarting; try again next tick */
-    }
-  }
-
-  if (opt.panels.includes("sky")) {
-    pollSky();
-    setInterval(pollSky, SKY_POLL_MS);
-  }
-
-  /* Quest items here: what the quest lines still want from the zone you
-   * are in, with how many you have. Hidden when the zone has nothing to
-   * give. Ten seconds: a drop shows up about as fast as you look for it. */
-  const COLLECT_POLL_MS = 10000;
-
-  function collectSource(n) {
-    const get = !n.get || n.get === "drop" ? "drop" : n.get === "ground" ? "on the ground" : n.get;
-    return n.from ? `${get}: ${n.from}` : get;
-  }
-
-  async function pollCollect() {
-    try {
-      const r = await fetch("/api/questlines/here");
-      if (!r.ok) return;
-      const d = await r.json();
-      const items = d.items || [];
-      el.collectPanel.classList.toggle("hidden", items.length === 0);
-      if (!items.length) return;
-      el.collectMeta.textContent = `${d.zone} · ${items.length} to get`;
-      const shown = Math.max(1, opt.rows);
-      el.collectRows.innerHTML =
-        items
-          .slice(0, shown)
-          .map((n) => {
-            const have = n.have || 0;
-            const total = Math.max(1, have + (n.count || 0));
-            return `<div class="row you" style="--share:${(100 * have) / total}%">
-            <span class="name">${esc(n.item)}</span>
-            <span class="nums"><span class="dmg">${esc(collectSource(n))}</span>
-              <span class="dps">${have} / ${total}</span></span>
-          </div>`;
-          })
-          .join("") +
-        (items.length > shown
-          ? `<div class="row"><span class="name reward">and ${items.length - shown} more</span></div>`
-          : "");
-    } catch (e) {
-      /* daemon busy or restarting; try again next tick */
-    }
-  }
-
-  if (opt.panels.includes("collect")) {
-    pollCollect();
-    setInterval(pollCollect, COLLECT_POLL_MS);
-  }
-
   /* Panels other apps put up: the overlay's extension slot.
 
-     The eqldb collector prompts "worth a picture" here, which is why
      `wanted` turns these on as well as `apps`: an overlay URL saved with
-     `wanted` in it, from when the daemon drew that prompt itself, keeps
-     showing it.
+     `wanted` in it, from when the daemon drew a prompt there itself, keeps
+     showing them.
 
      The daemon only stores these. Each lapses unless its app puts it again,
      so a closed app's panel goes on its own. */
@@ -1279,8 +1174,8 @@
   let ws = null;
   let retry = 0;
 
-  /* Motes and Sky are Legends'; live EverQuest has neither, so their panels
-     stay hidden there even when the link asks for them. The daemon's hello
+  /* Motes are Legends'; live EverQuest has none, so the panel stays
+     hidden there even when the link asks for it. The daemon's hello
      says which the followed game has; a daemon too old to say shows all. */
   async function applyFeatures() {
     let features = null;
@@ -1292,8 +1187,6 @@
     }
     const has = (f) => !features || features.includes(f);
     el.motesPanel.classList.toggle("hidden", !(opt.panels.includes("motes") && has("motes")));
-    if (!has("sky")) el.skyPanel.classList.add("hidden");
-    gameHasSky = has("sky");
   }
 
   function connect() {
