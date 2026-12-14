@@ -661,7 +661,8 @@ mod stop_tests {
                 began.elapsed()
             );
             drop(l);
-            let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+            // Windows retries a refused connect for about 2 s before saying so.
+            let deadline = tokio::time::Instant::now() + STOP_WAIT;
             assert!(gone(port, deadline).await.is_ok(), "and gone once closed");
         });
     }
