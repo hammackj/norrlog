@@ -31,9 +31,6 @@ regex = { workspace = true }
 rusqlite = { version = "0.43", features = ["bundled"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "json", "charset", "http2"] }
 
-[features]
-default = []
-
 # The tray icon, Linux only: StatusNotifierItem over D-Bus, no GTK, and it
 # runs on the tokio runtime the server already has.
 [target.'cfg(target_os = "linux")'.dependencies]
