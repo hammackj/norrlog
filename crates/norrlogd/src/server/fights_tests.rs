@@ -323,6 +323,77 @@ async fn the_fight_export_takes_ids_and_filters_and_two_formats() {
     assert_eq!(h[header::CONTENT_TYPE], "text/markdown; charset=utf-8");
 }
 
+/// Every browser filter narrows the export to what the browser listed, in
+/// both formats. The export once read only search, build and tier, so a
+/// zone, length or time filter listed one fight and exported all three.
+#[tokio::test]
+async fn the_export_holds_what_the_browser_lists_for_every_filter() {
+    let s = legends_state(FIGHTS);
+    let (rat_end, ghoul_start, ghoul_end) = (at("10:00:12"), at("11:00:10"), at("11:00:31"));
+    let cases: Vec<(String, Vec<&str>)> = vec![
+        ("zone=west".into(), vec!["a giant rat"]),
+        ("zone=COMMONLANDS".into(), vec!["a giant rat"]),
+        ("zone=absent".into(), vec![]),
+        ("min_duration=10".into(), vec!["a pale ghoul"]),
+        ("min_duration=1000".into(), vec![]),
+        (
+            format!("since={ghoul_start}"),
+            vec!["a pale ghoul", "a cave bat"],
+        ),
+        (format!("until={rat_end}"), vec!["a giant rat"]),
+        (
+            format!("since={ghoul_end}&until={ghoul_start}"),
+            vec!["a pale ghoul"],
+        ),
+        (format!("since={}", at("14:00:00")), vec![]),
+        ("search=rat".into(), vec!["a giant rat"]),
+        ("build=SHM".into(), vec!["a cave bat"]),
+        ("difficulty=3".into(), vec!["a pale ghoul", "a cave bat"]),
+        // Combinations.
+        ("zone=ruined&min_duration=10".into(), vec!["a pale ghoul"]),
+        ("zone=ruined&build=SHM".into(), vec!["a cave bat"]),
+        (
+            format!("zone=ruined&since={}&build=WAR", at("12:00:00")),
+            vec![],
+        ),
+        ("zone=west&difficulty=3".into(), vec![]),
+        ("ids=1,2&min_duration=10".into(), vec!["a pale ghoul"]),
+    ];
+    for (q, want) in cases {
+        // The browser's answer, newest first, read oldest first like the export.
+        let mut listed = titles(&list(&s, &format!("?{q}")).await);
+        listed.reverse();
+        assert_eq!(listed, want, "the browser for {q}");
+
+        let (status, _, md) =
+            text_of(get_via_router(&s, &format!("/api/encounters/export?{q}")).await).await;
+        assert_eq!(status, StatusCode::OK, "{q}");
+        let in_md: Vec<&str> = md.lines().filter_map(|l| l.strip_prefix("## ")).collect();
+        assert_eq!(in_md, want, "markdown for {q}: {md}");
+
+        let (status, _, csv) =
+            text_of(get_via_router(&s, &format!("/api/encounters/export?{q}&format=csv")).await)
+                .await;
+        assert_eq!(status, StatusCode::OK, "{q}");
+        let rows: Vec<&str> = csv.lines().collect();
+        assert!(
+            rows[0].starts_with("start,title,"),
+            "a header even when empty"
+        );
+        assert_eq!(rows.len(), want.len() + 1, "csv for {q}: {csv}");
+        for (row, title) in rows[1..].iter().zip(&want) {
+            assert!(row.contains(&format!(",\"{title}\",")), "{q}: {row}");
+        }
+    }
+
+    // Paging belongs to the browser: the export ignores it and writes every
+    // match, not one page of them.
+    let (_, _, csv) =
+        text_of(get_via_router(&s, "/api/encounters/export?format=csv&limit=1&offset=1").await)
+            .await;
+    assert_eq!(csv.lines().count(), 4, "{csv}");
+}
+
 /// The write-up of one fight, from a summary built by hand so every
 /// optional section is exercised.
 #[test]

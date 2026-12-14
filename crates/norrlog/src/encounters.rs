@@ -169,26 +169,14 @@ impl EncountersView {
 
     /// The filters as query pairs: the list and the export ask the same.
     fn filters(&self, cx: &App) -> Vec<(&'static str, String)> {
-        let text = |i: &Entity<InputState>| i.read(cx).value().trim().to_string();
-        let mut q = Vec::new();
-        for (k, v) in [
-            ("search", text(&self.search)),
-            ("zone", text(&self.zone)),
-            ("build", text(&self.build)),
-        ] {
-            if !v.is_empty() {
-                q.push((k, v));
-            }
-        }
-        if let Some(d) = self.difficulty {
-            q.push(("difficulty", d.to_string()));
-        }
-        if let Ok(d) = text(&self.min_dur).parse::<i64>()
-            && d > 0
-        {
-            q.push(("min_duration", d.to_string()));
-        }
-        q
+        let text = |i: &Entity<InputState>| i.read(cx).value().to_string();
+        filter_pairs(
+            &text(&self.search),
+            &text(&self.zone),
+            &text(&self.build),
+            self.difficulty,
+            &text(&self.min_dur),
+        )
     }
 
     fn debounced(&mut self, cx: &mut Context<Self>) {
@@ -370,16 +358,9 @@ impl EncountersView {
 
     fn export(&self, csv: bool, cx: &mut Context<Self>) {
         let Some(api) = &self.api else { return };
-        let mut q = self.filters(cx);
-        if csv {
-            q.push(("format", "csv".into()));
-        }
         // Opened rather than fetched: a download, named by the daemon's
         // Content-Disposition.
-        crate::parts::open_web(
-            cx,
-            &format!("{}/api/encounters/export?{}", api.base(), query(&q)),
-        );
+        crate::parts::open_web(cx, &export_url(&api.base(), self.filters(cx), csv));
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> Div {
@@ -759,6 +740,42 @@ fn zone_cell(zone: &Option<String>, difficulty: u8) -> Div {
     d
 }
 
+/// The browser's filters as the daemon reads them, from the toolbar's text.
+/// Blank boxes and a length that is not a positive number ask for nothing.
+fn filter_pairs(
+    search: &str,
+    zone: &str,
+    build: &str,
+    difficulty: Option<u8>,
+    min_dur: &str,
+) -> Vec<(&'static str, String)> {
+    let mut q = Vec::new();
+    for (k, v) in [("search", search), ("zone", zone), ("build", build)] {
+        let v = v.trim();
+        if !v.is_empty() {
+            q.push((k, v.to_string()));
+        }
+    }
+    if let Some(d) = difficulty {
+        q.push(("difficulty", d.to_string()));
+    }
+    if let Ok(d) = min_dur.trim().parse::<i64>()
+        && d > 0
+    {
+        q.push(("min_duration", d.to_string()));
+    }
+    q
+}
+
+/// The export of what the browser lists: the same filters, no paging, since
+/// the daemon writes every match.
+fn export_url(base: &str, mut filters: Vec<(&'static str, String)>, csv: bool) -> String {
+    if csv {
+        filters.push(("format", "csv".into()));
+    }
+    format!("{base}/api/encounters/export?{}", query(&filters))
+}
+
 /// What the count line says: what is on screen as well as what exists, since
 /// the count alone read as a promise the table was not keeping.
 fn count_text(shown: usize, total: usize, by_mob: bool, waiting: bool) -> String {
@@ -791,7 +808,7 @@ fn blank_zero(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that brings in gpui's `test` macro over the standard one.
-    use super::{count_text, matched_opponent, query};
+    use super::{count_text, export_url, filter_pairs, matched_opponent, query};
 
     #[test]
     fn the_count_says_what_is_shown_and_what_exists() {
@@ -836,5 +853,26 @@ mod tests {
             ("min_duration", "30".into()),
         ]);
         assert_eq!(q, "search=skeletal+monk&difficulty=4&min_duration=30");
+    }
+
+    #[test]
+    fn the_export_asks_for_every_filter_the_list_does() {
+        let f = filter_pairs(" monk ", "Ruined Keep", "war dru", Some(3), " 30 ");
+        assert_eq!(
+            export_url("http://127.0.0.1:1", f.clone(), false),
+            "http://127.0.0.1:1/api/encounters/export?\
+             search=monk&zone=Ruined+Keep&build=war+dru&difficulty=3&min_duration=30"
+        );
+        assert!(
+            export_url("http://h", f, true).ends_with("&min_duration=30&format=csv"),
+            "csv on top of the filters"
+        );
+        // Nothing typed is nothing asked; a length of zero or junk is no length.
+        assert!(filter_pairs(" ", "", "", None, "0").is_empty());
+        assert!(filter_pairs("", "", "", None, "soon").is_empty());
+        assert_eq!(
+            export_url("http://h", Vec::new(), false),
+            "http://h/api/encounters/export?"
+        );
     }
 }

@@ -434,17 +434,8 @@ async fn encounters_endpoint_is_newest_first() {
     let s = state_with(SAMPLE);
     let Json(v) = encounters(
         State(s),
-        Query(ListQuery {
-            limit: None,
-            offset: None,
-            search: None,
-            zone: None,
-            since: None,
-            until: None,
-            min_duration: None,
-            build: None,
-            difficulty: None,
-        }),
+        Query(Page::default()),
+        Query(FightFilter::default()),
     )
     .await;
     assert_eq!(v["total"], 2);
@@ -457,16 +448,10 @@ async fn encounters_endpoint_filters_by_search() {
     let s = state_with(SAMPLE);
     let Json(v) = encounters(
         State(s),
-        Query(ListQuery {
-            limit: None,
-            offset: None,
+        Query(Page::default()),
+        Query(FightFilter {
             search: Some("mummy".into()),
-            zone: None,
-            since: None,
-            until: None,
-            min_duration: None,
-            build: None,
-            difficulty: None,
+            ..FightFilter::default()
         }),
     )
     .await;
@@ -495,23 +480,21 @@ async fn search_finds_a_mob_the_title_folded_away() {
         // closed encounters, and nothing in a log says a pull is over.
         "[Tue Jul 28 15:00:00 2026] You slash a lesser mummy for 5 points of damage.",
     ]);
-    let query = |search: &str| ListQuery {
-        limit: None,
-        offset: None,
+    let query = |search: &str| FightFilter {
         search: Some(search.into()),
-        zone: None,
-        since: None,
-        until: None,
-        min_duration: None,
-        build: None,
-        difficulty: None,
+        ..FightFilter::default()
     };
 
-    let Json(v) = encounters(State(s.clone()), Query(query("giant rat"))).await;
+    let Json(v) = encounters(
+        State(s.clone()),
+        Query(Page::default()),
+        Query(query("giant rat")),
+    )
+    .await;
     assert_eq!(v["total"], 1, "the titled mob was always findable");
     assert_eq!(v["encounters"][0]["title"], "a giant rat (+1 more)");
 
-    let Json(v) = encounters(State(s), Query(query("dusty bat"))).await;
+    let Json(v) = encounters(State(s), Query(Page::default()), Query(query("dusty bat"))).await;
     assert_eq!(v["total"], 1, "the folded-away mob must be findable too");
     // And the row can say which creature matched, rather than showing a
     // title with the searched name nowhere in it.
@@ -537,26 +520,24 @@ async fn the_mobs_view_splits_a_pull_into_its_creatures() {
         "[Tue Jul 28 14:00:04 2026] You have slain a giant rat!",
         "[Tue Jul 28 15:00:00 2026] You slash a lesser mummy for 5 points of damage.",
     ]);
-    let query = |search: Option<&str>| ListQuery {
-        limit: None,
-        offset: None,
+    let query = |search: Option<&str>| FightFilter {
         search: search.map(Into::into),
-        zone: None,
-        since: None,
-        until: None,
-        min_duration: None,
-        build: None,
-        difficulty: None,
+        ..FightFilter::default()
     };
 
     // One fight, two creatures.
-    let Json(v) = encounters(State(s.clone()), Query(query(None))).await;
+    let Json(v) = encounters(State(s.clone()), Query(Page::default()), Query(query(None))).await;
     assert_eq!(v["total"], 1, "the pull is still one fight");
-    let Json(v) = mobs(State(s.clone()), Query(query(None))).await;
+    let Json(v) = mobs(State(s.clone()), Query(Page::default()), Query(query(None))).await;
     assert_eq!(v["total"], 2, "and two mobs");
 
     // Asking for one creature returns that creature, not its whole pull.
-    let Json(v) = mobs(State(s), Query(query(Some("dusty bat")))).await;
+    let Json(v) = mobs(
+        State(s),
+        Query(Page::default()),
+        Query(query(Some("dusty bat"))),
+    )
+    .await;
     assert_eq!(v["total"], 1);
     let row = &v["mobs"][0];
     assert_eq!(row["name"], "a dusty bat");
@@ -573,17 +554,11 @@ async fn encounters_endpoint_paginates() {
     let s = state_with(SAMPLE);
     let Json(v) = encounters(
         State(s),
-        Query(ListQuery {
+        Query(Page {
             limit: Some(1),
             offset: Some(1),
-            search: None,
-            zone: None,
-            since: None,
-            until: None,
-            min_duration: None,
-            build: None,
-            difficulty: None,
         }),
+        Query(FightFilter::default()),
     )
     .await;
     assert_eq!(v["total"], 2, "total counts all matches, not the page");

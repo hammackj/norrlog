@@ -6,10 +6,18 @@ pub(super) async fn snapshot(State(s): State<AppState>) -> Json<Snapshot> {
     Json(s.snapshot.reading("snapshot").clone())
 }
 
-#[derive(Debug, Deserialize)]
-pub(super) struct ListQuery {
+/// Which page of a filtered list. Kept apart from [`FightFilter`] so the
+/// export, which writes every match, takes the filters and not the paging.
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct Page {
     pub(super) limit: Option<usize>,
     pub(super) offset: Option<usize>,
+}
+
+/// The browser's filters, shared by the fight list, the mob list and the
+/// export, so an export holds exactly the fights the browser listed.
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct FightFilter {
     /// Case-insensitive substring match on the encounter title.
     pub(super) search: Option<String>,
     pub(super) zone: Option<String>,
@@ -24,6 +32,56 @@ pub(super) struct ListQuery {
     pub(super) build: Option<String>,
     /// Instance tier, 0-4. "all d4 fights" is the question this answers.
     pub(super) difficulty: Option<u8>,
+}
+
+impl FightFilter {
+    /// Zone, time, length and tier: every test but the name and the build.
+    /// The mob view matches names per creature, so it needs these apart.
+    fn admits_where_and_when(&self, e: &norrlog_core::encounter::Encounter) -> bool {
+        if let Some(z) = &self.zone {
+            let z = z.to_lowercase();
+            if !e
+                .zone
+                .as_ref()
+                .is_some_and(|ez| ez.to_lowercase().contains(&z))
+            {
+                return false;
+            }
+        }
+        if self.since.is_some_and(|t| e.end < t) || self.until.is_some_and(|t| e.start > t) {
+            return false;
+        }
+        if self.min_duration.is_some_and(|d| e.duration() < d) {
+            return false;
+        }
+        self.difficulty.is_none_or(|d| difficulty_of(e) == d)
+    }
+
+    /// Whether a requested build allows this fight. Separate because resolving
+    /// a build means scanning class evidence around the fight, far dearer
+    /// than any other test, so it runs only on what survived them.
+    fn admits_build(&self, engine: &Engine, e: &norrlog_core::encounter::Encounter) -> bool {
+        self.build.as_deref().is_none_or(|want| {
+            build_matches(want, &engine.build_label(e.start + (e.end - e.start) / 2))
+        })
+    }
+
+    /// The whole filter, as the fight list and the export apply it.
+    pub(super) fn admits(&self, engine: &Engine, e: &norrlog_core::encounter::Encounter) -> bool {
+        self.search
+            .as_deref()
+            .is_none_or(|sc| search_matches(e, &sc.to_lowercase()))
+            && self.admits_where_and_when(e)
+            && self.admits_build(engine, e)
+    }
+}
+
+/// The instance tier from the zone's name; 0 for open world or unknown.
+fn difficulty_of(e: &norrlog_core::encounter::Encounter) -> u8 {
+    e.zone
+        .as_deref()
+        .map(|z| norrlog_core::zone::Zone::parse(z).difficulty)
+        .unwrap_or(0)
 }
 
 /// Does this fight involve a creature the searcher named?
@@ -62,66 +120,21 @@ pub(super) fn build_matches(want: &str, label: &str) -> bool {
 /// The historical browser: filter and page through every parsed encounter.
 pub(super) async fn encounters(
     State(s): State<AppState>,
-    Query(q): Query<ListQuery>,
+    Query(page): Query<Page>,
+    Query(filter): Query<FightFilter>,
 ) -> Json<serde_json::Value> {
     let engine = s.engine.locked("engine");
-    let search = q.search.map(|v| v.to_lowercase());
-    let zone = q.zone.map(|v| v.to_lowercase());
-
     // Newest first: the most recent fight is nearly always the one wanted.
     let filtered: Vec<_> = engine
         .encounters()
         .iter()
         .rev()
-        .filter(|e| {
-            if let Some(sc) = &search {
-                if !search_matches(e, sc) {
-                    return false;
-                }
-            }
-            if let Some(z) = &zone {
-                if !e
-                    .zone
-                    .as_ref()
-                    .is_some_and(|ez| ez.to_lowercase().contains(z))
-                {
-                    return false;
-                }
-            }
-            if q.since.is_some_and(|t| e.end < t) {
-                return false;
-            }
-            if q.until.is_some_and(|t| e.start > t) {
-                return false;
-            }
-            if q.min_duration.is_some_and(|d| e.duration() < d) {
-                return false;
-            }
-            if let Some(d) = q.difficulty {
-                let tier = e
-                    .zone
-                    .as_deref()
-                    .map(|z| norrlog_core::zone::Zone::parse(z).difficulty)
-                    .unwrap_or(0);
-                if tier != d {
-                    return false;
-                }
-            }
-            true
-        })
-        // Build last and separately: resolving it means scanning class evidence
-        // around the fight, which is far dearer than any other test here, so it
-        // only runs on what survived them.
-        .filter(|e| {
-            q.build.as_deref().is_none_or(|want| {
-                build_matches(want, &engine.build_label(e.start + (e.end - e.start) / 2))
-            })
-        })
+        .filter(|e| filter.admits(&engine, e))
         .collect();
 
     let total = filtered.len();
-    let offset = q.offset.unwrap_or(0);
-    let limit = q.limit.unwrap_or(100).min(1000);
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit.unwrap_or(100).min(1000);
     let page: Vec<_> = filtered
         .into_iter()
         .skip(offset)
@@ -139,37 +152,18 @@ pub(super) async fn encounters(
 /// the whole point of the view.
 pub(super) async fn mobs(
     State(s): State<AppState>,
-    Query(q): Query<ListQuery>,
+    Query(page): Query<Page>,
+    Query(filter): Query<FightFilter>,
 ) -> Json<serde_json::Value> {
     let engine = s.engine.locked("engine");
-    let search = q.search.map(|v| v.to_lowercase());
-    let zone = q.zone.map(|v| v.to_lowercase());
+    let search = filter.search.as_deref().map(str::to_lowercase);
 
     let mut rows: Vec<norrlog_api::MobRow> = Vec::new();
     for e in engine.encounters().iter().rev() {
-        if let Some(z) = &zone {
-            if !e
-                .zone
-                .as_ref()
-                .is_some_and(|ez| ez.to_lowercase().contains(z))
-            {
-                continue;
-            }
-        }
-        if q.since.is_some_and(|t| e.end < t) || q.until.is_some_and(|t| e.start > t) {
+        if !filter.admits_where_and_when(e) {
             continue;
         }
-        if q.min_duration.is_some_and(|d| e.duration() < d) {
-            continue;
-        }
-        let difficulty = e
-            .zone
-            .as_deref()
-            .map(|z| norrlog_core::zone::Zone::parse(z).difficulty)
-            .unwrap_or(0);
-        if q.difficulty.is_some_and(|d| difficulty != d) {
-            continue;
-        }
+        let difficulty = difficulty_of(e);
         let per_mob = e.per_mob();
         // Matching creatures only. The rest of the pull is not what was asked
         // for, and listing it would put the old problem back one level down.
@@ -186,13 +180,10 @@ pub(super) async fn mobs(
         }
         // Last and separately, as in `encounters`: resolving a build is dearer
         // than any other test here, so it only runs on what survived them.
-        let build = engine.build_label(e.start + (e.end - e.start) / 2);
-        if q.build
-            .as_deref()
-            .is_some_and(|want| !build_matches(want, &build))
-        {
+        if !filter.admits_build(&engine, e) {
             continue;
         }
+        let build = engine.build_label(e.start + (e.end - e.start) / 2);
         let shared_with = per_mob.len().saturating_sub(1);
         for m in wanted {
             rows.push(norrlog_api::MobRow {
@@ -214,8 +205,8 @@ pub(super) async fn mobs(
     }
 
     let total = rows.len();
-    let offset = q.offset.unwrap_or(0);
-    let limit = q.limit.unwrap_or(100).min(1000);
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit.unwrap_or(100).min(1000);
     let page: Vec<_> = rows.into_iter().skip(offset).take(limit).collect();
     Json(
         serde_json::to_value(norrlog_api::MobPage {
@@ -236,6 +227,7 @@ pub(super) async fn mobs(
 pub(super) async fn export_encounters(
     State(s): State<AppState>,
     Query(q): Query<ExportEncountersQuery>,
+    Query(filter): Query<FightFilter>,
 ) -> Response {
     let engine = s.engine.locked("engine");
     let ids: Option<Vec<u64>> = q.ids.as_deref().map(|raw| {
@@ -247,29 +239,8 @@ pub(super) async fn export_encounters(
     let mut chosen: Vec<_> = engine
         .encounters()
         .iter()
-        .filter(|e| match &ids {
-            Some(list) => list.contains(&e.id),
-            None => true,
-        })
-        .filter(|e| {
-            q.search
-                .as_deref()
-                .is_none_or(|sc| search_matches(e, &sc.to_lowercase()))
-        })
-        .filter(|e| {
-            q.difficulty.is_none_or(|d| {
-                e.zone
-                    .as_deref()
-                    .map(|z| norrlog_core::zone::Zone::parse(z).difficulty)
-                    .unwrap_or(0)
-                    == d
-            })
-        })
-        .filter(|e| {
-            q.build.as_deref().is_none_or(|want| {
-                build_matches(want, &engine.build_label(e.start + (e.end - e.start) / 2))
-            })
-        })
+        .filter(|e| ids.as_ref().is_none_or(|list| list.contains(&e.id)))
+        .filter(|e| filter.admits(&engine, e))
         .collect();
     chosen.sort_by_key(|e| e.start);
 
@@ -304,12 +275,10 @@ pub(super) async fn export_encounters(
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ExportEncountersQuery {
-    /// Comma-separated encounter ids. Absent means everything the other
-    /// filters allow.
+    /// Comma-separated encounter ids. Absent means everything the filters
+    /// allow; the filters themselves are a [`FightFilter`] read from the same
+    /// query string.
     pub(super) ids: Option<String>,
-    pub(super) search: Option<String>,
-    pub(super) build: Option<String>,
-    pub(super) difficulty: Option<u8>,
     pub(super) format: Option<String>,
 }
 
