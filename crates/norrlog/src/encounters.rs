@@ -113,6 +113,8 @@ pub struct EncountersView {
     pub(crate) session_open: Option<(usize, i64, i64)>,
     /// The open fight's subtab and drilled-open meter rows.
     pub(crate) fight: FightUi,
+    /// A mark from the meter that did not save, shown under it.
+    pub(crate) mark_note: crate::fight::MarkNote,
     /// Spell hover cards, each name asked about once.
     pub(crate) spells: Entity<crate::spell_tip::SpellCards>,
     detail_scroll: ScrollHandle,
@@ -159,6 +161,7 @@ impl EncountersView {
             session: None,
             session_open: None,
             fight: FightUi::default(),
+            mark_note: Default::default(),
             spells: cx.new(|_| crate::spell_tip::SpellCards::new()),
             detail_scroll: ScrollHandle::new(),
             _subs: subs,
@@ -193,6 +196,7 @@ impl EncountersView {
         self.session = None;
         self.session_open = None;
         self.fight = FightUi::default();
+        self.mark_note = Default::default();
         self.scroll.set_offset(point(px(0.), px(0.)));
     }
 
@@ -359,7 +363,9 @@ impl EncountersView {
         self.post_mark(path, name, body, cx);
     }
 
-    /// Send a mark, then fetch the fight again so its meter shows it.
+    /// Send a mark, then fetch the fight again so its meter shows it. A
+    /// failed save is fetched again too: the daemon applied the mark before
+    /// it tried to save, and the warning says it is only for now.
     fn post_mark(
         &mut self,
         path: &'static str,
@@ -374,10 +380,13 @@ impl EncountersView {
         let id = d.summary.id;
         let ticket = self.followed.ticket();
         cx.spawn(async move |this, cx| {
-            if let Err(e) = api.post_json(path.into(), body).await {
-                eprintln!("[norrlog] could not mark {name}: {e}");
-                return;
-            }
+            let sent = api.post_json(path.into(), body).await;
+            let _ = this.update(cx, |v, cx| {
+                if v.followed.current(ticket) {
+                    v.mark_note.after(&name, &sent);
+                    cx.notify();
+                }
+            });
             let got = fetch(&api, id).await;
             let _ = this.update(cx, |v, cx| {
                 if let (Ok((d, session)), Some(Detail::Shown(_))) = (got, &v.detail)

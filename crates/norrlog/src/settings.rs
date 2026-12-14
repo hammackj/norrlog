@@ -92,6 +92,8 @@ pub struct SettingsView {
     alert_ids: std::collections::HashSet<String>,
     /// Why the daemon refused the last module switch or preset alert change.
     modules_err: Option<String>,
+    /// A buff mark that did not save, shown beside its row.
+    marks_note: crate::fight::MarkNote,
     /// Why the last theme or scale change could not be saved.
     display_err: Option<String>,
     /// Bumped by every status message, so a timer clears only its own.
@@ -169,6 +171,7 @@ impl SettingsView {
             modules: Vec::new(),
             alert_ids: Default::default(),
             modules_err: None,
+            marks_note: Default::default(),
             display_err: None,
             cfg_gen: 0,
             daemon_log: "waiting for daemon…".into(),
@@ -326,8 +329,14 @@ impl SettingsView {
         let Some(api) = self.api.clone() else { return };
         self.track(cx.spawn(async move |this, cx| {
             let body = serde_json::json!({ "name": name, "mark": mark });
-            let _ = api.post_json("/api/buff-marks".into(), body).await;
-            let _ = this.update(cx, |v, cx| v.load_marks(cx));
+            let sent = api.post_json("/api/buff-marks".into(), body).await;
+            // The reload shows the mark as the daemon holds it, which it
+            // does even when the save failed; the note says so, and stays
+            // through every reload until a mark saves.
+            let _ = this.update(cx, |v, cx| {
+                v.marks_note.after(&name, &sent);
+                v.load_marks(cx)
+            });
         }));
     }
 
@@ -1386,6 +1395,19 @@ impl SettingsView {
                     .child(choice("p", "Until zoned", Some("permanent")))
                     .child(choice("n", "Auto", None)),
             );
+            if let Some(why) = self.marks_note.for_name(&row.name) {
+                list = list.child(crate::fight::MarkNote::line(why.to_string()));
+            }
+        }
+        // A mark set back to Auto on an effect no longer up leaves the list;
+        // its warning stays, under the list.
+        if !self
+            .marks
+            .iter()
+            .any(|r| self.marks_note.for_name(&r.name).is_some())
+            && let Some(note) = self.marks_note.text()
+        {
+            list = list.child(crate::fight::MarkNote::line(note));
         }
         card("Buff marks")
             .child(list)

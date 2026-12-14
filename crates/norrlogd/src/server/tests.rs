@@ -820,3 +820,77 @@ pub(super) async fn get_via_router(s: &AppState, uri: &str) -> Response {
     .await
     .unwrap()
 }
+
+/// A mark that applies but cannot be saved says so, and is still in effect;
+/// once the folder can be written, the next mark saves it along with its own.
+/// The app shows that answer beside the control, so its words matter.
+#[tokio::test]
+async fn a_mark_that_cannot_be_saved_says_so_and_a_retry_saves_it() {
+    let tmp = TempDir::new("mark-save");
+    // A file where the settings folder should be: nothing can be written.
+    let dir = tmp.path().join("settings");
+    std::fs::write(&dir, "not a folder").unwrap();
+    let s = state_with(&[]);
+    {
+        let mut engine = s.engine.locked("test");
+        let e = std::mem::replace(
+            &mut *engine,
+            Engine::new("Tharn".to_string(), SpellDb::empty()),
+        );
+        *engine = e.with_settings_dir(Some(dir.clone()));
+    }
+    let post = |path: &'static str, body: serde_json::Value| {
+        let s = s.clone();
+        async move {
+            json_of(
+                tower::ServiceExt::oneshot(
+                    router(s),
+                    axum::http::Request::post(path)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(axum::body::Body::from(body.to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+            )
+            .await
+        }
+    };
+    let marked = |s: &AppState| -> Vec<String> {
+        let mut v: Vec<_> = s
+            .engine
+            .locked("test")
+            .actor_marks()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        v.sort();
+        v
+    };
+
+    let (status, v) = post(
+        "/api/actor-marks",
+        serde_json::json!({ "name": "Orrin", "role": "player" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let why = v["error"].as_str().unwrap_or_default();
+    assert!(why.starts_with("Changed for now, but not saved: "), "{v}");
+    assert_eq!(marked(&s), ["orrin"], "in effect all the same");
+
+    // The folder is put right; the retry saves both.
+    std::fs::remove_file(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let (status, v) = post(
+        "/api/actor-marks",
+        serde_json::json!({ "name": "Garrow", "role": "player" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(marked(&s), ["garrow", "orrin"]);
+    let file = std::fs::read_to_string(dir.join("actor-marks.json")).unwrap();
+    assert!(
+        file.contains("orrin") && file.contains("garrow"),
+        "the unsaved mark went with the next: {file}"
+    );
+}

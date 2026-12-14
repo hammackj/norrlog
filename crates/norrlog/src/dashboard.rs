@@ -60,21 +60,29 @@ pub struct DashboardView {
     others_tick: Option<Task<()>>,
     session: Option<SessionReply>,
     last_session: Option<Instant>,
+    /// A mark from the meter that did not save, shown under it.
+    mark_note: crate::fight::MarkNote,
     tasks: Vec<Task<()>>,
 }
 
 impl DashboardView {
     /// Right-clicking a meter row marks it in the daemon, which republishes
-    /// the snapshot this view is already following.
-    fn on_mark(&self) -> Option<crate::fight::OnMark> {
+    /// the snapshot this view is already following. A save that failed is
+    /// said under the meter until the next mark, as the republished meter
+    /// shows the mark either way.
+    fn on_mark(&self, cx: &mut Context<Self>) -> Option<crate::fight::OnMark> {
         let api = self.api.clone()?;
+        let view = cx.entity().downgrade();
         Some(std::rc::Rc::new(move |name, ask, cx| {
             let (path, body) = ask.request(&name);
             let sent = api.post_json(path.into(), body);
-            cx.spawn(async move |_| {
-                if let Err(e) = sent.await {
-                    eprintln!("[norrlog] could not mark {name}: {e}");
-                }
+            let view = view.clone();
+            cx.spawn(async move |cx| {
+                let sent = sent.await;
+                let _ = view.update(cx, |v, cx| {
+                    v.mark_note.after(&name, &sent);
+                    cx.notify();
+                });
             })
             .detach();
         }))
@@ -96,6 +104,7 @@ impl DashboardView {
             others_tick: None,
             session: None,
             last_session: None,
+            mark_note: Default::default(),
             tasks: Vec::new(),
         }
     }
@@ -368,12 +377,22 @@ impl DashboardView {
                     dur(e.duration as f64)
                 );
                 let body = match self.pane {
-                    Pane::Damage => plain_meter(
-                        &e.meter,
-                        "No damage recorded",
-                        Some(&mut self.bars.borrow_mut()),
-                        self.on_mark(),
-                    ),
+                    Pane::Damage => {
+                        let on_mark = self.on_mark(cx);
+                        let meter = plain_meter(
+                            &e.meter,
+                            "No damage recorded",
+                            Some(&mut self.bars.borrow_mut()),
+                            on_mark,
+                        );
+                        match self.mark_note.text() {
+                            Some(note) => v_flex()
+                                .gap_2()
+                                .child(meter)
+                                .child(crate::fight::MarkNote::line(note)),
+                            None => meter,
+                        }
+                    }
                     Pane::Healing => metric(
                         &e.meter,
                         Metric::Healing,

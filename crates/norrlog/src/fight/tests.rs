@@ -1,7 +1,7 @@
 use super::{
-    Folded, MeterRow, also_cast, bold_runs, charm_pct, coin_pp, compact, death_window_line,
-    dps_text, drill_counts, fold_pets, parse_line, pet_sentence, pet_tag, ranked, resist_rate,
-    seconds_before,
+    Folded, MarkNote, MeterRow, also_cast, bold_runs, charm_pct, coin_pp, compact,
+    death_window_line, dps_text, drill_counts, fold_pets, parse_line, pet_sentence, pet_tag,
+    ranked, resist_rate, seconds_before,
 };
 use norrlog_api::AbilityStats;
 
@@ -239,4 +239,41 @@ fn casts_that_did_no_damage_are_listed_most_first() {
         also_cast(&st).as_deref(),
         Some("Also cast: Complete Heal ×2, unnamed spell ×1, Aegolism ×1")
     );
+}
+
+/// A mark that applied but did not save: the warning names the mark, stays
+/// through the reloads that show the mark as if saved, and goes once a
+/// retry saves.
+#[test]
+fn a_failed_mark_save_is_said_until_a_retry_saves() {
+    let mut note = MarkNote::default();
+    assert_eq!(note.text(), None);
+
+    let failed = Err("Changed for now, but not saved: permission denied".to_string());
+    note.after("Orrin", &failed);
+    assert_eq!(
+        note.text().as_deref(),
+        Some("Orrin: Changed for now, but not saved: permission denied")
+    );
+    assert_eq!(
+        note.for_name("Orrin"),
+        Some("Changed for now, but not saved: permission denied")
+    );
+    assert_eq!(note.for_name("Garrow"), None, "beside its own row only");
+
+    // A refresh is a reload of the marks, not a mark: nothing touches the
+    // note, so a clone of it stands for the view after one.
+    let refreshed = note.clone();
+    assert_eq!(refreshed, note);
+
+    // The retry fails again, then saves.
+    note.after("Orrin", &failed);
+    assert!(note.text().is_some());
+    note.after("Orrin", &Ok(()));
+    assert_eq!(note.text(), None, "a save that works clears it");
+
+    // Another name failing replaces it, so the latest failure is said.
+    note.after("Orrin", &failed);
+    note.after("Garrow", &Err("not saved".into()));
+    assert_eq!(note.text().as_deref(), Some("Garrow: not saved"));
 }

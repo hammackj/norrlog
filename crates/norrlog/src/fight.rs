@@ -149,6 +149,9 @@ impl EncountersView {
         }
 
         let mut meter_card = card("Damage meter").child(self.meter(&s.meter, &e.actors, cx));
+        if let Some(note) = self.mark_note.text() {
+            meter_card = meter_card.child(MarkNote::line(note));
+        }
         if let Some(line) = pet_line(d) {
             meter_card = meter_card.child(hint(line));
         }

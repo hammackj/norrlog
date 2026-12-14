@@ -30,6 +30,43 @@ impl MarkAsk {
     }
 }
 
+/// The daemon's words on the last mark that did not save, beside the name
+/// it was for. The daemon applies a mark before saving it, so a failed save
+/// still shows on the meter, and only this says it will be gone after a
+/// restart. Kept through every refresh, since the reload shows the mark as
+/// if it had been saved; replaced by the next mark's outcome, as a save that
+/// works writes the earlier unsaved marks too.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct MarkNote(Option<(String, String)>);
+
+impl MarkNote {
+    /// What a mark of `name` came back with.
+    pub(crate) fn after(&mut self, name: &str, got: &Result<(), String>) {
+        self.0 = got
+            .as_ref()
+            .err()
+            .map(|why| (name.to_string(), why.clone()));
+    }
+
+    /// The warning as a line of its own.
+    pub(crate) fn text(&self) -> Option<String> {
+        self.0.as_ref().map(|(name, why)| format!("{name}: {why}"))
+    }
+
+    /// The warning, when it is about `name`.
+    pub(crate) fn for_name(&self, name: &str) -> Option<&str> {
+        self.0
+            .as_ref()
+            .filter(|(n, _)| n == name)
+            .map(|(_, why)| why.as_str())
+    }
+
+    /// The warning drawn under the control it is about.
+    pub(crate) fn line(text: impl Into<SharedString>) -> Div {
+        div().text_sm().text_color(hex(ERR)).child(text.into())
+    }
+}
+
 /// Who acts on a mark: the Encounters view refetches the fight, the
 /// dashboard waits for the snapshot the daemon republishes.
 pub(crate) type OnMark = std::rc::Rc<dyn Fn(String, MarkAsk, &mut App)>;
