@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (unreleased)
 
 - **Norrlog is a combat parser now.** Everything that was not about
   fighting is removed: the Loot, Experience, Tradeskills, Forage, Bestiary,
@@ -20,8 +20,7 @@
 - **Quest tracking is gone.** The Quest Tracker tab (quest lines, Plane of
   Sky, Epics), the Character page's task list, the Dashboard's Plane of Sky
   bars and the overlay's Sky and quest-item panels are removed, with
-  `/api/tasks`, `/api/sky`, `/api/guides` and `/api/questlines`. Weekly and
-  daily lockouts and the void rewards stay.
+  `/api/tasks`, `/api/sky`, `/api/guides` and `/api/questlines`.
 - **No more eqldb or eqdb.** Norrlog no longer asks either site for items,
   spells, icons, recipes or guides, and builds no contribution bundle:
   `/api/bundle`, `/api/item`, `/api/item-brief`, `/api/item-icon`,
@@ -34,8 +33,7 @@
   build hooks for it are removed.
 - **Item ids are no longer kept.** The item-id record (`item-ids.json`,
   swept from inventory dumps and loot filters) is gone, and
-  `--adopt-item-ids` now stops with an error. The bags and achievements
-  pages still read the inventory dumps as they are on disk.
+  `--adopt-item-ids` now stops with an error.
 - **Say-markers are no longer read.** `--EQLCartographer--` and
   `-- EQLDB --` blocks are ignored and no longer written to the history.
 - **Alerts on the overlay can be switched off from Settings.** A new
