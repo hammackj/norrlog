@@ -4,7 +4,7 @@
 use super::*;
 
 fn args(a: &[&str]) -> Result<Config, String> {
-    parse_args_from(a.iter().map(|s| s.to_string()))
+    parse_args_from(a.iter().map(OsString::from))
 }
 
 struct TempDir(PathBuf);
@@ -173,4 +173,47 @@ fn version_line_names_the_workspace_version() {
         format!("norrlogd {}", env!("CARGO_PKG_VERSION"))
     );
     assert!(version_line().starts_with("norrlogd 0."));
+}
+
+/// A path is whatever bytes the system allows, so one that is not UTF-8 is
+/// kept as given rather than panicking before the command line is read.
+#[cfg(unix)]
+#[test]
+fn a_path_that_is_not_utf8_is_kept_as_given() {
+    use std::os::unix::ffi::OsStrExt;
+    let raw = std::ffi::OsStr::from_bytes(b"/logs/eqlog_Tharn_\xff.txt");
+    let cfg = parse_args_from(
+        [
+            std::ffi::OsString::from("--log"),
+            raw.to_os_string(),
+            "--logs-dir".into(),
+            raw.to_os_string(),
+            "--game-dir".into(),
+            raw.to_os_string(),
+        ]
+        .into_iter(),
+    )
+    .unwrap();
+    assert_eq!(cfg.log.as_deref(), Some(Path::new(raw)));
+    assert_eq!(cfg.logs_dir.as_deref(), Some(Path::new(raw)));
+    assert_eq!(cfg.game_dir.as_deref(), Some(Path::new(raw)));
+}
+
+/// A flag that takes text, given bytes that are not text, is an error that
+/// names the flag, as is an unknown flag that is not text.
+#[cfg(unix)]
+#[test]
+fn a_text_flag_that_is_not_utf8_is_an_error() {
+    use std::os::unix::ffi::OsStrExt;
+    let bad = std::ffi::OsStr::from_bytes(b"8\xff").to_os_string();
+    for flag in ["--port", "--game", "--since", "--idle-exit"] {
+        let got = parse_args_from([std::ffi::OsString::from(flag), bad.clone()].into_iter());
+        let err = got.err().unwrap_or_else(|| panic!("{flag} took bytes"));
+        assert!(err.contains(flag), "{flag}: {err}");
+    }
+    let got = parse_args_from([std::ffi::OsString::from("--fr\u{f8}b")].into_iter());
+    assert!(got.is_err());
+    let unknown = std::ffi::OsStr::from_bytes(b"--\xff").to_os_string();
+    let err = parse_args_from([unknown].into_iter()).err().unwrap();
+    assert!(err.starts_with("unknown argument"), "{err}");
 }

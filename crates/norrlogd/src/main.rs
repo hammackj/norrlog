@@ -32,6 +32,7 @@ use locks::{Guarded, Shared};
 use norrlog_core::game::Game;
 use norrlog_core::Parser;
 use server::AppState;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
@@ -135,7 +136,9 @@ fn usage() -> ! {
 }
 
 fn parse_args() -> Config {
-    match parse_args_from(std::env::args().skip(1)) {
+    // `args_os`: a path is whatever bytes the system allows, and `args`
+    // panicked on one that was not UTF-8 before anything could say why.
+    match parse_args_from(std::env::args_os().skip(1)) {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("[norrlogd] {e}");
@@ -144,14 +147,22 @@ fn parse_args() -> Config {
     }
 }
 
-/// The value after `flag`. Missing, or the next flag, is an error: taken
-/// as absent, a daemon asked to write a file and exit would start
-/// following the log instead.
-fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
+/// The value after `flag`, as given: paths are kept as the system's bytes.
+/// Missing, or the next flag, is an error: taken as absent, a daemon asked
+/// to write a file and exit would start following the log instead.
+fn value(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<OsString, String> {
     match args.next() {
-        Some(v) if !v.starts_with("--") => Ok(v),
+        Some(v) if !v.as_encoded_bytes().starts_with(b"--") => Ok(v),
         _ => Err(format!("{flag} needs a value")),
     }
+}
+
+/// The value after a flag that takes text: a port, a game, a window. Bytes
+/// that are not UTF-8 are an error naming the flag.
+fn text_value(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<String, String> {
+    value(args, flag)?
+        .into_string()
+        .map_err(|raw| format!("{flag} {raw:?} is not text"))
 }
 
 /// A `--port`: 1 to 65535. Zero would ask the system for a port that the
@@ -164,7 +175,7 @@ fn parse_port(raw: &str) -> Result<u16, String> {
 }
 
 /// The command line, without its program name.
-fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String> {
+fn parse_args_from(args: impl Iterator<Item = OsString>) -> Result<Config, String> {
     let mut cfg = Config {
         log: None,
         logs_dir: None,
@@ -179,6 +190,10 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
     };
     let mut args = args;
     while let Some(a) = args.next() {
+        // Every flag is text; an argument that is not cannot be one.
+        let Some(a) = a.to_str().map(str::to_string) else {
+            return Err(format!("unknown argument: {}", a.to_string_lossy()));
+        };
         match a.as_str() {
             "--log" => {
                 // Given twice, a daemon can only follow one and takes the
@@ -188,15 +203,15 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
             "--logs-dir" => cfg.logs_dir = Some(value(&mut args, &a)?.into()),
             "--game-dir" => cfg.game_dir = Some(value(&mut args, &a)?.into()),
             "--game" => {
-                let raw = value(&mut args, &a)?;
+                let raw = text_value(&mut args, &a)?;
                 cfg.game = Some(
                     Game::parse(&raw)
                         .ok_or_else(|| format!("unknown --game {raw:?}; expected eq or eql"))?,
                 );
             }
-            "--port" => cfg.port = parse_port(&value(&mut args, &a)?)?,
+            "--port" => cfg.port = parse_port(&text_value(&mut args, &a)?)?,
             "--since" => {
-                let raw = value(&mut args, &a)?;
+                let raw = text_value(&mut args, &a)?;
                 cfg.since = parse_since(&raw).ok_or_else(|| {
                     format!("unknown --since {raw:?}; expected 2h, 4h, 8h, 1d, 2d or all")
                 })?;
@@ -233,7 +248,7 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
             }
             "--no-tray" => cfg.no_tray = true,
             "--idle-exit" => {
-                let raw = value(&mut args, &a)?;
+                let raw = text_value(&mut args, &a)?;
                 cfg.idle_exit =
                     Some(raw.parse().map_err(|_| {
                         format!("--idle-exit takes a number of seconds, not {raw:?}")
@@ -1473,7 +1488,7 @@ mod tests {
     use super::*;
 
     fn args(a: &[&str]) -> Result<Config, String> {
-        parse_args_from(a.iter().map(|s| s.to_string()))
+        parse_args_from(a.iter().map(OsString::from))
     }
 
     #[test]
