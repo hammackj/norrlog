@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-14)
 
 - **Opening Norrlog no longer re-reads a long log for minutes.** Reading a
   log from the top slowed down as it went when the log never stated a
