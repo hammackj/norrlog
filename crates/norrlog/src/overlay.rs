@@ -753,16 +753,14 @@ impl OverlayView {
         let snap = &*snap;
         // The page's fixed order, whatever order `panels=` names them in.
         for p in [
-            "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "class", "fct", "charm", "apps",
+            "meter", "heals", "taken", "dps", "outgoing", "incoming", "auras", "debuffs", "others",
+            "buffs", "class", "fct", "charm", "apps",
         ] {
-            // Motes are Legends'; live EverQuest has none.
-            if !o.has(p) || !crate::features::panel_shown(p) {
+            if !o.has(p) {
                 continue;
             }
             let el = match p {
                 "meter" => Some(self.meter(snap)),
-                "xp" => self.xp(snap),
                 "heals" => Some(self.metric(
                     snap,
                     "Healing",
@@ -779,7 +777,6 @@ impl OverlayView {
                     "taken_share",
                     "No damage taken",
                 )),
-                "motes" => Some(self.motes(snap)),
                 "auras" => Some(self.auras(snap)),
                 "debuffs" => Some(self.debuffs(snap)),
                 "others" => Some(self.others(snap)),

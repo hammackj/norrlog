@@ -19,13 +19,6 @@ use std::sync::Arc;
 pub const TABS: &[(&str, &str)] = &[
     ("dashboard", "Dashboard"),
     ("encounters", "Encounters"),
-    ("loot", "Loot"),
-    ("experience", "Experience"),
-    ("tradeskills", "Tradeskills"),
-    ("forage", "Forage"),
-    ("bestiary", "Bestiary"),
-    ("achievements", "Achievements"),
-    ("tells", "Tells"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
@@ -61,15 +54,8 @@ pub struct Shell {
     link: Link,
     rt: tokio::runtime::Handle,
     encounters: Entity<crate::encounters::EncountersView>,
-    loot: Entity<crate::loot::LootView>,
     classes: Entity<crate::classes::ClassesView>,
     character: Entity<crate::character::CharacterView>,
-    experience: Entity<crate::experience::ExperienceView>,
-    tradeskills: Entity<crate::tradeskills::TradeskillsView>,
-    forage: Entity<crate::forage::ForageView>,
-    bestiary: Entity<crate::bestiary::BestiaryView>,
-    achievements: Entity<crate::achievements::AchievementsView>,
-    tells: Entity<crate::tells::TellsView>,
     search: Entity<crate::search::SearchView>,
     alerts: Entity<crate::alerts::AlertsView>,
     settings: Entity<crate::settings::SettingsView>,
@@ -105,10 +91,7 @@ impl Shell {
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             while let Some(msg) = rx.recv().await {
-                if this
-                    .update_in(cx, |v, window, cx| v.on_msg(msg, window, cx))
-                    .is_err()
-                {
+                if this.update(cx, |v, cx| v.on_msg(msg, cx)).is_err() {
                     break;
                 }
             }
@@ -128,16 +111,9 @@ impl Shell {
             .map(|t| t.0)
             .unwrap_or("dashboard");
         let encounters = cx.new(|cx| crate::encounters::EncountersView::new(window, cx));
-        let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));
-        let experience = cx.new(|_| crate::experience::ExperienceView::new());
-        let tradeskills = cx.new(|_| crate::tradeskills::TradeskillsView::new());
-        let forage = cx.new(|_| crate::forage::ForageView::new());
-        let bestiary = cx.new(|cx| crate::bestiary::BestiaryView::new(window, cx));
-        let achievements = cx.new(|cx| crate::achievements::AchievementsView::new(window, cx));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
-        let tells = cx.new(|_| crate::tells::TellsView::new());
         let search = cx.new(|cx| crate::search::SearchView::new(window, cx));
         let alerts = cx.new(|cx| crate::alerts::AlertsView::new(window, cx));
         let settings = cx.new(|cx| crate::settings::SettingsView::new(restart, window, cx));
@@ -164,16 +140,9 @@ impl Shell {
             link: Link::Attaching,
             rt,
             encounters,
-            loot,
             classes,
             character,
-            experience,
-            tradeskills,
-            forage,
-            bestiary,
-            achievements,
             back: "dashboard",
-            tells,
             search,
             alerts,
             settings,
@@ -189,7 +158,7 @@ impl Shell {
         }
     }
 
-    fn on_msg(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_msg(&mut self, msg: Msg, cx: &mut Context<Self>) {
         match msg {
             Msg::Attaching => {
                 if !self.link.holds() {
@@ -200,9 +169,9 @@ impl Shell {
                 hello,
                 started,
                 client,
-            } => self.on_attached(hello, started, client, window, cx),
-            Msg::Snapshot(s) => self.on_snapshot(s, window, cx),
-            Msg::Unset | Msg::Lost(_) | Msg::Reading(_) => self.on_detached(msg, window, cx),
+            } => self.on_attached(hello, started, client, cx),
+            Msg::Snapshot(s) => self.on_snapshot(s, cx),
+            Msg::Unset | Msg::Lost(_) | Msg::Reading(_) => self.on_detached(msg, cx),
         }
         cx.notify();
     }
@@ -214,10 +183,8 @@ impl Shell {
         hello: Box<norrlog_api::Hello>,
         started: bool,
         client: Box<norrlog_client::Client>,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        crate::features::set(hello.features.clone());
         self.link = Link::Attached { hello, started };
         let api = crate::api::Api {
             rt: self.rt.clone(),
@@ -240,30 +207,6 @@ impl Shell {
         });
         self.character
             .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-        self.experience.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "experience" {
-                v.show(window, cx);
-            }
-        });
-        self.tradeskills.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "tradeskills" {
-                v.load(cx);
-            }
-        });
-        self.forage.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "forage" {
-                v.load(cx);
-            }
-        });
-        self.bestiary.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "bestiary" {
-                v.load(cx);
-            }
-        });
         self.alerts.update(cx, |v, cx| {
             v.set_api(Some(api.clone()), cx);
             // A fresh attach loads the tab afresh if it is open.
@@ -278,29 +221,11 @@ impl Shell {
         });
         self.search
             .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
-        self.tells.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "tells" {
-                v.load(cx);
-            }
-        });
-        self.achievements.update(cx, |v, cx| {
-            v.set_api(Some(api.clone()), cx);
-            if open == "achievements" {
-                v.load(cx);
-            }
-        });
-        self.loot.update(cx, |v, cx| {
-            v.set_api(Some(api), cx);
-            if open == "loot" {
-                v.load_open(cx);
-            }
-        });
     }
 
     /// A snapshot pushed by the daemon, passed to every view that follows
     /// one, open or not, and to the overlays.
-    fn on_snapshot(&mut self, s: Arc<Value>, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_snapshot(&mut self, s: Arc<Value>, cx: &mut Context<Self>) {
         // The id of the newest *closed* fight: `totals.encounters`
         // counts the one in progress too, and so moves at the wrong
         // moment.
@@ -312,18 +237,6 @@ impl Shell {
         let visible = self.tab == "encounters";
         self.encounters
             .update(cx, |v, cx| v.newest_closed(newest, visible, cx));
-        let totals = s.get("totals");
-        let played = totals
-            .and_then(|t| t.get("played_seconds"))
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        let sessions = totals
-            .and_then(|t| t.get("sessions"))
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
-        let loot_open = self.tab == "loot";
-        self.loot
-            .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
         // Every push, whichever tab is open, as renderSnapshot does.
         let classes = s
             .get("classes")
@@ -334,21 +247,6 @@ impl Shell {
             .get("totals")
             .and_then(|t| serde_json::from_value(t.clone()).ok());
         self.character.update(cx, |v, cx| v.on_snapshot(totals, cx));
-        let experience_open = self.tab == "experience";
-        self.experience
-            .update(cx, |v, cx| v.on_snapshot(experience_open, window, cx));
-        let tradeskills_open = self.tab == "tradeskills";
-        self.tradeskills
-            .update(cx, |v, cx| v.on_snapshot(tradeskills_open, cx));
-        let forage_open = self.tab == "forage";
-        self.forage
-            .update(cx, |v, cx| v.on_snapshot(forage_open, cx));
-        let bestiary_open = self.tab == "bestiary";
-        self.bestiary
-            .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
-        let ach_open = self.tab == "achievements";
-        self.achievements
-            .update(cx, |v, cx| v.on_snapshot(ach_open, cx));
         let current = s
             .get("current")
             .filter(|c| !c.is_null())
@@ -371,8 +269,6 @@ impl Shell {
             .unwrap_or_default();
         let seq = s.get("alert_seq").and_then(Value::as_u64).unwrap_or(0);
         let fresh = self.alerts.update(cx, |v, cx| v.on_fires(fires, seq, cx));
-        let tells_open = self.tab == "tells";
-        self.tells.update(cx, |v, cx| v.on_snapshot(tells_open, cx));
         for (kind, _, o) in &self.overlays {
             o.update(cx, |v, cx| {
                 // Alerts on the main overlay, where the eye already
@@ -388,7 +284,7 @@ impl Shell {
 
     /// No daemon, a lost one, or one still reading: every view lets go of
     /// its client. `msg` is one of those three.
-    fn on_detached(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_detached(&mut self, msg: Msg, cx: &mut Context<Self>) {
         self.link = match msg {
             Msg::Reading(p) => Link::Reading(p),
             Msg::Lost(why) => {
@@ -398,7 +294,7 @@ impl Shell {
             _ => {
                 // The first run: Settings is the only useful place.
                 if !matches!(self.link, Link::Unset) {
-                    self.select("settings", window, cx);
+                    self.select("settings", cx);
                 }
                 Link::Unset
             }
@@ -409,14 +305,7 @@ impl Shell {
             o.update(cx, |v, cx| v.set_api(None, cx));
         }
         self.encounters.update(cx, |v, cx| v.set_api(None, cx));
-        self.loot.update(cx, |v, cx| v.set_api(None, cx));
         self.character.update(cx, |v, cx| v.set_api(None, cx));
-        self.experience.update(cx, |v, cx| v.set_api(None, cx));
-        self.tradeskills.update(cx, |v, cx| v.set_api(None, cx));
-        self.forage.update(cx, |v, cx| v.set_api(None, cx));
-        self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
-        self.achievements.update(cx, |v, cx| v.set_api(None, cx));
-        self.tells.update(cx, |v, cx| v.set_api(None, cx));
         self.search.update(cx, |v, cx| v.set_api(None, cx));
         self.alerts.update(cx, |v, cx| v.set_api(None, cx));
         self.settings.update(cx, |v, cx| v.set_api(None, cx));
@@ -444,7 +333,7 @@ impl Shell {
         }
     }
 
-    fn select(&mut self, tab: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    fn select(&mut self, tab: &'static str, cx: &mut Context<Self>) {
         if tab == "settings" && self.tab != "settings" {
             self.back = self.tab;
         }
@@ -453,32 +342,10 @@ impl Shell {
         if tab == "encounters" {
             self.encounters.update(cx, |v, cx| v.load(false, cx));
         }
-        // All, whichever subtab is showing.
-        if tab == "loot" {
-            self.loot.update(cx, |v, cx| v.load_open(cx));
-        }
-        if tab == "experience" {
-            self.experience.update(cx, |v, cx| v.show(window, cx));
-        }
-        if tab == "tradeskills" {
-            self.tradeskills.update(cx, |v, cx| v.load(cx));
-        }
-        if tab == "bestiary" {
-            self.bestiary.update(cx, |v, cx| v.load(cx));
-        }
-        if tab == "forage" {
-            self.forage.update(cx, |v, cx| v.load(cx));
-        }
         self.alerts
             .update(cx, |v, cx| v.set_visible(tab == "alerts", cx));
         self.settings
             .update(cx, |v, cx| v.set_visible(tab == "settings", cx));
-        if tab == "tells" {
-            self.tells.update(cx, |v, cx| v.load(cx));
-        }
-        if tab == "achievements" {
-            self.achievements.update(cx, |v, cx| v.load(cx));
-        }
         // Settings is not a place to come back to on the next start.
         if tab != "settings" {
             self.state.tab = tab.to_string();
@@ -665,11 +532,9 @@ impl Shell {
             .ghost()
             .dropdown_menu(move |menu, _, _| {
                 let w = this.clone();
-                menu.item(
-                    PopupMenuItem::new("Settings…").on_click(move |_, window, cx| {
-                        let _ = w.update(cx, |v, cx| v.select("settings", window, cx));
-                    }),
-                )
+                menu.item(PopupMenuItem::new("Settings…").on_click(move |_, _, cx| {
+                    let _ = w.update(cx, |v, cx| v.select("settings", cx));
+                }))
                 .separator()
                 .item(PopupMenuItem::new("Quit").on_click(|_, _, cx| cx.quit()))
             })
@@ -700,9 +565,7 @@ impl Shell {
                                 .label("Close")
                                 .small()
                                 .ghost()
-                                .on_click(
-                                    cx.listener(|v, _, window, cx| v.select(v.back, window, cx)),
-                                ),
+                                .on_click(cx.listener(|v, _, _, cx| v.select(v.back, cx))),
                         )
                     }),
             )
@@ -739,7 +602,7 @@ impl Shell {
                     .text_color(hex(if on { ACCENT } else { MUTED }))
                     .hover(|s| s.text_color(hex(if on { ACCENT } else { TEXT })))
                     .child(label)
-                    .on_click(cx.listener(move |v, _, window, cx| v.select(id, window, cx))),
+                    .on_click(cx.listener(move |v, _, _, cx| v.select(id, cx))),
             );
         }
         nav
@@ -809,33 +672,8 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "loot" => self
-                .loot
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
-            "experience" => self
-                .experience
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
             "character" => self
                 .character
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
-            "tradeskills" => self
-                .tradeskills
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
-            "forage" => self
-                .forage
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
-            "bestiary" => self
-                .bestiary
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
@@ -844,18 +682,8 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "tells" => self
-                .tells
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
             "search" => self
                 .search
-                .clone()
-                .cached(StyleRefinement::default().size_full())
-                .into_any_element(),
-            "achievements" => self
-                .achievements
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
@@ -886,18 +714,7 @@ impl Render for Shell {
             .child(
                 if matches!(
                     self.tab,
-                    "encounters"
-                        | "loot"
-                        | "character"
-                        | "experience"
-                        | "tradeskills"
-                        | "forage"
-                        | "bestiary"
-                        | "achievements"
-                        | "tells"
-                        | "search"
-                        | "alerts"
-                        | "dashboard"
+                    "encounters" | "character" | "search" | "alerts" | "dashboard"
                 ) && !self.link.down()
                     || self.tab == "settings"
                 {

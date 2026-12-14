@@ -31,8 +31,8 @@ use core::prelude::v1::test;
 
 #[test]
 fn options_read_as_the_page_reads_them() {
-    let o = Options::parse("panels=meter,xp,motes,wanted&rows=5&buffs=5");
-    assert_eq!(o.panels, ["meter", "xp", "motes", "apps"]);
+    let o = Options::parse("panels=meter,heals,taken,wanted&rows=5&buffs=5");
+    assert_eq!(o.panels, ["meter", "heals", "taken", "apps"]);
     assert_eq!((o.rows, o.buffs), (5, 5));
     assert!(o.show_enemies && o.show_crit && !o.self_only && !o.keep_idle);
     assert_eq!(o.scope, None);

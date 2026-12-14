@@ -3,13 +3,13 @@
 //! tab of its own).
 
 use crate::api::Api;
-use crate::format::{num, pp};
+use crate::format::num;
 use crate::parts::band;
 use crate::theme::px;
 use crate::theme::*;
 use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
-use gpui_component::{h_flex, v_flex};
+use gpui_component::v_flex;
 use norrlog_api::Totals;
 
 pub struct CharacterView {
@@ -56,26 +56,6 @@ impl CharacterView {
                 div().text_xl().font_weight(FontWeight::BOLD).child(value),
             )
         };
-        let coin = match t {
-            Some(t) => h_flex()
-                .items_baseline()
-                .gap(px(5.))
-                .text_xl()
-                .font_weight(FontWeight::BOLD)
-                .child(pp(t.coin_total_copper))
-                .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::NORMAL)
-                        .text_color(hex(MUTED))
-                        .child(format!(
-                            "{} looted · {} sold",
-                            pp(t.coin_copper),
-                            pp(t.coin_from_sales_copper)
-                        )),
-                ),
-            None => h_flex().text_xl().font_weight(FontWeight::BOLD).child("—"),
-        };
         // app.css' `.grid`: as many 13 rem columns as fit, sharing the rest.
         div()
             .flex()
@@ -88,7 +68,6 @@ impl CharacterView {
             .child(big("Encounters", n(|t| t.encounters as f64)))
             .child(small("Healing done", n(|t| t.your_healing as f64)))
             .child(small("Damage taken", n(|t| t.your_damage_taken as f64)))
-            .child(totals_card("Platinum earned", coin))
     }
 }
 
@@ -130,7 +109,7 @@ fn totals_card(label: &str, value: impl IntoElement) -> Div {
 }
 
 /// The totals that are drawn, to tell whether a snapshot changed any.
-fn totals_key(t: &Totals) -> [u64; 9] {
+fn totals_key(t: &Totals) -> [u64; 6] {
     [
         t.your_damage,
         t.kills as u64,
@@ -138,8 +117,5 @@ fn totals_key(t: &Totals) -> [u64; 9] {
         t.encounters as u64,
         t.your_healing,
         t.your_damage_taken,
-        t.coin_total_copper,
-        t.coin_copper,
-        t.coin_from_sales_copper,
     ]
 }

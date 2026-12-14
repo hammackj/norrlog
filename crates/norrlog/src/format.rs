@@ -17,11 +17,6 @@ pub fn num(n: Option<f64>) -> String {
     }
 }
 
-/// Copper as whole platinum, rounded, with thousands separators.
-pub fn pp(copper: u64) -> String {
-    grouped(round_half_up(copper as f64 / 1000.))
-}
-
 /// `H:MM:SS`, `M:SS`, or `Ns`. Negative is zero.
 pub fn dur(sec: f64) -> String {
     let sec = round_half_up(sec.max(0.0)).max(0) as u64;
@@ -62,20 +57,6 @@ pub fn now_log() -> i64 {
     now.timestamp() + i64::from(now.offset().local_minus_utc())
 }
 
-/// A coarse countdown to a log-clock time: `due`, `Hh Mm` or `Mm`.
-pub fn until(ts: i64, now_log: i64) -> String {
-    let left = ts - now_log;
-    if left <= 0 {
-        return "due".into();
-    }
-    let (h, m) = (left / 3600, left % 3600 / 60);
-    if h > 0 {
-        format!("{h}h {m}m")
-    } else {
-        format!("{m}m")
-    }
-}
-
 /// JavaScript's `Math.round`: halves go up, also below zero.
 fn round_half_up(n: f64) -> i64 {
     (n + 0.5).floor() as i64
@@ -97,13 +78,6 @@ pub fn grouped(n: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn platinum_rounds_and_groups_rather_than_abbreviating() {
-        assert_eq!(super::pp(169_141_704), "169,142");
-        assert_eq!(super::pp(499), "0");
-        assert_eq!(super::pp(500), "1");
-    }
 
     #[test]
     fn num_matches_the_renderer() {
@@ -134,13 +108,5 @@ mod tests {
         assert_eq!(when(None), "—");
         assert_eq!(when(Some(0)), "—");
         assert_eq!(when_short(None), "");
-    }
-
-    #[test]
-    fn until_counts_down_in_hours_and_minutes() {
-        assert_eq!(until(100, 200), "due");
-        assert_eq!(until(100, 100), "due");
-        assert_eq!(until(3600 * 2 + 600, 0), "2h 10m");
-        assert_eq!(until(59 * 60 + 59, 0), "59m");
     }
 }

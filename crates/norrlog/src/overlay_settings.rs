@@ -30,8 +30,6 @@ pub const PANELS: &[(&str, &str)] = &[
     ("heals", "Healing"),
     ("taken", "Damage taken"),
     ("incoming", "Hitting you"),
-    ("xp", "Experience"),
-    ("motes", "Motes this session"),
     ("apps", "Other apps' panels"),
     ("charm", "Charm"),
 ];
@@ -556,12 +554,7 @@ impl OverlayControls {
         let id = |s: &str| SharedString::from(format!("{tag}-{s}"));
         let on: Vec<String> = panels_of(c.options.read(cx).value().as_ref());
         let mut boxes = h_flex().flex_wrap().gap_x_3().gap_y_1();
-        // A panel the followed game has nothing for is not offered. Its tick
-        // stays in the options, so switching back to Legends brings it back.
-        for &(key, label) in PANELS
-            .iter()
-            .filter(|(k, _)| crate::features::panel_shown(k))
-        {
+        for &(key, label) in PANELS {
             boxes = boxes.child(
                 Checkbox::new(id(&format!("p-{key}")))
                     .label(label)
@@ -659,8 +652,8 @@ mod tests {
             "panels=meter&rows=6"
         );
         assert_eq!(
-            with_panels("rows=5&buffs=5", &["meter", "xp"]),
-            "panels=meter,xp&rows=5&buffs=5"
+            with_panels("rows=5&buffs=5", &["meter", "heals"]),
+            "panels=meter,heals&rows=5&buffs=5"
         );
         assert_eq!(with_panels("", &[]), "panels=");
         assert_eq!(
@@ -674,8 +667,8 @@ mod tests {
     #[test]
     fn alerts_are_switched_without_touching_the_rest() {
         assert_eq!(
-            with_option("panels=meter,motes&rows=5", "alerts", Some("0")),
-            "panels=meter,motes&rows=5&alerts=0"
+            with_option("panels=meter,heals&rows=5", "alerts", Some("0")),
+            "panels=meter,heals&rows=5&alerts=0"
         );
         assert_eq!(
             with_option("panels=meter&alerts=0&rows=5", "alerts", None),
@@ -729,8 +722,8 @@ mod tests {
     #[test]
     fn every_panel_the_overlay_draws_has_a_box() {
         for p in [
-            "meter", "xp", "heals", "taken", "motes", "dps", "outgoing", "incoming", "auras",
-            "debuffs", "others", "buffs", "class", "fct", "charm", "apps",
+            "meter", "heals", "taken", "dps", "outgoing", "incoming", "auras", "debuffs", "others",
+            "buffs", "class", "fct", "charm", "apps",
         ] {
             assert!(PANELS.iter().any(|(k, _)| *k == p), "{p}");
         }

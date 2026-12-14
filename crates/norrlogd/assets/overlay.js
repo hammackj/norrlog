@@ -4,10 +4,10 @@
  * behaviour is configurable by query string so the same page can serve an OBS
  * Browser Source, a small always-on-top desktop window, and a debugging view:
  *
- *   ?panels=meter,buffs   panels: meter, dps, outgoing, xp, heals, taken,
+ *   ?panels=meter,buffs   panels: meter, dps, outgoing, heals, taken,
  *                                 incoming, auras, buffs, debuffs, others,
- *                                 fct (floating combat text), motes,
- *                                 charm, apps (wanted is an alias)
+ *                                 fct (floating combat text), charm,
+ *                                 apps (wanted is an alias)
  *   ?rows=6               max meter rows (applies to each meter panel)
  *   ?buffs=8              max buff timers
  *   ?scale=1.25           zoom, for high-resolution captures
@@ -86,13 +86,6 @@
     meta: document.getElementById("enc-meta"),
     rows: document.getElementById("rows"),
     sub: document.getElementById("enc-sub"),
-    xpPanel: document.getElementById("xp-panel"),
-    xpTitle: document.getElementById("xp-title"),
-    xpMeta: document.getElementById("xp-meta"),
-    xpRows: document.getElementById("xp-rows"),
-    motesPanel: document.getElementById("motes-panel"),
-    motesMeta: document.getElementById("motes-meta"),
-    motesRows: document.getElementById("motes-rows"),
     healPanel: document.getElementById("heal-panel"),
     healRows: document.getElementById("heal-rows"),
     takenPanel: document.getElementById("taken-panel"),
@@ -133,8 +126,6 @@
   };
 
   if (!opt.panels.includes("meter")) el.meter.classList.add("hidden");
-  if (!opt.panels.includes("xp")) el.xpPanel.classList.add("hidden");
-  if (opt.panels.includes("motes")) el.motesPanel.classList.remove("hidden");
   if (!opt.panels.includes("heals")) el.healPanel.classList.add("hidden");
   if (!opt.panels.includes("taken")) el.takenPanel.classList.add("hidden");
   if (!opt.panels.includes("auras")) el.auraPanel.classList.add("hidden");
@@ -597,7 +588,7 @@
     lastSnapshot = snap;
     takeAlerts(snap);
     // With a scope set, the meter is the running total rather than the pull.
-    // Everything else on the page — buffs, auras, xp — is still about now.
+    // Everything else on the page — buffs, auras — is still about now.
     const enc = opt.scope
       ? sessionSummary
       : snap.current || (opt.keepIdle ? snap.recent && snap.recent[0] : null);
@@ -632,11 +623,6 @@
     // *silently* is not, and a panel that is simply missing reads as a bug.
     markOverflow();
 
-    // Outside the branch, like the trace below: motes accrue whether or not
-    // anything is being fought, and a panel that blanks between pulls would
-    // be reporting the fight rather than the session.
-    if (opt.panels.includes("motes")) renderMotes(snap);
-
     // Outside the branch: it has to see an idle tick to keep the trace moving
     // when you stop swinging, and to clear itself when the fight ends.
     renderDps(snap, opt.scope ? null : snap.current);
@@ -644,7 +630,6 @@
     // session or zone it is scoped to instead of contradicting its own meter.
     renderOutgoing(enc);
 
-    renderXp(snap);
     renderAuras(snap.auras || []);
     renderDebuffs(snap.debuffs || []);
     renderOthers(snap.on_others || []);
@@ -713,36 +698,6 @@
     document.body.classList.toggle("clipped", over);
   }
   window.addEventListener("resize", markOverflow);
-
-  /* Motes looted this sitting, cheapest tier first.
-
-     A bar per tier against the biggest, which makes the shape of a night
-     legible at a glance — a run of Infinitesimals reads differently from two
-     Majors even when the totals match. */
-  function renderMotes(snap) {
-    const rows = snap.session_motes || [];
-    const total = snap.session_motes_total || 0;
-    // A rate as well as a count: on a farming night the question is whether
-    // this hour is better than the last one, which a running total cannot
-    // answer. Held back until the sitting is long enough to mean something —
-    // three motes in the first four minutes is not 45 an hour.
-    const hours = (snap.session_seconds || 0) / 3600;
-    const rate = total && hours >= 0.25 ? ` · ${(total / hours).toFixed(1)}/hr` : "";
-    el.motesMeta.textContent = total ? `${total} this session${rate}` : "";
-    if (!rows.length) {
-      el.motesRows.innerHTML = '<div class="empty">None yet</div>';
-      return;
-    }
-    const max = Math.max(...rows.map(([, n]) => n), 1);
-    el.motesRows.innerHTML = rows
-      .map(
-        ([name, n]) => `<div class="row" style="--share:${((n / max) * 100).toFixed(1)}%">
-          <span class="name">${esc(name.replace(/^Mote of /i, ""))}</span>
-          <span class="nums"><span class="dmg">${n}</span></span>
-        </div>`
-      )
-      .join("");
-  }
 
   function renderRows(enc) {
     let meter = foldPets(enc.meter || []);
@@ -890,72 +845,6 @@
     const d = Math.floor(h / 24);
     const r = h % 24;
     return r ? `${d}d ${r}h` : `${d}d`;
-  }
-
-  function renderXp(snap) {
-    const x = snap.exp;
-    if (!x) return;
-    // The effective level and the class earning it. Classes level separately,
-    // so "level 13" on a loadout whose lowest class is 28 is the berserker
-    // that was put away hours ago.
-    const lvl = snap.level || 0;
-    el.xpTitle.textContent = snap.levelling
-      ? `Level ${lvl} (${snap.levelling})`
-      : `Level ${lvl}`;
-    // At the cap there is no next level, so the bar, the projection and the
-    // %/hr rate all describe something that cannot happen. `snap.level` is the
-    // *lowest* class in the loadout, so this only fires once every class is
-    // capped — while anything can still gain a level, the bar stays.
-    // The game's cap, from the daemon: 50 in Legends, 130 in live EverQuest.
-    // An older daemon does not send it, and only ever read Legends.
-    const capped = lvl >= (snap.level_cap || 50);
-    const bits = [];
-    if (!capped && x.rate_per_hour > 0)
-      bits.push(`<b>${x.rate_per_hour.toFixed(1)}</b> %/hr`);
-    if (x.aa_per_hour > 0) bits.push(`<b>${x.aa_per_hour.toFixed(1)}</b> AA/hr`);
-    // What a whole level costs at this rate, which is the planning number —
-    // "how long until the next one" answers tonight, "how long a level takes"
-    // answers whether to start one. Derived rather than sent: it is the same
-    // rate the line already carries, turned over.
-    if (!capped && x.rate_per_hour > 0)
-      bits.push(`<b>${longDur((100 / x.rate_per_hour) * 3600, true)}</b>/level`);
-    el.xpMeta.innerHTML = bits.join(" &middot; ");
-    const pct = Math.max(0, Math.min(100, x.percent));
-    const eta =
-      x.seconds_to_next_level != null ? longDur(x.seconds_to_next_level) : "—";
-    const levelRow = capped
-      ? ""
-      : `<div class="row you" style="--share:${pct.toFixed(1)}%">
-      <span class="name">${pct.toFixed(1)}% &rarr; ${lvl + 1}</span>
-      <span class="nums">
-        <span class="dmg">${x.kills} kills</span>
-        <span class="dps">${eta}</span>
-      </span></div>`;
-    el.xpRows.innerHTML = `${levelRow}
-      <!-- Unspent only. The client states the balance outright, so it is
-           always right; lifetime spent has to be reconstructed from purchases
-           in the log plus whatever baseline the player typed in, and in
-           practice it is wrong more often than not. A number nobody can trust
-           is worse on an overlay than no number at all. -->
-      <div class="row" style="--share:0%">
-        <span class="name">AA</span>
-        <span class="nums">
-          <span class="dps">${x.aa_unspent} unspent</span>
-        </span></div>
-      ${potionRow(x)}`;
-  }
-
-  /* Potion charges remaining. Hidden entirely when no potion is up, so the
-     overlay stays quiet during the long stretches without one — charges are
-     the only expiry signal the client gives, since it logs no potion timer.
-     The row turns amber on the last charge as a cue to drink another. */
-  function potionRow(x) {
-    if (!x.aa_potion_active) return "";
-    const c = x.aa_potion_charges;
-    return `<div class="row ${c <= 1 ? "" : "pet"}" style="--share:${(Math.min(c, 5) / 5) * 100}%">
-      <span class="name">XP potion</span>
-      <span class="nums"><span class="dps">${c} left</span></span>
-    </div>`;
   }
 
   /* Auras have no meaningful countdown; only whether they are up matters.
@@ -1174,21 +1063,6 @@
   let ws = null;
   let retry = 0;
 
-  /* Motes are Legends'; live EverQuest has none, so the panel stays
-     hidden there even when the link asks for it. The daemon's hello
-     says which the followed game has; a daemon too old to say shows all. */
-  async function applyFeatures() {
-    let features = null;
-    try {
-      const r = await fetch("/api/hello");
-      if (r.ok) features = (await r.json()).features || null;
-    } catch (_) {
-      return;
-    }
-    const has = (f) => !features || features.includes(f);
-    el.motesPanel.classList.toggle("hidden", !(opt.panels.includes("motes") && has("motes")));
-  }
-
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -1196,8 +1070,6 @@
     ws.onopen = () => {
       retry = 0;
       el.status.classList.add("hidden");
-      // On every connect: a restarted daemon may follow the other game.
-      applyFeatures();
     };
 
     ws.onmessage = (ev) => {

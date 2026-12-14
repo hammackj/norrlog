@@ -1,4 +1,5 @@
-//! Settings: what the daemon follows, the export, and the daemon's own log.
+//! Settings: what the daemon follows, display, overlays, classes and the
+//! daemon's own log.
 //!
 //! The config is `config.json`, patched rather than rewritten (see
 //! `config`). A change to something the daemon reads only at
@@ -6,15 +7,14 @@
 //! on the old port, whoever started it, and attaches to or starts the new
 //! one; every other app attached reconnects.
 //!
-//! `/api/logs` and `/api/history` are fetched on every attach and on every
-//! visit to the tab, `/api/logs/status` on every visit only. The daemon's
+//! `/api/logs` is fetched on every attach and on every visit to the tab, `/api/logs/status` on every visit only. The daemon's
 //! log is polled every 1.5 s for as long as there is a daemon, so it is all
 //! there when the tab is opened.
 //!
 //! The overlay cards are `overlay_settings`, rendered here and heard by the
 //! shell, which holds the overlay windows.
 
-use crate::api::{Api, query};
+use crate::api::Api;
 use crate::config::{self, ParserConfig};
 use crate::daemon::Setup;
 use crate::parts::{card, hint};
@@ -28,7 +28,7 @@ use gpui_component::input::{Input, InputState};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Sizable, h_flex, v_flex};
-use norrlog_api::{DaemonLog, Game, HistoryBrief, LogFile, LogsReply, LogsStatusReply};
+use norrlog_api::{DaemonLog, Game, LogFile, LogsReply, LogsStatusReply};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -83,11 +83,7 @@ pub struct SettingsView {
     /// The log chosen in the dropdown, by path.
     pick: Option<String>,
     status: Option<Result<LogsStatusReply, ()>>,
-    history: Option<HistoryBrief>,
-    /// The export's loadout; `None` is all of them.
-    build: Option<String>,
     cfg_status: String,
-    exp_status: String,
     /// Effects on you now and those already marked, with their marks.
     marks: Vec<MarkRow>,
     /// The class modules, and the ids of the alert rules already set up, so
@@ -100,7 +96,6 @@ pub struct SettingsView {
     display_err: Option<String>,
     /// Bumped by every status message, so a timer clears only its own.
     cfg_gen: u64,
-    exp_gen: u64,
     daemon_log: String,
     log_next: u64,
     /// The daemon the log is being read from.
@@ -169,17 +164,13 @@ impl SettingsView {
             logs: None,
             pick: None,
             status: None,
-            history: None,
-            build: None,
             cfg_status: String::new(),
-            exp_status: String::new(),
             marks: Vec::new(),
             modules: Vec::new(),
             alert_ids: Default::default(),
             modules_err: None,
             display_err: None,
             cfg_gen: 0,
-            exp_gen: 0,
             daemon_log: "waiting for daemon…".into(),
             log_next: 0,
             log_pid: None,
@@ -233,7 +224,6 @@ impl SettingsView {
         });
         if self.api.is_some() {
             self.load_logs(cx);
-            self.load_history(cx);
             if self.visible {
                 self.load_status(cx);
                 self.load_marks(cx);
@@ -252,7 +242,6 @@ impl SettingsView {
         self.visible = visible;
         if opened {
             self.load_logs(cx);
-            self.load_history(cx);
             self.load_status(cx);
             self.load_marks(cx);
             self.load_modules(cx);
@@ -371,27 +360,6 @@ impl SettingsView {
         }));
     }
 
-    fn load_history(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = self.api.clone() else { return };
-        self.track(cx.spawn(async move |this, cx| {
-            let got = api.get::<HistoryBrief>("/api/history".into()).await;
-            let _ = this.update(cx, |v, cx| {
-                match got {
-                    Err(_) => v.exp_status = "The daemon is not answering yet.".into(),
-                    Ok(h) if !h.available => v.exp_status = "History database unavailable.".into(),
-                    Ok(h) => {
-                        v.exp_status.clear();
-                        if v.build.as_ref().is_some_and(|b| !builds(&h).contains(b)) {
-                            v.build = None;
-                        }
-                        v.history = Some(h);
-                    }
-                }
-                cx.notify();
-            });
-        }));
-    }
-
     fn load_status(&mut self, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else {
             self.status = Some(Err(()));
@@ -461,22 +429,6 @@ impl SettingsView {
             let _ = this.update(cx, |v, cx| {
                 if v.cfg_gen == gen_ {
                     v.cfg_status.clear();
-                    cx.notify();
-                }
-            });
-        }));
-        cx.notify();
-    }
-
-    fn say_export(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
-        self.exp_status = text.into();
-        self.exp_gen += 1;
-        let gen_ = self.exp_gen;
-        self.track(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(5)).await;
-            let _ = this.update(cx, |v, cx| {
-                if v.exp_gen == gen_ {
-                    v.exp_status.clear();
                     cx.notify();
                 }
             });
@@ -680,68 +632,6 @@ impl SettingsView {
             });
         }));
     }
-
-    fn export_path(&self, format: &str) -> String {
-        let mut q = Vec::new();
-        if !format.is_empty() {
-            q.push(("format", format.to_string()));
-        }
-        if let Some(b) = &self.build {
-            q.push(("build", b.clone()));
-        }
-        format!("/api/export?{}", query(&q))
-    }
-
-    fn copy_markdown(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = self.api.clone() else {
-            return self.say_export("Copy failed: the daemon is not answering", cx);
-        };
-        let path = self.export_path("");
-        self.track(cx.spawn(async move |this, cx| {
-            let got = api.get_bytes(path).await;
-            let _ = this.update(cx, |v, cx| match got {
-                Ok(b) => {
-                    let text = String::from_utf8_lossy(&b).into_owned();
-                    let rows = markdown_rows(&text);
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    v.say_export(format!("Copied — {rows} rows of Markdown"), cx);
-                }
-                Err(e) => v.say_export(format!("Copy failed: {e}"), cx),
-            });
-        }));
-    }
-
-    fn save_csv(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = &self.api else { return };
-        // Content-Disposition makes this a download rather than a page.
-        crate::parts::open_web(cx, &format!("{}{}", api.base(), self.export_path("csv")));
-        self.say_export("Opened CSV download in your browser", cx);
-    }
-}
-
-/// Every loadout with a kill on file, sorted; a kill with none is `unknown`.
-fn builds(h: &HistoryBrief) -> Vec<String> {
-    let mut b: Vec<String> = h
-        .kills
-        .iter()
-        .map(|k| {
-            k.build
-                .clone()
-                .filter(|b| !b.is_empty())
-                .unwrap_or_else(|| "unknown".into())
-        })
-        .collect();
-    b.sort();
-    b.dedup();
-    b
-}
-
-/// Table rows in an export: every `|` line less the header and its rule.
-fn markdown_rows(text: &str) -> usize {
-    text.lines()
-        .filter(|l| l.starts_with('|'))
-        .count()
-        .saturating_sub(2)
 }
 
 /// Bytes at the scale a log is read at: `0`, `N B`, `N KB`, `N.N MB`.
@@ -795,7 +685,7 @@ const LOG_HINT: &str = "Every eqlog_*.txt in the logs directory, newest first. S
     that file — the live views start over from it, while the history database keeps everything already recorded. \
     Leave the path empty to follow whichever log is newest.";
 const DIR_HINT: &str = "One log is followed live; the rest are swept on a timer into the same history database, so a \
-    character you are not playing still contributes its kills, loot and screenshots. Behind is how much of each file \
+    character you are not playing still contributes its fights. Behind is how much of each file \
     nothing has read yet. Empty means the install's Logs folder, shown greyed when one was found.";
 const SWITCH_HINT: &str = "Switches the log, logs directory and game directory together. Each game's last log is \
     remembered, so switching back returns to it; the first switch finds the install beside this one and follows its \
@@ -803,11 +693,8 @@ const SWITCH_HINT: &str = "Switches the log, logs directory and game directory t
 const GAME_HINT: &str = "Needs spells_us.txt. Without it, buff timers and class detection are unavailable. Empty \
     means the install found by looking, shown greyed when there is one.";
 const SINCE_HINT: &str = "A shorter window starts far faster, but every figure derived from the log shrinks with it: \
-    loot, kills, encounters and totals cover the window, not a lifetime. The lockout grid and level \
-    history are kept in the database and are unaffected. Changing this restarts the parser.";
-const EXPORT_HINT: &str = "Boss kills grouped by loadout, with kill counts, average and best times, and your DPS. \
-    Drawn from the durable history, so it spans every log file ever parsed — not just the one being followed. Timing \
-    and DPS averages exclude kills whose fight could not be bounded, rather than counting them as zero.";
+    kills, encounters and totals cover the window, not a lifetime. Fights already stored in the database \
+    are unaffected. Changing this restarts the parser.";
 /// A scale as the Electron app writes it: `1.3`, not the `1.2999999523`
 /// an `f32` widens to, which its dropdown would not recognise.
 fn scale_json(v: f32) -> f64 {
@@ -931,7 +818,6 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("display", "Display"),
     ("overlay", "Overlay"),
     ("classes", "Classes"),
-    ("export", "Export"),
     ("log", "Daemon log"),
 ];
 
@@ -962,7 +848,6 @@ impl Render for SettingsView {
                 .gap_3()
                 .child(self.render_modules(cx))
                 .child(self.render_marks(cx)),
-            "export" => v_flex().child(self.render_export(cx)),
             "log" => v_flex().child(self.render_daemon_log(cx)),
             _ => v_flex().child(self.render_paths(cx)),
         };
@@ -1515,65 +1400,6 @@ impl SettingsView {
             )
     }
 
-    fn render_export(&self, cx: &mut Context<Self>) -> Div {
-        let this = cx.entity().downgrade();
-        let all = format!(
-            "All loadouts ({} kills)",
-            self.history.as_ref().map_or(0, |h| h.counts.kills)
-        );
-        let options = self.history.as_ref().map(builds).unwrap_or_default();
-        let build = self.build.clone();
-        let label = build.clone().unwrap_or_else(|| all.clone());
-        let menu = Button::new("set-exp-build")
-            .label(label)
-            .small()
-            .w_full()
-            .dropdown_menu(move |mut menu, _, _| {
-                let choices = std::iter::once((None, all.clone()))
-                    .chain(options.iter().map(|b| (Some(b.clone()), b.clone())));
-                for (val, label) in choices {
-                    let w = this.clone();
-                    menu = menu.item(PopupMenuItem::new(label).checked(build == val).on_click(
-                        move |_, _, cx| {
-                            let _ = w.update(cx, |v, cx| {
-                                v.build = val.clone();
-                                cx.notify();
-                            });
-                        },
-                    ));
-                }
-                menu
-            });
-        card("Export")
-            .child(
-                field("Raid history for build guides")
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .child(div().flex_1().min_w_0().child(menu))
-                            .child(
-                                Button::new("set-exp-md")
-                                    .label("Copy Markdown")
-                                    .small()
-                                    .on_click(cx.listener(|v, _, _, cx| v.copy_markdown(cx))),
-                            )
-                            .child(
-                                Button::new("set-exp-csv")
-                                    .label("Save CSV")
-                                    .small()
-                                    .on_click(cx.listener(|v, _, _, cx| v.save_csv(cx))),
-                            ),
-                    )
-                    .child(hint(EXPORT_HINT)),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(hex(MUTED))
-                    .child(self.exp_status.clone()),
-            )
-    }
-
     fn render_daemon_log(&self, cx: &mut Context<Self>) -> Div {
         card("Daemon log").child(vbar(
             &self.log_scroll,
@@ -1596,10 +1422,7 @@ impl SettingsView {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that brings in `gpui::test`, which shadows `#[test]`.
-    use super::{
-        HistoryBrief, LogFile, builds, bytes, file_time, log_option_at, markdown_rows, refusal,
-        scale_json,
-    };
+    use super::{LogFile, bytes, file_time, log_option_at, refusal, scale_json};
 
     /// A module switch or preset alert the daemon refused shows its reason,
     /// named; one that worked clears the line.
@@ -1619,11 +1442,6 @@ mod tests {
         assert_eq!(bytes(900), "900 B");
         assert_eq!(bytes(412 * 1024 + 300), "412 KB");
         assert_eq!(bytes(5 * 1024 * 1024 + 400 * 1024), "5.4 MB");
-        assert_eq!(
-            markdown_rows("# t\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n"),
-            2
-        );
-        assert_eq!(markdown_rows("no table"), 0);
         let l = LogFile {
             path: "/l/eqlog_Tharn_freeport.txt".into(),
             name: "eqlog_Tharn_freeport.txt".into(),
@@ -1638,20 +1456,6 @@ mod tests {
             "● Tharn (freeport) — eqlog_Tharn_freeport.txt (3.2 MB, 2026-09-09 19:26)"
         );
         assert_eq!(file_time(0), "—");
-        let h = HistoryBrief {
-            available: true,
-            kills: vec![
-                norrlog_api::KillBuild {
-                    build: Some("SHD/BRD".into()),
-                },
-                norrlog_api::KillBuild { build: None },
-                norrlog_api::KillBuild {
-                    build: Some("SHD/BRD".into()),
-                },
-            ],
-            ..Default::default()
-        };
-        assert_eq!(builds(&h), ["SHD/BRD", "unknown"]);
     }
 
     #[test]

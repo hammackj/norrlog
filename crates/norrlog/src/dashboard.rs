@@ -1,32 +1,25 @@
 //! Dashboard: the Combat box (one fight, the session or this zone, by
-//! damage, healing or damage taken), the class module, your spells running
-//! on others, the week's lockouts and missions' replay timers.
+//! damage, healing or damage taken), the class module and your spells
+//! running on others.
 //!
 //! Every snapshot, whichever tab is open: the live fight is taken from it,
-//! `/api/session` is asked again (at most every 2 s, and only while Session
-//! or This zone is selected), and `/api/lockouts` and `/api/missions` at
-//! most every 15 s. A failed fetch keeps what was there.
+//! and `/api/session` is asked again (at most every 2 s, and only while
+//! Session or This zone is selected). A failed fetch keeps what was there.
 
 use crate::api::Api;
 use crate::fight::{Metric, metric, plain_meter};
-use crate::format::{dur, now_log, num, until, when};
-use crate::parts::{BarAnim, ROW, ROW_YOU, band, fill, hint, note};
-use crate::table::tag;
+use crate::format::{dur, num, when};
+use crate::parts::{BarAnim, band};
 use crate::theme::px;
 use crate::theme::*;
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
-use gpui_component::tooltip::Tooltip;
 use gpui_component::{h_flex, v_flex};
-use norrlog_api::{
-    ClassPanel, EncounterSummary, LockoutReport, OnOther, ReplayReport, ReplayTimer, SessionReply,
-};
-use std::collections::HashMap;
+use norrlog_api::{ClassPanel, EncounterSummary, OnOther, SessionReply};
 use std::time::{Duration, Instant};
 
 const SESSION_POLL: Duration = Duration::from_secs(2);
-const SLOW_POLL: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scope {
@@ -66,12 +59,7 @@ pub struct DashboardView {
     /// bars glide.
     others_tick: Option<Task<()>>,
     session: Option<SessionReply>,
-    lockouts: Option<LockoutReport>,
-    missions: Option<ReplayReport>,
-    last_missions: Option<Instant>,
     last_session: Option<Instant>,
-    last_lockouts: Option<Instant>,
-    notes: [bool; 1],
     tasks: Vec<Task<()>>,
 }
 
@@ -107,12 +95,7 @@ impl DashboardView {
             class_at: Instant::now(),
             others_tick: None,
             session: None,
-            lockouts: None,
-            missions: None,
-            last_missions: None,
             last_session: None,
-            last_lockouts: None,
-            notes: [false; 1],
             tasks: Vec::new(),
         }
     }
@@ -120,8 +103,6 @@ impl DashboardView {
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
         self.api = api;
         self.last_session = None;
-        self.last_lockouts = None;
-        self.last_missions = None;
         cx.notify();
     }
 
@@ -167,14 +148,6 @@ impl DashboardView {
         {
             self.load_session(cx);
         }
-        if crate::features::has("lockouts")
-            && self.last_lockouts.is_none_or(|t| t.elapsed() >= SLOW_POLL)
-        {
-            self.load_lockouts(cx);
-        }
-        if self.last_missions.is_none_or(|t| t.elapsed() >= SLOW_POLL) {
-            self.load_missions(cx);
-        }
         cx.notify();
     }
 
@@ -202,44 +175,6 @@ impl DashboardView {
                 }
             });
         }));
-    }
-
-    fn load_lockouts(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = self.api.clone() else { return };
-        self.last_lockouts = Some(Instant::now());
-        self.track(cx.spawn(async move |this, cx| {
-            let Ok(r) = api.get::<LockoutReport>("/api/lockouts".into()).await else {
-                return;
-            };
-            let _ = this.update(cx, |v, cx| {
-                v.lockouts = Some(r);
-                cx.notify();
-            });
-        }));
-    }
-
-    fn load_missions(&mut self, cx: &mut Context<Self>) {
-        let Some(api) = self.api.clone() else { return };
-        self.last_missions = Some(Instant::now());
-        self.track(cx.spawn(async move |this, cx| {
-            let Ok(r) = api.get::<ReplayReport>("/api/missions".into()).await else {
-                return;
-            };
-            let _ = this.update(cx, |v, cx| {
-                v.missions = Some(r);
-                cx.notify();
-            });
-        }));
-    }
-
-    /// Whether the mission tracker belongs: always in a game that has
-    /// missions, and in any other once the log has shown a replay timer.
-    fn missions_shown(&self) -> bool {
-        crate::features::has("missions")
-            || self
-                .missions
-                .as_ref()
-                .is_some_and(|m| !m.running.is_empty() || !m.ready.is_empty())
     }
 
     fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
@@ -275,16 +210,7 @@ impl Render for DashboardView {
                         "On others",
                         "your heals over time, dots and slows, by target",
                     ))
-                    .child(self.render_on_others())
-                    // Legends' alone: live EverQuest has neither (see `features`).
-                    .when(crate::features::has("lockouts"), |d| {
-                        d.child(band("This week", "resets Tuesday 10:00"))
-                            .child(self.render_lockouts(cx))
-                    })
-                    .when(self.missions_shown(), |d| {
-                        d.child(band("Missions", "replay timers, from the log"))
-                            .child(self.render_missions())
-                    }),
+                    .child(self.render_on_others()),
             )
     }
 }
@@ -586,254 +512,6 @@ impl DashboardView {
                 )
         }))
     }
-
-    fn render_lockouts(&self, cx: &mut Context<Self>) -> Div {
-        let toggle = cx.listener(|v, _, _, cx| {
-            v.notes[0] = !v.notes[0];
-            cx.notify();
-        });
-        let notes = note(
-            "dash-lock-note",
-            self.notes[0],
-            "W = weekly cleared (full loot taken, resets Tuesday 10:00) · D = daily cleared (single item, resets 10:00). \
-             Difficulty comes from the zone name. Credit follows participation, not the killing blow — the game often \
-             credits a charmed pet.",
-            toggle,
-        );
-        let Some(d) = &self.lockouts else {
-            return lead()
-                .child(lock_title(None))
-                .child(empty("No boss kills recorded yet"))
-                .child(notes);
-        };
-        let v = &d.void_currency;
-        let cells: HashMap<(&str, u8), &norrlog_api::LockoutCell> = d
-            .cells
-            .iter()
-            .map(|c| ((c.boss.as_str(), c.difficulty), c))
-            .collect();
-        let diffs = 0..=d.max_difficulty;
-        const BOSS_W: f32 = 210.;
-        const CELL_W: f32 = 66.;
-
-        let head = h_flex()
-            .gap(px(7.))
-            .text_xs()
-            .text_color(hex(MUTED))
-            .child(div().w(px(BOSS_W)).child("Boss"))
-            .children(diffs.clone().map(|i| {
-                div()
-                    .w(px(CELL_W))
-                    .flex()
-                    .justify_center()
-                    .child(format!("d{i}"))
-            }))
-            .child(
-                div()
-                    .id("dash-vt-head")
-                    .w(px(40.))
-                    .flex()
-                    .justify_center()
-                    .child("VT")
-                    .tooltip(|window, cx| {
-                        Tooltip::new("Void-Touched Potential earned from this raid this week")
-                            .build(window, cx)
-                    }),
-            )
-            .child(
-                div()
-                    .id("dash-vf-head")
-                    .w(px(40.))
-                    .flex()
-                    .justify_center()
-                    .child("VF")
-                    .tooltip(|window, cx| {
-                        Tooltip::new("Void Fragment of the Beyond earned from this raid this week")
-                            .build(window, cx)
-                    }),
-            );
-        let f = &d.void_fragment;
-
-        let rows = d.bosses.iter().enumerate().map(|(bi, b)| {
-            let tds = diffs.clone().map(|i| {
-                let c = cells.get(&(b.as_str(), i));
-                let (w, dd) = c.map_or((false, false), |c| (c.weekly_done, c.daily_done));
-                let title: SharedString =
-                    match c.and_then(|c| c.last_kill.map(|t| (t, c.kills_this_week))) {
-                        Some((t, n)) => {
-                            format!(
-                                "last killed {}{}",
-                                when(Some(t)),
-                                if n > 0 {
-                                    format!(" · {n} this week")
-                                } else {
-                                    String::new()
-                                }
-                            )
-                        }
-                        None => "not killed".into(),
-                    }
-                    .into();
-                h_flex()
-                    .id(SharedString::from(format!("dash-lock-{bi}-{i}")))
-                    .w(px(CELL_W))
-                    .justify_center()
-                    .gap(px(5.))
-                    .py(px(4.))
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(hex(BORDER))
-                    .bg(hex(PANEL_2))
-                    .when(!w && !dd, |d| d.opacity(0.45))
-                    .child(mark("W", w, ACCENT))
-                    .child(mark("D", dd, HEAL))
-                    .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-            });
-            // The reward is per boss per week, so it sits on the boss's row.
-            let won = v
-                .this_week
-                .iter()
-                .find(|g| g.boss.as_deref() == Some(b.as_str()));
-            let badge = won.map(|g| {
-                let title: SharedString =
-                    format!("Void-Touched Potential earned here {}", when(Some(g.at))).into();
-                div()
-                    .id(SharedString::from(format!("dash-vt-{bi}")))
-                    .size(px(28.))
-                    .rounded(px(4.))
-                    .child(tag("VT", ACCENT))
-                    .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-            });
-            let frag = f
-                .this_week
-                .iter()
-                .find(|g| g.boss.as_deref() == Some(b.as_str()))
-                .map(|g| {
-                    let title: SharedString = format!(
-                        "Void Fragment of the Beyond earned here {}",
-                        when(Some(g.at))
-                    )
-                    .into();
-                    div()
-                        .id(SharedString::from(format!("dash-vf-{bi}")))
-                        .child(tag("VF", HEAL))
-                        .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-                });
-            h_flex()
-                .gap(px(7.))
-                .child(
-                    div()
-                        .w(px(BOSS_W))
-                        .text_sm()
-                        .font_weight(FontWeight::MEDIUM)
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .child(b.clone()),
-                )
-                .children(tds)
-                .child(h_flex().w(px(40.)).justify_center().children(badge))
-                .child(h_flex().w(px(40.)).justify_center().children(frag))
-        });
-
-        let now = now_log();
-        lead()
-            .child(lock_title(Some(d)))
-            .child(
-                div().id("dash-lock-scroll").overflow_x_scroll().child(
-                    v_flex()
-                        .gap(px(5.))
-                        .child(head)
-                        .children(rows)
-                        .when(d.bosses.is_empty(), |t| {
-                            t.child(empty("No boss kills recorded yet"))
-                        }),
-                ),
-            )
-            .child(hint(format!(
-                "Weekly reset in {} ({}) · daily in {}",
-                until(d.week_end, now),
-                when(Some(d.week_end)),
-                until(d.day_end, now)
-            )))
-            .child(notes)
-    }
-
-    /// Each mission on a replay timer: a bar filling toward when it can be
-    /// done again, then a day listed as ready.
-    fn render_missions(&self) -> Div {
-        let Some(m) = &self.missions else {
-            return lead().child(empty("Reading the log for replay timers…"));
-        };
-        let now = now_log();
-        // A timer the server listed as running may have run out since.
-        let (running, ready): (Vec<&ReplayTimer>, Vec<&ReplayTimer>) =
-            m.running.iter().partition(|t| t.ready_at > now);
-        let ready: Vec<&ReplayTimer> = ready.into_iter().rev().chain(&m.ready).collect();
-        if running.is_empty() && ready.is_empty() {
-            return lead().child(empty(
-                "No missions on a replay timer. One shows here when the game gives it.",
-            ));
-        }
-        let rows = running
-            .iter()
-            .map(|t| mission_row(t, now, false))
-            .chain(ready.iter().map(|t| mission_row(t, now, true)));
-        lead().child(v_flex().gap_1().children(rows))
-    }
-}
-
-/// One mission's row: how far through its replay timer, and when it is
-/// ready; or, run out, since when.
-fn mission_row(t: &ReplayTimer, now: i64, ready: bool) -> Div {
-    let share = if ready {
-        1.
-    } else {
-        t.set_at
-            .filter(|&s| t.ready_at > s)
-            .map_or(0., |s| (now - s) as f64 / (t.ready_at - s) as f64)
-            .clamp(0., 1.)
-    };
-    let right = if ready {
-        h_flex()
-            .gap_2()
-            .child(
-                div()
-                    .text_color(hex(MUTED))
-                    .child(format!("since {}", clock(t.ready_at, now))),
-            )
-            .child(tag("ready", OK))
-    } else {
-        h_flex()
-            .gap_3()
-            .child(div().text_color(hex(MUTED)).child(clock(t.ready_at, now)))
-            .child(
-                div()
-                    .min_w(px(64.))
-                    .flex()
-                    .justify_end()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(until(t.ready_at, now)),
-            )
-    };
-    crate::parts::bar_row(
-        share,
-        fill(if ready { ROW_YOU } else { ROW }),
-        t.task.clone(),
-        right,
-    )
-}
-
-/// A log-clock time as the hour, with the weekday when it is not within
-/// the next or last day.
-fn clock(ts: i64, now: i64) -> String {
-    let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else {
-        return String::new();
-    };
-    if (ts - now).abs() < 20 * 3_600 {
-        d.format("%H:%M").to_string()
-    } else {
-        d.format("%a %H:%M").to_string()
-    }
 }
 
 /// `.card.lead`.
@@ -849,150 +527,4 @@ fn lead() -> Div {
 
 fn empty(text: &'static str) -> Div {
     div().py_2().text_color(hex(MUTED)).child(text)
-}
-
-/// One of a cell's two lockouts.
-fn mark(letter: &'static str, on: bool, color: u32) -> Div {
-    div()
-        .size(px(20.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(4.))
-        .text_xs()
-        .font_weight(FontWeight::BOLD)
-        .when(on, |d| d.bg(hex(color)).text_color(hex(BG)))
-        .when(!on, |d| {
-            d.border_1()
-                .border_color(hex(BORDER))
-                .text_color(hex(MUTED))
-        })
-        .child(letter)
-}
-
-/// The card title and its period line, whose hover names which boss paid
-/// each void currency and which tasks are taken but unpaid.
-fn lock_title(d: Option<&LockoutReport>) -> Div {
-    let title = div()
-        .text_xs()
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(hex(MUTED))
-        .child("WEEKLY & DAILY LOCKOUTS");
-    let Some(d) = d else {
-        return h_flex().child(title);
-    };
-    let tip = (d.void_currency.cap > 0 || d.void_fragment.cap > 0).then(|| void_tip(d));
-    h_flex()
-        .gap_1()
-        .items_baseline()
-        .flex_wrap()
-        .child(title)
-        .child(
-            div()
-                .id("dash-lock-period")
-                .text_sm()
-                .text_color(hex(MUTED))
-                .child(period_line(d))
-                .when_some(tip, |el, t| {
-                    let t: SharedString = t.into();
-                    el.tooltip(move |window, cx| Tooltip::new(t.clone()).build(window, cx))
-                }),
-        )
-}
-
-/// ` — week of …`, as `lock-period` reads.
-fn period_line(d: &LockoutReport) -> String {
-    let void = format!(
-        "{}{}",
-        reward_line("void-touched", &d.void_currency),
-        reward_line("void fragments", &d.void_fragment)
-    );
-    let week = when(Some(d.week_start));
-    format!(
-        " — week of {} · weekly {}/{}, daily {}/{} · {} kills this week, {} today{void}{}",
-        week.get(..10).unwrap_or(&week),
-        d.weekly_cleared,
-        d.total_cells,
-        d.daily_cleared,
-        d.total_cells,
-        d.kills_this_week,
-        d.kills_today,
-        if d.current_build.is_empty() {
-            String::new()
-        } else {
-            format!(" · as {}", d.current_build)
-        }
-    )
-}
-
-/// ` · <label> n/cap (k left), m open`, or nothing for a game without it.
-fn reward_line(label: &str, v: &norrlog_api::VoidCurrency) -> String {
-    if v.cap > 0 {
-        format!(
-            " · {label} {}/{}{}{}",
-            v.earned_this_week,
-            v.cap,
-            if v.remaining > 0 {
-                format!(" ({} left)", v.remaining)
-            } else {
-                " (capped)".into()
-            },
-            if v.open_this_week.is_empty() {
-                String::new()
-            } else {
-                format!(", {} open", v.open_this_week.len())
-            }
-        )
-    } else {
-        String::new()
-    }
-}
-
-fn void_tip(d: &LockoutReport) -> String {
-    let mut parts = Vec::new();
-    for (name, v) in [
-        ("Void-Touched Potential", &d.void_currency),
-        ("Void Fragment of the Beyond", &d.void_fragment),
-    ] {
-        if v.cap > 0 {
-            parts.push(reward_tip(name, v));
-        }
-    }
-    parts.join("\n\n")
-}
-
-fn reward_tip(name: &str, v: &norrlog_api::VoidCurrency) -> String {
-    let paid: Vec<String> = v
-        .this_week
-        .iter()
-        .map(|g| {
-            format!(
-                "  {} — {}",
-                when(Some(g.at)),
-                g.boss.as_deref().unwrap_or("source unknown")
-            )
-        })
-        .collect();
-    let open: Vec<String> = v
-        .open_this_week
-        .iter()
-        .map(|o| {
-            format!(
-                "  {} — taken {}, not yet paid",
-                o.boss,
-                when(Some(o.assigned))
-            )
-        })
-        .collect();
-    let mut parts = vec![format!(
-        "{name}: {}/{} this week, cap read off play rather than stated by the game.",
-        v.earned_this_week, v.cap
-    )];
-    if !paid.is_empty() {
-        parts.push(format!("Earned:\n{}", paid.join("\n")));
-    }
-    if !open.is_empty() {
-        parts.push(format!("Still open:\n{}", open.join("\n")));
-    }
-    parts.join("\n")
 }

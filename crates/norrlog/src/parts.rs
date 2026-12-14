@@ -82,34 +82,6 @@ pub fn split(a: Div, b: Div) -> Div {
         .child(b.flex_1().min_w_0())
 }
 
-/// A stat card: label, big value, optional small line under it.
-pub fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Div {
-    v_flex()
-        .gap_1()
-        .p_3()
-        .min_w(px(180.))
-        .flex_1()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(hex(BORDER))
-        .bg(hex(PANEL))
-        .child(
-            div()
-                .text_xs()
-                .text_color(hex(MUTED))
-                .child(label.to_uppercase()),
-        )
-        .child(
-            div()
-                .text_xl()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(value.into()),
-        )
-        .when_some(note, |c, n| {
-            c.child(div().text_xs().text_color(hex(MUTED)).child(n))
-        })
-}
-
 pub fn hint(text: impl Into<SharedString>) -> Div {
     div().text_sm().text_color(hex(MUTED)).child(text.into())
 }
@@ -145,7 +117,7 @@ pub fn note(
 
 /// A `.rows .row`: a name on the left, figures on the right, and `fill`
 /// behind it `share` of the way across. The fills app.css gives each kind of
-/// row are [`ROW`], [`ROW_YOU`], [`ROW_ENEMY`] and [`ROW_PET`], through [`fill`].
+/// row are [`ROW`] and [`ROW_YOU`], through [`fill`].
 pub fn bar_row(share: f64, fill: Hsla, name: impl IntoElement, nums: impl IntoElement) -> Div {
     h_flex()
         .relative()
@@ -181,8 +153,6 @@ pub fn bar_row(share: f64, fill: Hsla, name: impl IntoElement, nums: impl IntoEl
 
 pub const ROW: (u32, f32) = (TEXT, 0.1);
 pub const ROW_YOU: (u32, f32) = (YOU, 0.3);
-pub const ROW_ENEMY: (u32, f32) = (ENEMY, 0.22);
-pub const ROW_PET: (u32, f32) = (PET, 0.28);
 
 /// A row fill from one of the pairs above.
 pub fn fill((c, a): (u32, f32)) -> Hsla {

@@ -12,10 +12,8 @@
 // the log lines.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-mod achievements;
 mod alerts;
 mod api;
-mod bestiary;
 mod character;
 mod charts;
 mod class_panel;
@@ -24,16 +22,12 @@ mod config;
 mod daemon;
 mod dashboard;
 mod encounters;
-mod experience;
-mod features;
 mod fight;
 // The shared toolkit the tab ports draw on; ahead of its users for now.
 mod eqlogparser;
 #[allow(dead_code)]
-mod forage;
 mod format;
 mod gina;
-mod loot;
 mod meter_export;
 mod overlay;
 mod overlay_settings;
@@ -46,9 +40,7 @@ mod state;
 mod steady;
 mod table;
 #[allow(dead_code)]
-mod tells;
 mod theme;
-mod tradeskills;
 mod update;
 mod view;
 
