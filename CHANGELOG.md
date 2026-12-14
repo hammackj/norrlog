@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`norrlogd --version`** (or `-V`) prints the version and exits, touching
+  no config or history.
+
 ## 0.4.0 (2026-12-13)
 
 - **Norrlog is a combat parser now.** Everything that was not about

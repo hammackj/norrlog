@@ -165,3 +165,12 @@ fn the_game_is_declared_or_read_from_the_install_path() {
         Game::EverQuestLegends
     );
 }
+
+#[test]
+fn version_line_names_the_workspace_version() {
+    assert_eq!(
+        version_line(),
+        format!("norrlogd {}", env!("CARGO_PKG_VERSION"))
+    );
+    assert!(version_line().starts_with("norrlogd 0."));
+}

@@ -70,7 +70,7 @@ fn parse_since(raw: &str) -> Option<Option<i64>> {
     norrlog_client::since::parse(raw)
 }
 
-const HELP: &str = "norrlogd — EverQuest Legends log parser daemon
+const HELP: &str = "norrlogd — EverQuest and EverQuest Legends combat parser daemon
 
 USAGE:
     norrlogd [--log <file>] [--logs-dir <dir>] [--game-dir <dir>] [--port <n>]
@@ -97,6 +97,7 @@ OPTIONS:
                        are accepted and ignored.
     --no-tray          No tray icon (Linux). There is none anyway without a
                        D-Bus session; the daemon never needs one.
+    -V, --version      Print the version and exit.
     --idle-exit <secs> Exit once no client has held a socket open and nothing
                        has been asked of the daemon for <secs> seconds. For a
                        daemon shared by several apps: whichever starts it, it
@@ -119,6 +120,11 @@ ENDPOINTS:
     /api/search        Lines in the log matching ?q= (regex=1, case=1, log=)
     /ws                Live snapshot stream
 ";
+
+/// What `--version` prints: the workspace version Norrlog ships under.
+fn version_line() -> String {
+    format!("norrlogd {}", env!("CARGO_PKG_VERSION"))
+}
 
 fn usage() -> ! {
     eprintln!("{HELP}");
@@ -231,6 +237,10 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
                     })?);
             }
             "-h" | "--help" => usage(),
+            "-V" | "--version" => {
+                println!("{}", version_line());
+                std::process::exit(0);
+            }
             other => return Err(format!("unknown argument: {other}")),
         }
     }

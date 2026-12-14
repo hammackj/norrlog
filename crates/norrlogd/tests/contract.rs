@@ -392,3 +392,29 @@ async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
     gone(port).await;
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// `--version` prints the version and exits 0 without touching any state:
+/// the scratch home is still empty afterwards.
+#[test]
+fn version_prints_and_touches_nothing() {
+    let s = scratch("version");
+    let home = s.dir.join("home");
+    for flag in ["--version", "-V"] {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_norrlogd"))
+            .arg(flag)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_DATA_HOME", home.join(".local/share"))
+            .env("APPDATA", home.join("AppData/Roaming"))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{flag}: {:?}", out.status);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            format!("norrlogd {}", env!("CARGO_PKG_VERSION")),
+            "{flag}"
+        );
+        assert_eq!(std::fs::read_dir(&home).unwrap().count(), 0, "{flag}");
+    }
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
