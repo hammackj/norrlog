@@ -1,7 +1,7 @@
-//! The fights endpoints: the browser's filters, the exports, history, raid
-//! kills, search and the smaller readers. Made-up characters throughout.
+//! The fights endpoints: the browser's filters, the encounter export,
+//! search and the smaller readers. Made-up characters throughout.
 
-use super::tests::{get_via_router, json_of, state_with, store_in, text_of, TempDir, SAMPLE};
+use super::tests::{get_via_router, json_of, state_with, text_of, TempDir, SAMPLE};
 use super::*;
 use norrlog_core::spell::SpellDb;
 
@@ -263,21 +263,6 @@ fn a_build_matches_in_any_order_case_or_separator() {
     assert!(!build_matches("WA", "WAR/DRU/BRD"));
 }
 
-#[test]
-fn durations_read_as_minutes_and_hours() {
-    assert_eq!(fmt_hms(0), "0s");
-    assert_eq!(fmt_hms(59), "59s");
-    assert_eq!(fmt_hms(60), "1m 0s");
-    assert_eq!(fmt_hms(3725), "62m 5s");
-
-    assert_eq!(hms(0.0), "—", "no timing");
-    assert_eq!(hms(-3.0), "—");
-    assert_eq!(hms(0.4), "0m00s");
-    assert_eq!(hms(59.6), "1m00s", "rounded, not truncated");
-    assert_eq!(hms(492.0), "8m12s");
-    assert_eq!(hms(3723.0), "1h02m03s");
-}
-
 #[tokio::test]
 async fn the_fight_export_takes_ids_and_filters_and_two_formats() {
     let s = legends_state(FIGHTS);
@@ -402,108 +387,6 @@ fn a_fight_write_up_has_every_section_it_has_data_for() {
         .nth(1)
         .unwrap()
         .contains(",\"Vexil the 'Cruel'\",\"\","));
-}
-
-fn kill(ts: i64, boss: &str, build: &str, difficulty: u8, dps: f64) -> crate::store::StoredKill {
-    crate::store::StoredKill {
-        timestamp: ts,
-        boss: boss.into(),
-        difficulty,
-        zone: format!("Ruined Keep - Solo {difficulty} (Fused)"),
-        solo: true,
-        build: build.into(),
-        duration: if dps > 0.0 { 300 } else { 0 },
-        your_damage: (dps * 300.0) as u64,
-        your_dps: dps,
-    }
-}
-
-#[tokio::test]
-async fn the_raid_export_needs_the_history_database() {
-    let s = state_with(SAMPLE);
-    let (status, _, body) = text_of(get_via_router(&s, "/api/export").await).await;
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(body.contains("history database unavailable"), "{body}");
-    let (status, v) = json_of(get_via_router(&s, "/api/history").await).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(v["available"], false);
-    assert!(v["reason"]
-        .as_str()
-        .unwrap()
-        .contains("could not be opened"));
-}
-
-#[tokio::test]
-async fn the_raid_export_groups_by_build_and_filters_on_one() {
-    let dir = TempDir::new("raid-export");
-    let mut s = state_with(SAMPLE);
-    let store = store_in(dir.path(), "Tharn", "halas");
-    s.store = Some(Arc::clone(&store));
-
-    // Nothing on file yet.
-    let (status, _, md) = text_of(get_via_router(&s, "/api/export").await).await;
-    assert_eq!(status, StatusCode::OK);
-    assert!(md.contains("No boss kills recorded yet."), "{md}");
-    let (_, _, csv) = text_of(get_via_router(&s, "/api/export?format=csv").await).await;
-    assert_eq!(csv.lines().count(), 1, "the header alone: {csv}");
-
-    store
-        .lock()
-        .unwrap()
-        .put_kills(&[
-            kill(100, "Vexil", "WAR/DRU/BRD", 3, 50.0),
-            kill(200, "Vexil", "WAR/DRU/BRD", 3, 70.0),
-            kill(300, "Vexil", "", 2, 0.0),
-            kill(400, "Morgrath", "SHM/ENC/MAG", 4, 90.0),
-        ])
-        .unwrap();
-
-    let (status, h, md) = text_of(get_via_router(&s, "/api/export").await).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(h[header::CONTENT_TYPE], "text/markdown; charset=utf-8");
-    assert_eq!(
-        h[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"raids.md\""
-    );
-    assert!(md.starts_with("# Raid history\n"));
-    assert!(md.contains("## unknown build\n"), "{md}");
-    assert!(md.contains("## WAR/DRU/BRD\n\n2 boss kills across 1 entries."));
-    assert!(
-        md.contains("| Vexil | d3 | 2 | 5m00s | 5m00s | 60 | 70 |"),
-        "{md}"
-    );
-    assert!(
-        md.contains("| Vexil | d2 | 1 | — | — | 0 | 0 |"),
-        "an unbounded kill has no timing: {md}"
-    );
-    // Builds are sorted, the unknown one first.
-    let unknown = md.find("## unknown build").unwrap();
-    let shm = md.find("## SHM/ENC/MAG").unwrap();
-    let war = md.find("## WAR/DRU/BRD").unwrap();
-    assert!(unknown < shm && shm < war);
-
-    let (_, h, csv) =
-        text_of(get_via_router(&s, "/api/export?format=csv&build=WAR/DRU/BRD").await).await;
-    assert_eq!(h[header::CONTENT_TYPE], "text/csv; charset=utf-8");
-    let rows: Vec<&str> = csv.lines().collect();
-    assert_eq!(rows.len(), 2, "{csv}");
-    assert_eq!(
-        rows[1],
-        "\"WAR/DRU/BRD\",\"Vexil\",3,2,300,300,60.0,70.0,100,200"
-    );
-
-    // An empty build is no filter; one nobody played is an empty table.
-    let (_, _, md) = text_of(get_via_router(&s, "/api/export?build=").await).await;
-    assert!(md.contains("Morgrath"));
-    let (_, _, md) = text_of(get_via_router(&s, "/api/export?build=BER/BER/BER").await).await;
-    assert!(md.contains("No boss kills recorded yet."));
-
-    // The history endpoint counts the same kills.
-    let (_, v) = json_of(get_via_router(&s, "/api/history").await).await;
-    assert_eq!(v["available"], true);
-    assert_eq!(v["counts"]["kills"], 4);
-    assert_eq!(v["kills"].as_array().unwrap().len(), 4);
-    assert!(v["sources"].as_array().unwrap().is_empty());
 }
 
 #[tokio::test]

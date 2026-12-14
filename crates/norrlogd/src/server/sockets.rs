@@ -111,7 +111,11 @@ mod tests {
     async fn a_client_that_falls_behind_is_told_what_it_missed() {
         let (tx, mut rx) = broadcast::channel(2);
         for _ in 0..5 {
-            tx.send(norrlog_api::Event::BagsChanged).unwrap();
+            tx.send(norrlog_api::Event::ZoneChanged {
+                zone: None,
+                raw: String::new(),
+            })
+            .unwrap();
         }
         assert_eq!(
             event_for(rx.recv().await),
@@ -119,7 +123,10 @@ mod tests {
         );
         assert_eq!(
             event_for(rx.recv().await),
-            Some(norrlog_api::Event::BagsChanged)
+            Some(norrlog_api::Event::ZoneChanged {
+                zone: None,
+                raw: String::new()
+            })
         );
         drop(tx);
         let _ = rx.recv().await;

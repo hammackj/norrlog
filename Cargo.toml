@@ -22,8 +22,7 @@ serde_json = "1"
 anyhow = "1"
 time = { version = "0.3", features = ["parsing", "formatting", "macros", "serde"] }
 sha2 = "0.10"
-# Bundles are uploaded gzipped, and the panel says how big the upload will be
-# before anybody presses the button.
+# Checkpoints are gzipped, and so are EQLogParser trigger exports.
 flate2 = "1"
 # The parser and engine live in their own repository, so other programs can
 # read EverQuest logs with them. To work on both at once, point Cargo at a

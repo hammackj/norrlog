@@ -2,20 +2,6 @@ use super::*;
 use std::time::Instant;
 
 #[test]
-fn the_log_clock_is_out_by_whole_quarter_hours() {
-    // Written at 15:20:03 UTC; the line says 10:20:00, five hours behind.
-    assert_eq!(
-        log_zone_offset(1_000_000 - 5 * 3600 - 3, 1_000_000),
-        -5 * 3600
-    );
-    assert_eq!(
-        log_zone_offset(1_000_000 + 5 * 3600 + 1800 + 40, 1_000_000),
-        5 * 3600 + 1800
-    );
-    assert_eq!(log_zone_offset(1_000_000 - 2, 1_000_000), 0);
-}
-
-#[test]
 fn only_this_daemons_own_pages_and_hosts_are_local() {
     assert!(is_local_origin("http://127.0.0.1:8777", 8777));
     assert!(is_local_origin("http://localhost:8777", 8777));
@@ -40,25 +26,6 @@ fn only_this_daemons_own_pages_and_hosts_are_local() {
     assert!(!is_local_host("127.0.0.1", 8777));
 }
 use norrlog_core::spell::SpellDb;
-
-/// One character's bags, not every character's.
-///
-/// A player on Tharn was offered items sitting in Mirela's
-/// bags in a dump 44 hours old. That is not a prompt to take a picture ---
-/// it is a trip to the bank and a character select --- and nothing on the
-/// row said whose it was.
-#[test]
-fn another_characters_dump_is_not_your_bags() {
-    let tharn = ("Tharn".to_string(), "freeport".to_string());
-    assert!(mine("Tharn_freeport-Inventory.txt", Some(&tharn)));
-    assert!(!mine("Mirela_freeport-Inventory.txt", Some(&tharn)));
-    // The same name on another server is another character.
-    assert!(!mine("Tharn_halas-Inventory.txt", Some(&tharn)));
-    // Neither half known is not a refusal: a renamed dump still holds ids,
-    // and a daemon that knows nobody must not answer with nothing.
-    assert!(mine("inventory.txt", Some(&tharn)));
-    assert!(mine("Mirela_freeport-Inventory.txt", None));
-}
 
 /// A long initial parse is not idleness: nobody can be answered during
 /// it, so it once outlasted the idle exit and the daemon stopped before
@@ -118,12 +85,10 @@ pub(crate) fn test_hello() -> norrlog_api::Hello {
         character: "Test".into(),
         server: "freeport".into(),
         game_dir: None,
-        screenshots_dir: None,
         clients: 0,
         idle_exit_secs: Some(60),
         clock_offset: None,
         zone: None,
-        features: None,
         parsing: None,
     }
 }
@@ -186,7 +151,7 @@ async fn only_hello_answers_while_the_log_is_read() {
     };
     assert_eq!(get("/api/hello").await.unwrap().status(), StatusCode::OK);
     assert_eq!(
-        get("/api/coin").await.unwrap().status(),
+        get("/api/encounters").await.unwrap().status(),
         StatusCode::SERVICE_UNAVAILABLE
     );
     assert_eq!(get("/overlay").await.unwrap().status(), StatusCode::OK);
@@ -244,7 +209,6 @@ pub(super) fn state_with(lines: &[&str]) -> AppState {
         engine: Arc::new(Mutex::new(engine)),
         snapshot: Arc::new(RwLock::new(snap)),
         updates: tx,
-        dumps: None,
         panels: Default::default(),
     }
 }
@@ -315,53 +279,6 @@ async fn a_class_level_is_shown_only_once_saved() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// An XP bar the history database refuses is set for now and answered as
-/// not saved, an error status a client can tell from a saved one.
-#[tokio::test]
-async fn an_xp_bar_that_was_not_saved_says_so() {
-    let dir = std::env::temp_dir().join(format!("norrlogd-xpbar-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let db = dir.join("history.db");
-    let mut s = state_with(&[]);
-    let store = Arc::new(Mutex::new(
-        crate::store::Store::open_as(&db, "Tharn", "halas").unwrap(),
-    ));
-    s.store = Some(Arc::clone(&store));
-    let post = |s: &AppState, percent: f64| {
-        put_xp_bar(
-            State(s.clone()),
-            Json(XpBarRequest {
-                percent: Some(percent),
-            }),
-        )
-    };
-    let shown = |s: &AppState| s.engine.locked("engine").snapshot(1).exp.percent;
-
-    assert_eq!(post(&s, 40.0).await.status(), StatusCode::OK);
-    assert!(store.locked("history").xp_bar().unwrap().is_some());
-
-    {
-        let held = Arc::clone(&store);
-        let _ = std::thread::spawn(move || {
-            let _guard = held.lock().unwrap();
-            panic!("poison the store");
-        })
-        .join();
-    }
-    let resp = post(&s, 55.5).await;
-    assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let body = axum::body::to_bytes(resp.into_body(), 1 << 16)
-        .await
-        .unwrap();
-    assert!(
-        String::from_utf8_lossy(&body).contains("not saved"),
-        "{}",
-        String::from_utf8_lossy(&body)
-    );
-    assert!((shown(&s) - 55.5).abs() < 1e-9, "set for now all the same");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 /// Two corrections to one class at once: A is saved, then B is let in
 /// before A is applied. Whichever the database ends with is the level
 /// shown, so the live view and a restart agree.
@@ -427,8 +344,8 @@ async fn racing_class_levels_end_as_the_database_does() {
 
 /// The overlay's panels and the Settings tickboxes are two lists in two
 /// files, and they drift. A comment above the second one already said
-/// "adding one to the overlay means adding it here", and the `motes` panel
-/// was still added to one and not the other — leaving it reachable only by
+/// "adding one to the overlay means adding it here", and a panel was
+/// still added to one and not the other — leaving it reachable only by
 /// typing it into the options string by hand.
 ///
 /// So the lists are checked against each other rather than trusted.
@@ -681,7 +598,6 @@ async fn spell_lookup_matches_the_api_type() {
         category_id: 0,
         timer: 0,
         is_charm: false,
-        restricted_to: None,
         linked: Vec::new(),
         procs: Vec::new(),
     };
@@ -762,14 +678,6 @@ async fn session_detail_reads_as_an_encounter() {
             assert!((a.dps - per_combat(a.damage)).abs() < 1.0, "{}", a.name);
         }
     }
-}
-
-#[tokio::test]
-async fn loot_endpoint_aggregates() {
-    let s = state_with(SAMPLE);
-    let Json(v) = loot(State(s), Query(LootQuery { session: None })).await;
-    assert_eq!(v.total, 1);
-    assert_eq!(v.items[0].item, "Mummy Wrap");
 }
 
 /// An alert edit or delete the history database refuses is an error the
@@ -856,137 +764,6 @@ async fn alert_edits_and_deletes_are_live_only_once_saved() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The coin `/api/coin` counts over every log on file.
-async fn all_time_income(st: &AppState) -> u64 {
-    coin(State(st.clone())).await.0.all_time.income
-}
-
-fn platinum(at: &str, pp: u32) -> String {
-    format!("[Mon Nov 30 {at} 2026] You receive {pp} platinum from the corpse.")
-}
-
-/// A follower started with a window held only the window's coin, and the
-/// whole log's stored coin was left out for it: 5,000 copper on file, and
-/// all-time said 3,000 once the window was an hour.
-#[tokio::test]
-async fn a_windowed_start_keeps_the_logs_stored_coin() {
-    let dir = std::env::temp_dir().join(format!("norrlogd-coinwindow-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let db = dir.join("history.db");
-    let full = [
-        platinum("10:00:00", 2),
-        platinum("11:00:00", 1),
-        platinum("11:30:00", 1),
-        platinum("12:00:00", 1),
-    ];
-    // The whole log read once and stored.
-    let whole = state_with(&full.iter().map(String::as_str).collect::<Vec<_>>());
-    let store = Arc::new(Mutex::new(
-        crate::store::Store::open_as(&db, "Tharn", "freeport").unwrap(),
-    ));
-    crate::flush_history(
-        &whole.engine,
-        &store,
-        &whole.log_path,
-        Some(crate::tail::Mark::default()),
-    )
-    .unwrap();
-
-    // Started again on the same log with an hour's window.
-    let mut st = state_with(&full[1..].iter().map(String::as_str).collect::<Vec<_>>());
-    st.store = Some(Arc::clone(&store));
-    st.life.set_window(Some(1));
-    assert_eq!(all_time_income(&st).await, 5_000);
-    assert!(!coin_partial(&st).await, "the whole log is on file");
-    // What the game writes after counts once.
-    st.engine
-        .locked("engine")
-        .push_line(&platinum("12:30:00", 3));
-    assert_eq!(all_time_income(&st).await, 8_000);
-
-    // A window over a log with nothing stored has only the window.
-    let mut fresh = state_with(&full[1..].iter().map(String::as_str).collect::<Vec<_>>());
-    fresh.store = Some(Arc::clone(&store));
-    fresh.log_path = std::path::PathBuf::from("eqlog_Tharn_freeport.txt");
-    fresh.life.set_window(Some(1));
-    assert_eq!(all_time_income(&fresh).await, 5_000 + 3_000);
-    assert!(coin_partial(&fresh).await, "all-time is only a floor here");
-
-    // Read from its start, the engine is the whole log, and the stored
-    // copy of it is not counted as well.
-    let mut st = state_with(&full.iter().map(String::as_str).collect::<Vec<_>>());
-    st.store = Some(Arc::clone(&store));
-    assert_eq!(all_time_income(&st).await, 5_000);
-    assert!(!coin_partial(&st).await);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-fn strs(v: &[String]) -> Vec<&str> {
-    v.iter().map(String::as_str).collect()
-}
-
-async fn coin_partial(st: &AppState) -> bool {
-    coin(State(st.clone())).await.0.partial
-}
-
-/// A follower started with a window left its own log's stored creatures
-/// out of the bestiary, so three rats on file read as the window's one.
-/// Each creature now takes whichever reading saw more of it, and a window
-/// with no whole read on file says it is partial.
-#[tokio::test]
-async fn a_windowed_start_keeps_the_logs_stored_creatures() {
-    let dir = std::env::temp_dir().join(format!("norrlogd-beastwindow-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let db = dir.join("history.db");
-    let kill = |h: u32| {
-        [
-            format!("[Tue Jul 28 {h}:00:00 2026] You slash a giant rat for 40 points of damage."),
-            format!("[Tue Jul 28 {h}:00:01 2026] You have slain a giant rat!"),
-        ]
-    };
-    let enter = "[Tue Jul 28 09:00:00 2026] You have entered West Commonlands.".to_string();
-    let full: Vec<String> = std::iter::once(enter.clone())
-        .chain((10..13).flat_map(kill))
-        .collect();
-    let rats = |r: &norrlog_core::bestiary::BestiaryReport| -> u64 {
-        r.npcs
-            .iter()
-            .filter(|n| n.name.to_lowercase().contains("giant rat"))
-            .map(|n| n.kills)
-            .sum()
-    };
-
-    let whole = state_with(&strs(&full));
-    let store = Arc::new(Mutex::new(
-        crate::store::Store::open_as(&db, "Tharn", "freeport").unwrap(),
-    ));
-    crate::flush_history(
-        &whole.engine,
-        &store,
-        &whole.log_path,
-        Some(crate::tail::Mark::default()),
-    )
-    .unwrap();
-    assert_eq!(rats(&bestiary(State(whole.clone())).await.0), 3);
-
-    // The same log again, from a window holding the last kill only.
-    let window: Vec<String> = std::iter::once(enter).chain(kill(12)).collect();
-    let mut st = state_with(&strs(&window));
-    st.store = Some(Arc::clone(&store));
-    st.life.set_window(Some(1));
-    let Json(r) = bestiary(State(st.clone())).await;
-    assert_eq!(rats(&r), 3, "the stored whole read stands for the log");
-    assert!(!r.partial);
-
-    // A window over a log with no whole read on file is all there is.
-    let mut fresh = state_with(&strs(&window));
-    fresh.store = Some(Arc::clone(&store));
-    fresh.log_path = std::path::PathBuf::from("eqlog_Tharn_freeport.txt");
-    fresh.life.set_window(Some(1));
-    assert!(bestiary(State(fresh)).await.0.partial);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 // ---- helpers shared by the per-area test modules ---------------------------
 
 /// A directory of its own under the system temp dir, removed when dropped.
@@ -1014,22 +791,6 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
-}
-
-/// A history database in `dir`, as `character` on `server`.
-pub(super) fn store_in(
-    dir: &std::path::Path,
-    character: &str,
-    server: &str,
-) -> Arc<Mutex<crate::store::Store>> {
-    Arc::new(Mutex::new(
-        crate::store::Store::open_as(&dir.join("history.db"), character, server).unwrap(),
-    ))
-}
-
-/// The inventory dumps in `game_dir`.
-pub(super) fn dumps_in(game_dir: &std::path::Path) -> crate::dumps::Dumps {
-    crate::dumps::Dumps::new(Some(game_dir)).expect("a game folder")
 }
 
 /// A response's status and its body as JSON (`Null` when it is not JSON).

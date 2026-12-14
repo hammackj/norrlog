@@ -15,13 +15,10 @@
 
 mod catchup;
 mod checkpoint;
-mod dumps;
 use norrlog_engine as engine;
 mod locks;
 mod logring;
 mod paths;
-mod recipes;
-use norrlog_engine::record;
 mod search;
 mod server;
 mod store;
@@ -62,8 +59,6 @@ struct Config {
     /// Exit this many seconds after the last client has gone and nothing has
     /// been asked of the daemon. `None` keeps running.
     idle_exit: Option<u64>,
-    /// The client's `Screenshots` folder, when it is not under `--game-dir`.
-    shots: Option<PathBuf>,
     /// No tray icon: headless use, tests, a second daemon.
     no_tray: bool,
 }
@@ -95,14 +90,11 @@ OPTIONS:
     --since <window>   How much of the log to read on startup: 2h, 4h, 8h, 1d,
                        2d, or all (default). A shorter window starts faster,
                        at the cost of every figure derived from the log — a
-                       two-hour window means two hours of loot, kills and
-                       encounters, not a lifetime of them. Durable history in
-                       the database is unaffected.
-    --shots <dir>      The client's Screenshots folder, reported in /api/hello
-                       for other apps. Defaults to $NORRLOG_SHOTS_DIR,
-                       else <game-dir>/Screenshots. This daemon reads none of
-                       it: --no-shots, --ocr, --no-archive, --archive-dry-run
-                       and --backlog are accepted and ignored.
+                       two-hour window means two hours of kills and
+                       encounters, not a lifetime of them. Fights already in
+                       the database are unaffected. --shots, --no-shots,
+                       --ocr, --no-archive, --archive-dry-run and --backlog
+                       are accepted and ignored.
     --no-tray          No tray icon (Linux). There is none anyway without a
                        D-Bus session; the daemon never needs one.
     --idle-exit <secs> Exit once no client has held a socket open and nothing
@@ -120,13 +112,10 @@ ENDPOINTS:
     /                  Status page with overlay setup instructions
     /api/hello         Who this daemon is, what it follows, and its API version
     /api/events        Live typed events (WebSocket)
-    /api/pickups       What you picked up since ?since= (log clock; default an hour)
-    /api/bags          What the followed character's inventory dumps hold
     /api/panels        Panels other apps put up for the overlay
     /overlay           The overlay (add to OBS as a Browser Source)
     /api/snapshot      Current state
     /api/encounters    Historical encounters (filter, search, paginate)
-    /api/loot          Aggregated loot
     /api/search        Lines in the log matching ?q= (regex=1, case=1, log=)
     /ws                Live snapshot stream
 ";
@@ -177,7 +166,6 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
         // Off by default: run from a terminal, this daemon belongs to whoever
         // started it and should outlive nothing in particular.
         idle_exit: None,
-        shots: None,
         no_tray: false,
     };
     let mut args = args;
@@ -214,6 +202,10 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
             // swallowed, with any argument, so a saved command
             // line or launcher carrying one keeps working rather than dying
             // on an unknown flag.
+            "--shots" => {
+                let _ = args.next();
+                eprintln!("[norrlogd] --shots is ignored: Norrlog does not report screenshots");
+            }
             "--ocr" => {
                 let _ = args.next();
                 eprintln!("[norrlogd] --ocr is ignored: Norrlog does not read screenshots");
@@ -230,7 +222,6 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
                 eprintln!("[norrlogd] {a} is gone: Norrlog no longer builds bundles or records");
                 std::process::exit(2);
             }
-            "--shots" => cfg.shots = Some(value(&mut args, &a)?.into()),
             "--no-tray" => cfg.no_tray = true,
             "--idle-exit" => {
                 let raw = value(&mut args, &a)?;
@@ -342,17 +333,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let game = decide_game(&cfg, &log_path);
 
-    // The recipe books, named before the first engine reads them.
-    let books = recipes::load(game);
-    eprintln!(
-        "[norrlogd] recipe books for {}: {}",
-        game.slug(),
-        books.len()
-    );
     // Before the engine reads them; see `checkpoint::Loaded::take`.
-    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books);
-
-    let dumps = dumps::Dumps::new(cfg.game_dir.as_deref());
+    let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref());
 
     let spell_db = Engine::load_spell_db(cfg.game_dir.as_deref());
     let engine =
@@ -372,17 +354,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    if let Some(d) = &dumps {
-        spawn_bags_watch(d.clone(), events.clone());
-    }
     start_catchup(&cfg, &log_path, game);
 
-    let screenshots_dir = cfg
-        .shots
-        .clone()
-        .or_else(|| std::env::var_os("NORRLOG_SHOTS_DIR").map(PathBuf::from))
-        .or_else(|| cfg.game_dir.as_ref().map(|g| g.join("Screenshots")))
-        .filter(|d| d.is_dir());
     let life = Arc::new(crate::server::Life::new(norrlog_api::Hello {
         identity: norrlog_api::IDENTITY.into(),
         version: env!("NORRLOG_VERSION").into(),
@@ -402,19 +375,11 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
             .game_dir
             .as_ref()
             .map(|d| d.to_string_lossy().into_owned()),
-        screenshots_dir: screenshots_dir.map(|d| d.to_string_lossy().into_owned()),
         clients: 0,
         idle_exit_secs: cfg.idle_exit,
         // Filled per request by the handler: it changes with every live line.
         clock_offset: None,
         zone: None,
-        features: Some(
-            norrlog_core::profile::profile(game)
-                .features()
-                .into_iter()
-                .map(String::from)
-                .collect(),
-        ),
         // Filled by `Life::hello` while the initial parse runs.
         parsing: None,
     }));
@@ -453,7 +418,6 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         updates,
         events,
         store: history,
-        dumps: dumps.clone(),
         panels: Default::default(),
     };
 
@@ -531,17 +495,15 @@ fn open_history(player: &str, server: &str) -> Option<Arc<Mutex<store::Store>>> 
         .and_then(|db| store::Store::open_as(&db, player, server))
     {
         Ok(s) => {
-            if let Ok((k, e, l)) = s.counts() {
-                eprintln!(
-                    "[norrlogd] history for {player}: {k} boss kills, {e} raid fights, {l} levels"
-                );
+            if let Ok(n) = s.count() {
+                eprintln!("[norrlogd] history for {player}: {n} fights");
             }
             if let Ok(all) = s.characters() {
                 if all.len() > 1 {
                     let others: Vec<String> = all
                         .iter()
                         .filter(|(c, sv, _)| c != player || sv != server)
-                        .map(|(c, sv, n)| format!("{c} on {sv} ({n} kills)"))
+                        .map(|(c, sv, n)| format!("{c} on {sv} ({n} fights)"))
                         .collect();
                     if !others.is_empty() {
                         eprintln!("[norrlogd] other characters on file: {}", others.join(", "));
@@ -558,7 +520,7 @@ fn open_history(player: &str, server: &str) -> Option<Arc<Mutex<store::Store>>> 
 }
 
 /// What the history database kept for the engine, applied before the log is
-/// read: stated class levels, the last known level, the XP bar and alerts.
+/// read: stated class levels and alerts.
 fn restore_saved(engine: &mut Engine, store: &Mutex<store::Store>) {
     SavedCorrections::read(store).apply(engine);
 }
@@ -570,11 +532,6 @@ fn restore_saved(engine: &mut Engine, store: &Mutex<store::Store>) {
 struct SavedCorrections {
     /// Levels the player entered by hand.
     levels: Option<Vec<(norrlog_core::class::Class, u32, i64)>>,
-    /// The level the bestiary should assume until the log says otherwise;
-    /// see `Store::last_known_level` for where it comes from.
-    known_level: Option<u32>,
-    /// The XP bar, `Some(None)` where there is none (never set, or cleared).
-    xp_bar: Option<Option<crate::engine::XpBar>>,
     /// Alerts are not scoped to a character, so these load whichever log is
     /// being followed. They stay disarmed until the backlog is consumed; see
     /// `Engine::set_live`.
@@ -602,20 +559,6 @@ impl SavedCorrections {
                 None
             }
         };
-        let known_level = match store.last_known_level() {
-            Ok(level) => Some(level),
-            Err(e) => {
-                eprintln!("[norrlogd] could not read the last known level: {e}");
-                None
-            }
-        };
-        let xp_bar = match store.xp_bar() {
-            Ok(bar) => Some(bar),
-            Err(e) => {
-                eprintln!("[norrlogd] could not read the saved XP bar: {e}");
-                None
-            }
-        };
         let alerts = match store.alerts() {
             Ok(rules) => {
                 if !rules.is_empty() {
@@ -628,12 +571,7 @@ impl SavedCorrections {
                 None
             }
         };
-        SavedCorrections {
-            levels,
-            known_level,
-            xp_bar,
-            alerts,
-        }
+        SavedCorrections { levels, alerts }
     }
 
     /// Applied before the log is read, so the parse can raise a stated
@@ -661,21 +599,6 @@ impl SavedCorrections {
             if !overtaken {
                 engine.set_stated_level(class, level, at);
             }
-        }
-        if let Some(level) = self.known_level {
-            engine.set_known_level(level);
-        }
-        match self.xp_bar {
-            Some(Some(bar)) => {
-                if let Err(e) = engine.restore_xp_bar(bar) {
-                    eprintln!("[norrlogd] the saved XP bar is not used: {e}");
-                }
-            }
-            Some(None) => {
-                // Clearing cannot be refused.
-                let _ = engine.set_xp_bar(None);
-            }
-            None => {}
         }
         if let Some(rules) = &self.alerts {
             engine.set_alert_rules(rules.clone());
@@ -756,35 +679,6 @@ fn spawn_log_catchup(
     });
 }
 
-/// Tell the app when an inventory dump changes, so the bags page refreshes.
-///
-/// A player types `/outputfile inventory` mid-session and expects the bags
-/// to show it without restarting anything. The dumps' names and write times
-/// are compared once a minute; any difference is one `BagsChanged`.
-fn spawn_bags_watch(dumps: dumps::Dumps, events: broadcast::Sender<norrlog_api::Event>) {
-    let stamp = move || -> Vec<(PathBuf, Option<std::time::SystemTime>)> {
-        dumps
-            .inventories()
-            .into_iter()
-            .map(|p| {
-                let t = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
-                (p, t)
-            })
-            .collect()
-    };
-    tokio::spawn(async move {
-        let mut last = stamp();
-        loop {
-            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-            let now = stamp();
-            if now != last {
-                let _ = events.send(norrlog_api::Event::BagsChanged);
-                last = now;
-            }
-        }
-    });
-}
-
 /// The zone the tray shows, without waiting on the engine.
 ///
 /// The first read of the log holds the engine for a minute or more. The
@@ -812,33 +706,26 @@ fn tray_zone(engine: Arc<Mutex<Engine>>) -> Box<dyn Fn() -> Option<String> + Sen
 /// every character and log the daemon follows.
 ///
 /// Each table says whose rows it holds:
-/// - by character and server: `class_levels`, `stated_values`,
-///   `spell_grants`, `skills`;
-/// - by game, character, server and log (`source`): the record (drops,
-///   kills, vendors, considers, faction, coin, forage, players, markers,
-///   spots), each log's rows replaced as a whole;
-/// - by game: `map_zones`;
+/// - by character and server: `encounters`, `encounter_sources` (which log
+///   claimed each fight) and `class_levels`;
 /// - by log path: `sources`, how far each log has been read;
-/// - by nothing: `encounters`, `boss_kills`, `levels`, `aa_purchases`
-///   and `alerts`, which are the machine's as a whole.
+/// - by nothing: `alerts`, which are the machine's as a whole.
 fn history_path() -> Option<PathBuf> {
     paths::data_file("history.db")
 }
 
-/// Write derived history to the store.
+/// Write the fights the engine has read to the history database.
 ///
-/// Every row carries a natural key and is written with REPLACE, so this is
-/// safe to call as often as we like: re-flushing unchanged history is a no-op
-/// in effect, and a flush that now knows more (a build label that needed later
-/// evidence) improves the stored row.
-/// Write what the engine has learnt to the history database.
+/// Every row carries a natural key, so this is safe to call as often as we
+/// like: re-flushing unchanged history is a no-op in effect, and a flush that
+/// now knows more (a build label that needed later evidence) improves the
+/// stored row.
 ///
-/// `whole` says the engine read `path` from its first byte. Drops, vendor
-/// prices, the bestiary and the record are written by replacing everything
-/// stored for the source, so an engine that saw only part of the log (a
-/// `--since` window) must not write them: it would swap the log's totals for
-/// the window's. The keyed rows (kills, encounters, levels, AA, grants)
-/// are upserts and safe either way.
+/// `read` is how much of the log the engine has read, when it read it from
+/// the start: `None` for a windowed read. A whole read replaces every fight
+/// the log claimed, so a fight a shorter reading no longer holds goes; a
+/// windowed one only adds and updates. Taken by the caller with the engine
+/// state being written, never from the file's size now; see `tail::Mark`.
 ///
 /// An error means nothing after the failed write was stored, and the caller
 /// must not record the source as read.
@@ -846,28 +733,9 @@ pub(crate) fn flush_history(
     engine: &Arc<Mutex<Engine>>,
     store: &Arc<Mutex<store::Store>>,
     path: &Path,
-    // How much of the log the engine has read, when it read it from the
-    // start: `None` for a windowed read, which stores no whole-log totals.
-    // Taken by the caller with the engine state being written, never from
-    // the file's size now; see `tail::Mark`.
     read: Option<tail::Mark>,
 ) -> Result<(), String> {
-    let whole = read.is_some();
-    let (kills, encs, levels, aa) = { engine.locked("engine").history_to_persist() };
-    let grants = { engine.locked("engine").grants_to_persist() };
-    let (drops, tradeskills, game, bestiary, health, record) = {
-        let e = engine.locked("engine");
-        (
-            e.drop_report(),
-            e.tradeskill_report(),
-            e.game(),
-            e.bestiary_report(),
-            e.bestiary_health_samples(),
-            // Settled but not disturbed: a faction burst straddling this
-            // flush stays open in the live collector. See `crate::record`.
-            e.record(),
-        )
-    };
+    let encs = { engine.locked("engine").history_to_persist() };
     let source = store::source_key(path);
     let mut st = store.locked("history");
     // A whole read stands for the file, whatever it was called before.
@@ -877,43 +745,10 @@ pub(crate) fn flush_history(
             return Err(e.to_string());
         }
     }
-    // A bar reading carried over a level-up, so that a restart that does
-    // not read back past the level-up still starts from it. Marked saved
-    // only once it is; a failed save is tried at the next flush.
-    let moved_bar = { engine.locked("engine").moved_xp_bar() };
-    if let Some(bar) = moved_bar {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        match st.put_xp_bar(bar, now) {
-            Ok(()) => engine.locked("engine").moved_xp_bar_saved(bar),
-            Err(e) => {
-                eprintln!("[norrlogd] could not save the carried XP bar (tried again later): {e}")
-            }
-        }
-    }
-    let keyed = st
-        .put_kills(&kills)
-        .and_then(|_| {
-            if whole {
-                st.replace_encounters(&source, &encs)
-            } else {
-                st.put_encounters(&source, &encs)
-            }
-        })
-        .and_then(|_| st.put_levels(&levels))
-        .and_then(|_| st.put_aa(game.slug(), &aa))
-        .and_then(|_| st.put_grants(&grants));
-    let written = if whole {
-        keyed
-            .and_then(|_| st.put_drops(game.slug(), &source, &drops))
-            .and_then(|_| st.put_vendors(game.slug(), &source, &tradeskills.prices))
-            .and_then(|_| st.put_tradeskills(game.slug(), &source, &tradeskills))
-            .and_then(|_| st.put_bestiary(game.slug(), &source, &bestiary, &health))
-            .and_then(|_| st.put_record(game, &source, &record))
+    let written = if read.is_some() {
+        st.replace_encounters(&source, &encs)
     } else {
-        keyed
+        st.put_encounters(&source, &encs)
     };
     if let Err(e) = written {
         eprintln!("[norrlogd] history write failed: {e}");
@@ -923,12 +758,10 @@ pub(crate) fn flush_history(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    // The watermark says the whole log is stored, drops and the rest
-    // included, and catch-up skips a log whose watermark is its length. A
-    // windowed read stored none of those, so it must not move it: it did, and
-    // the loot of a `--since` session never reached the history, because the
-    // log looked read once something else was followed. Left where it was,
-    // the next sweep reads the log whole.
+    // The watermark says the whole log is stored, and catch-up skips a log
+    // whose watermark is its length. A windowed read did not store the
+    // whole log, so it must not move it; left where it was, the next sweep
+    // reads the log whole.
     if let Some(mark) = read {
         st.note_mark(&source, &mark, now)
     } else {
@@ -991,7 +824,6 @@ fn spawn_follower_since(
         });
         // Only a log read from its start may replace what is stored for it.
         let whole = cutoff.is_none();
-        life.set_window(cutoff);
         // A checkpoint stands for the whole log, so a window never uses or
         // writes one.
         let saving = reading
@@ -1191,11 +1023,8 @@ const CHECKPOINT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 /// Load the checkpoint for `log` into `engine` and open the log where it
 /// stopped, when there is one that still holds; `None` reads the log whole.
 ///
-/// The checkpoint is finished before it is adopted: its tells are read
-/// back through the follower's own handle (the file the mark was checked
-/// against), and a failure there reads the log whole rather than resume
-/// without them. Once adopted, the corrections in the history database are
-/// applied over it, since it holds the engine as it was when written.
+/// Once adopted, the corrections in the history database are applied over
+/// it, since it holds the engine as it was when written.
 fn resume(
     engine: &Arc<Mutex<Engine>>,
     at: &Path,
@@ -1212,14 +1041,7 @@ fn resume(
         }
     };
     match tail::Follower::open_at(log, &mark) {
-        Ok(Some(mut f)) => {
-            let mut saved = saved;
-            if let Err(err) = finish_checkpoint(&mut f, &mut saved) {
-                eprintln!(
-                    "[norrlogd] checkpoint: could not read the tells back ({err}); reading the whole log"
-                );
-                return None;
-            }
+        Ok(Some(f)) => {
             // History, then the engine, as everywhere else.
             let corrections = store.map(SavedCorrections::read);
             let mut e = engine.locked("engine");
@@ -1246,12 +1068,6 @@ fn resume(
             None
         }
     }
-}
-
-/// Read back into a loaded checkpoint what checkpoints leave out, private
-/// tells, from the part of the log it covered, through `f`'s handle.
-fn finish_checkpoint(f: &mut tail::Follower, saved: &mut Engine) -> std::io::Result<u64> {
-    f.read_prefix(|prefix| saved.read_tells(prefix))
 }
 
 /// Checkpoint `engine` as read to `mark`. The state is taken under the lock,
@@ -1516,56 +1332,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// A bar carried over a level-up that the database refuses stays to be
-    /// saved, and the next flush saves it.
-    #[test]
-    fn a_carried_bar_the_database_refused_is_saved_at_the_next_flush() {
-        let dir = std::env::temp_dir().join(format!("norrlogd-carried-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let db = dir.join("history.db");
-        let log = dir.join("eqlog_Tharn_halas.txt");
-        let store = Arc::new(Mutex::new(
-            store::Store::open_as(&db, "Tharn", "halas").unwrap(),
-        ));
-        let engine = Arc::new(Mutex::new(Engine::new(
-            "Tharn".to_string(),
-            norrlog_core::spell::SpellDb::empty(),
-        )));
-        {
-            let mut e = engine.locked("engine");
-            for l in [
-                "[Tue Jul 28 14:00:00 2026] You have gained a level! Welcome to level 20!",
-                "[Tue Jul 28 14:01:00 2026] You gain experience! (3.000%)",
-            ] {
-                e.push_line(l);
-            }
-            e.set_xp_bar(Some(97.0)).unwrap();
-            for l in [
-                "[Tue Jul 28 14:05:00 2026] You have gained a level! Welcome to level 21!",
-                "[Tue Jul 28 14:05:00 2026] You gain experience! (4.000%)",
-            ] {
-                e.push_line(l);
-            }
-            assert!(e.moved_xp_bar().is_some(), "carried over the level");
-        }
-        let raw = rusqlite::Connection::open(&db).unwrap();
-        raw.execute_batch("ALTER TABLE stated_values RENAME TO hidden")
-            .unwrap();
-        let _ = flush_history(&engine, &store, &log, None);
-        assert!(
-            engine.locked("engine").moved_xp_bar().is_some(),
-            "refused, so still to be saved"
-        );
-        raw.execute_batch("ALTER TABLE hidden RENAME TO stated_values")
-            .unwrap();
-        let _ = flush_history(&engine, &store, &log, None);
-        assert_eq!(engine.locked("engine").moved_xp_bar(), None);
-        let saved = store.locked("history").xp_bar().unwrap().unwrap();
-        assert_eq!(saved.level, 21);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     /// The tray asks for the zone before the server starts. With the first
     /// read holding the engine, that ask must not wait for it.
     #[test]
@@ -1619,7 +1385,6 @@ mod tests {
             game: None,
             since: None,
             idle_exit: None,
-            shots: None,
             no_tray: false,
         };
         assert_eq!(
@@ -1638,7 +1403,6 @@ mod tests {
             game: None,
             since: None,
             idle_exit: None,
-            shots: None,
             no_tray: false,
         };
         assert!(resolve_log(&cfg).is_err());

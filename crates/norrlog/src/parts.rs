@@ -25,8 +25,8 @@ pub fn card(title: &str) -> Div {
         )
 }
 
-/// A card whose title carries a suffix in plain case, as the tradeskill
-/// cards' ` — Alchemy` while filtered.
+/// A card whose title carries a suffix in plain case, as a filtered
+/// card's ` — <filter>`.
 pub fn card_suffixed(title: &str, suffix: Option<String>) -> Div {
     v_flex()
         .gap_2()

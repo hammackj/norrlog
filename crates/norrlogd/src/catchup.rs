@@ -176,10 +176,9 @@ pub fn catch_up_one(
     } else {
         0
     };
-    // Read from the start, not from the watermark. The history writers for
-    // drops, vendors, the bestiary and the record replace everything stored
-    // for a source, so an engine that saw only the new tail would swap a
-    // log's totals for the tail's: three sightings became one. An unfollowed
+    // Read from the start, not from the watermark. A whole read replaces
+    // every fight stored for a source, so an engine that saw only the new
+    // tail would drop the fights before it. An unfollowed
     // log grows only when that character is played elsewhere, so this is one
     // parse per session played, not one per sweep.
     file.seek(SeekFrom::Start(0)).ok()?;
@@ -493,22 +492,12 @@ mod tests {
         let d = scratch("keeps");
         let p = d.join("eqlog_Mirela_freeport.txt");
         let db = d.join("history.db");
-        let loot = |s: u32| {
-            format!("[Tue Jul 28 14:00:{s:02} 2026] --You have looted a Stale Bread from a rat's corpse.--\n")
-        };
+        let loot = |s: u32| bread(s);
         let zone = "[Tue Jul 28 13:59:00 2026] You have entered West Commonlands.\n";
         write(&p, &format!("{zone}{}{}", loot(1), loot(2)));
         let first =
             catch_up_one(&p, &db, None, Game::Unknown, Mark::default()).expect("a first read");
-        let looted = || {
-            let st = store::Store::open_as(&db, "Mirela", "freeport").unwrap();
-            st.all_drops()
-                .unwrap()
-                .iter()
-                .filter(|r| r.item == "Stale Bread")
-                .map(|r| r.looted)
-                .sum::<u64>()
-        };
+        let looted = || stale_bread(&db);
         assert_eq!(looted(), 2);
 
         std::fs::OpenOptions::new()
@@ -533,16 +522,12 @@ mod tests {
     /// The status readout says how far behind each log is, worst first.
     fn stale_bread(db: &Path) -> u64 {
         let st = store::Store::open_as(db, "Mirela", "freeport").unwrap();
-        st.all_drops()
-            .unwrap()
-            .iter()
-            .filter(|r| r.item == "Stale Bread")
-            .map(|r| r.looted)
-            .sum()
+        st.count().unwrap() as u64
     }
 
+    /// A fight of its own at minute `s`: a minute apart, two are two.
     fn bread(s: u32) -> String {
-        format!("[Tue Jul 28 14:00:{s:02} 2026] --You have looted a Stale Bread from a rat's corpse.--\n")
+        format!("[Tue Jul 28 14:{s:02}:00 2026] You slash a rat for 10 points of damage.\n")
     }
 
     /// A line that is not UTF-8 was taken for the end of the log: what came
@@ -617,9 +602,9 @@ mod tests {
             .unwrap_or_default()
     }
 
-    /// A `--since` window stores no drops, and marked the log read to its
-    /// end anyway, so once another log was followed catch-up skipped it and
-    /// the loot never reached the history.
+    /// A `--since` window does not store the whole log, and marked the log
+    /// read to its end anyway, so once another log was followed catch-up
+    /// skipped it and the rest never reached the history.
     #[test]
     fn a_windowed_session_leaves_its_log_for_catch_up() {
         let d = scratch("windowed");
@@ -627,7 +612,7 @@ mod tests {
         let db = d.join("history.db");
         write(&p, &bread(1));
         windowed_flush(&p, &db, &[bread(1)]);
-        assert_eq!(stale_bread(&db), 0, "a window replaces no totals");
+        assert_eq!(stale_bread(&db), 1, "a window adds what it read");
 
         // Another log is followed now, and this one is swept.
         catch_up_one(&p, &db, None, Game::Unknown, mark(&db, &p))
@@ -639,8 +624,8 @@ mod tests {
         );
     }
 
-    /// Two sightings stored, one more seen only in a window, then the sweep:
-    /// three, not two and not four.
+    /// Two fights stored, one more seen only in a window, then the sweep:
+    /// three, not four.
     #[test]
     fn a_window_over_a_stored_log_is_filled_in_without_doubling() {
         let d = scratch("window-after");
@@ -657,7 +642,7 @@ mod tests {
             .write_all(bread(3).as_bytes())
             .unwrap();
         windowed_flush(&p, &db, &[bread(3)]);
-        assert_eq!(stale_bread(&db), 2);
+        assert_eq!(stale_bread(&db), 3);
 
         catch_up_one(&p, &db, None, Game::Unknown, mark(&db, &p))
             .expect("the windowed part is still to read");
@@ -731,7 +716,8 @@ mod tests {
         {
             use std::io::{Seek, SeekFrom};
             let mut f = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
-            f.seek(SeekFrom::Start(18)).unwrap();
+            let at = bread(1).find("10 points").unwrap() as u64;
+            f.seek(SeekFrom::Start(at)).unwrap();
             f.write_all(b"5").unwrap();
         }
         catch_up_one(&p, &db, None, Game::Unknown, mark(&db, &p)).expect("the rewrite is read");
@@ -744,7 +730,9 @@ mod tests {
         catch_up_one(&p, &db, None, Game::Unknown, mark(&db, &p))
             .expect("an old mark is not trusted");
         assert!(catch_up_one(&p, &db, None, Game::Unknown, mark(&db, &p)).is_none());
-        assert_eq!(stale_bread(&db), 1);
+        // The first file's fight and the replacement's: a whole read replaces
+        // only the span it read, and the two fights are a minute apart.
+        assert_eq!(stale_bread(&db), 2);
     }
 
     #[test]
@@ -817,7 +805,7 @@ mod tests {
             catch_up_one(spelling, &db, None, Game::Unknown, Mark::default())
                 .expect("a whole read");
         }
-        assert_eq!(stale_bread(&db), 1, "one loot counted once per spelling");
+        assert_eq!(stale_bread(&db), 1, "one fight stored once per spelling");
         assert_eq!(sources_of(&db), [p.to_string_lossy().to_string()]);
     }
 
@@ -836,7 +824,7 @@ mod tests {
         write(&real, &bread(1));
         catch_up_one(&linked, &db, None, Game::Unknown, Mark::default()).expect("via the link");
         catch_up_one(&real, &db, None, Game::Unknown, Mark::default()).expect("directly");
-        assert_eq!(stale_bread(&db), 1, "the alias's loot was kept beside");
+        assert_eq!(stale_bread(&db), 1, "the alias's fight was kept beside");
         assert_eq!(sources_of(&db), [real.to_string_lossy().to_string()]);
 
         // Another file of the same name elsewhere is another log: an
@@ -845,7 +833,8 @@ mod tests {
         let copy = d.join("archive").join("eqlog_Mirela_freeport.txt");
         std::fs::copy(&real, &copy).unwrap();
         catch_up_one(&copy, &db, None, Game::Unknown, Mark::default()).expect("the copy");
-        assert_eq!(stale_bread(&db), 2);
+        // The same fight, claimed by both: stored once.
+        assert_eq!(stale_bread(&db), 1);
         assert_eq!(sources_of(&db).len(), 2);
     }
 }

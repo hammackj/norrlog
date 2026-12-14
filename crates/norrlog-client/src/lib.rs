@@ -21,7 +21,7 @@
 pub mod install;
 pub mod since;
 use futures_util::{Stream, StreamExt};
-use norrlog_api::{Bags, Event, Hello, Pickups, API_VERSION, IDENTITY, OLD_IDENTITY};
+use norrlog_api::{Event, Hello, API_VERSION, IDENTITY, OLD_IDENTITY};
 use serde::de::DeserializeOwned;
 use std::ffi::OsString;
 use std::fmt;
@@ -371,19 +371,6 @@ impl Client {
     pub async fn refresh_hello(&mut self) -> Result<&Hello> {
         self.hello = self.get("/api/hello").await?;
         Ok(&self.hello)
-    }
-
-    /// `GET /api/pickups`: `since` in the log's clock, or the last hour.
-    pub async fn pickups(&self, since: Option<i64>) -> Result<Pickups> {
-        match since {
-            Some(s) => self.get(&format!("/api/pickups?since={s}")).await,
-            None => self.get("/api/pickups").await,
-        }
-    }
-
-    /// `GET /api/bags`.
-    pub async fn bags(&self) -> Result<Bags> {
-        self.get("/api/bags").await
     }
 
     /// Put a panel up on the overlay, or refresh it. See
@@ -786,12 +773,10 @@ mod tests {
             character: String::new(),
             server: String::new(),
             game_dir: None,
-            screenshots_dir: None,
             clients: 0,
             idle_exit_secs: None,
             clock_offset: None,
             zone: None,
-            features: None,
             parsing: None,
         }
     }

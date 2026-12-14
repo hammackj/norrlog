@@ -43,8 +43,6 @@ fn every_flag_lands_in_its_field() {
         "eql",
         "--since",
         "8h",
-        "--shots",
-        "shots",
         "--no-tray",
     ])
     .unwrap();
@@ -53,7 +51,6 @@ fn every_flag_lands_in_its_field() {
     assert_eq!(cfg.game_dir.as_deref(), Some(Path::new("game")));
     assert_eq!(cfg.game, Some(Game::EverQuestLegends));
     assert_eq!(cfg.since, Some(8 * 3600));
-    assert_eq!(cfg.shots.as_deref(), Some(Path::new("shots")));
     assert!(cfg.no_tray);
     assert_eq!(cfg.port, DEFAULT_PORT);
 
@@ -69,7 +66,7 @@ fn every_flag_lands_in_its_field() {
     assert_eq!(args(&["--idle-exit", "0"]).unwrap().idle_exit, Some(0));
     assert!(args(&["--idle-exit", "-5"]).is_err());
     assert!(
-        args(&["--shots", "--no-tray"]).is_err(),
+        args(&["--log", "--no-tray"]).is_err(),
         "a flag is not a value"
     );
 }
@@ -81,6 +78,8 @@ fn retired_flags_are_accepted_and_ignored() {
     let cfg = args(&[
         "--ocr",
         "tesseract",
+        "--shots",
+        "shots",
         "--no-shots",
         "--no-archive",
         "--archive-dry-run",

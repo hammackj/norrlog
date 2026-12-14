@@ -19,7 +19,7 @@ use std::time::Duration;
 
 const START: &[&str] = &[
     "[Tue Jul 28 12:00:00 2026] You have entered West Commonlands.",
-    "[Tue Jul 28 12:00:05 2026] --You have looted a Stale Bread from a rat's corpse.--",
+    "[Tue Jul 28 12:00:05 2026] You slash a rat for 10 points of damage.",
 ];
 
 struct Scratch {
@@ -37,14 +37,6 @@ fn scratch(name: &str) -> Scratch {
     std::fs::create_dir_all(dir.join("home")).unwrap();
     let log = game.join("Logs").join("eqlog_Tharn_freeport.txt");
     std::fs::write(&log, START.join("\n") + "\n").unwrap();
-    std::fs::write(
-        game.join("Tharn_freeport-Inventory.txt"),
-        "Location\tName\tID\tCount\tSlots\n\
-         General1\tRusty Dagger\t400\t1\t0\n\
-         General2\tRusty Dagger +2\t400\t1\t0\n\
-         General3\tSpider Silk\t401\t3\t0\n",
-    )
-    .unwrap();
     Scratch { dir, log, game }
 }
 
@@ -128,33 +120,12 @@ async fn typed_endpoints_and_events() {
     })
     .await;
     eventually(10, "the backlog being parsed", async || {
-        c.pickups(Some(0))
+        c.get::<serde_json::Value>("/api/snapshot")
             .await
-            .map(|p| !p.pickups.is_empty())
+            .map(|v| v["current"]["your_damage"] == 10)
             .unwrap_or(false)
     })
     .await;
-
-    let p = c.pickups(Some(0)).await.unwrap();
-    assert_eq!(p.pickups[0].item, "Stale Bread");
-    assert_eq!(p.pickups[0].zone.as_deref(), Some("West Commonlands"));
-
-    eventually(10, "the dump being swept", async || {
-        c.bags().await.map(|b| !b.items.is_empty()).unwrap_or(false)
-    })
-    .await;
-    let b = c.bags().await.unwrap();
-    assert_eq!(
-        (b.character.as_str(), b.server.as_str()),
-        ("Tharn", "freeport")
-    );
-    assert_eq!(b.sources.len(), 1);
-    let dagger = b
-        .items
-        .iter()
-        .find(|i| i.name == "Rusty Dagger")
-        .expect("dagger");
-    assert_eq!(dagger.grades, vec![0, 2]);
 
     let mut f = std::fs::OpenOptions::new()
         .append(true)
@@ -165,16 +136,10 @@ async fn typed_endpoints_and_events() {
         "[Tue Jul 28 12:01:00 2026] You have entered East Commonlands."
     )
     .unwrap();
-    writeln!(
-        f,
-        "[Tue Jul 28 12:01:05 2026] --You have looted a Rusty Dagger from a rat's corpse.--"
-    )
-    .unwrap();
-    writeln!(f, "[Tue Jul 28 12:01:06 2026] Taking a screenshot...").unwrap();
     drop(f);
 
     let mut got = Vec::new();
-    while got.len() < 3 {
+    while got.is_empty() {
         let e = tokio::time::timeout(Duration::from_secs(10), events.next())
             .await
             .expect("an event within 10s")
@@ -186,11 +151,6 @@ async fn typed_endpoints_and_events() {
         matches!(&got[0], Event::ZoneChanged { zone: Some(z), .. } if z == "East Commonlands"),
         "{got:?}"
     );
-    assert!(
-        matches!(&got[1], Event::Pickup(p) if p.item == "Rusty Dagger" && p.held),
-        "{got:?}"
-    );
-    assert!(matches!(got[2], Event::ScreenshotTaken { .. }), "{got:?}");
 
     // The zone, now that the log has said one.
     let mut c3 = c.clone();
@@ -364,7 +324,7 @@ async fn a_page_from_another_site_is_refused() {
     .await;
     assert!(rebound.contains(" 403 "), "a rebound host name: {rebound}");
     // The client the apps use still attaches.
-    c.bags().await.unwrap();
+    c.get::<serde_json::Value>("/api/snapshot").await.unwrap();
     let port = c.port();
     drop(c);
     gone(port).await;
@@ -388,7 +348,7 @@ fn checkpoints(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// A class level and an XP bar set after the last checkpoint are what a
+/// A class level set after the last checkpoint is what a
 /// restart that resumes from it shows: the checkpoint holds the engine as
 /// it was, and the history database what was said since.
 #[tokio::test(flavor = "multi_thread")]
@@ -407,27 +367,16 @@ async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
     )
     .await
     .unwrap();
-    a.post_json("/api/xp-bar", &serde_json::json!({"percent": 55.5}))
-        .await
-        .unwrap();
-    let said = |levels: serde_json::Value, exp: serde_json::Value| {
-        let war = levels["classes"]
+    let said = |levels: serde_json::Value| {
+        levels["classes"]
             .as_array()
             .unwrap()
             .iter()
             .find(|c| c["abbrev"] == "WAR")
-            .map(|c| c["level"].clone());
-        (
-            war,
-            exp["current_percent"].clone(),
-            exp["calibrated"].clone(),
-        )
+            .map(|c| c["level"].clone())
     };
-    let before = said(
-        a.get("/api/class-levels").await.unwrap(),
-        a.get("/api/experience").await.unwrap(),
-    );
-    assert_eq!(before.0, Some(serde_json::json!(20)));
+    let before = said(a.get("/api/class-levels").await.unwrap());
+    assert_eq!(before, Some(serde_json::json!(20)));
     drop(a);
     gone(port).await;
 
@@ -437,10 +386,7 @@ async fn corrections_made_after_a_checkpoint_survive_resuming_from_it() {
         b.refresh_hello().await.is_ok_and(|h| h.parsing.is_none())
     })
     .await;
-    let after = said(
-        b.get("/api/class-levels").await.unwrap(),
-        b.get("/api/experience").await.unwrap(),
-    );
+    let after = said(b.get("/api/class-levels").await.unwrap());
     assert_eq!(after, before);
     drop(b);
     gone(port).await;

@@ -20,8 +20,6 @@ const NOT_ENGINE: &[&str] = &[
     "server.rs",
     "tray.rs",
     "update.rs",
-    "bundle.rs",
-    "dumps.rs",
     "search.rs",
     "logring.rs",
     "locks.rs",

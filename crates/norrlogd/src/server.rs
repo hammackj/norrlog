@@ -7,9 +7,7 @@
 mod alerts;
 mod character;
 mod fights;
-mod items;
 mod logs;
-mod loot;
 mod marks;
 mod pages;
 
@@ -17,8 +15,7 @@ mod panels;
 mod sockets;
 
 use self::{
-    alerts::*, character::*, fights::*, items::*, logs::*, loot::*, marks::*, pages::*, panels::*,
-    sockets::*,
+    alerts::*, character::*, fights::*, logs::*, marks::*, pages::*, panels::*, sockets::*,
 };
 
 use crate::engine::{Engine, Snapshot};
@@ -54,8 +51,6 @@ pub struct AppState {
     pub updates: broadcast::Sender<()>,
     /// Things that happened, as they happen: `/api/events`.
     pub events: broadcast::Sender<norrlog_api::Event>,
-    /// Where the client's inventory dumps are. Absent without a game folder.
-    pub dumps: Option<crate::dumps::Dumps>,
     /// Panels other apps have put up for the overlay: id -> (panel, put at,
     /// expires at). See [`norrlog_api::Panel`].
     pub panels: Arc<Mutex<Panels>>,
@@ -63,13 +58,6 @@ pub struct AppState {
 
 /// Overlay panels by id: the panel, when it was put up, when it expires.
 pub type Panels = std::collections::HashMap<String, (norrlog_api::Panel, i64, i64)>;
-
-/// What [`my_dumps`] answers with.
-type MyDumps = (
-    Option<(String, String)>,
-    Vec<(String, String)>,
-    Vec<norrlog_api::BagSource>,
-);
 
 pub fn router(state: AppState) -> Router {
     let router = Router::new()
@@ -89,29 +77,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/encounters/session", get(session_detail))
         .route("/api/encounters/{id}", get(encounter_detail))
         .route("/api/mobs", get(mobs))
-        .route("/api/loot", get(loot))
-        .route("/api/coin", get(coin))
-        .route("/api/loot/item", get(loot_item))
         .route("/api/classes", get(classes))
-        .route("/api/experience", get(experience))
         .route("/api/procs", get(procs))
-        .route("/api/lockouts", get(lockouts))
-        .route("/api/missions", get(missions))
-        .route("/api/tradeskills", get(tradeskills))
-        .route("/api/forage", get(forage))
-        .route("/api/items", get(items))
-        .route("/api/drops", get(drops))
-        .route("/api/bestiary", get(bestiary))
-        .route("/api/history", get(history))
         .route("/api/logs", get(logs))
         .route("/api/class-levels", get(class_levels).post(set_class_level))
-        .route("/api/export", get(export))
         .route("/api/encounters/export", get(export_encounters))
         .route("/api/charm", get(charm))
-        .route("/api/tells", get(tells))
-        .route("/api/aa", get(aa))
         .route("/api/spell", get(spell_lookup))
-        .route("/api/achievements", get(achievements))
         .route("/api/incoming", get(incoming))
         .route("/api/buff-marks", get(get_marks).post(set_mark))
         .route(
@@ -124,7 +96,6 @@ pub fn router(state: AppState) -> Router {
             get(get_class_modules).post(set_class_module),
         )
         .route("/api/alerts", get(alerts).post(put_alert))
-        .route("/api/xp-bar", post(put_xp_bar))
         .route("/api/update/latest", get(get_update_latest))
         .route("/api/update/fetch", post(post_update_fetch))
         .route("/api/alerts/delete", post(delete_alert))
@@ -133,9 +104,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/session", get(session))
         .route("/ws", get(ws_upgrade))
         .route("/api/hello", get(hello))
-        .route("/api/events", get(events_upgrade))
-        .route("/api/pickups", get(api_pickups))
-        .route("/api/bags", get(api_bags));
+        .route("/api/events", get(events_upgrade));
     router
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state.life),
@@ -188,10 +157,6 @@ pub struct Life {
     /// Something besides a client that needs the daemon up: background work
     /// no window has to watch.
     busy: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>>,
-    /// Where the engine's reading of the log starts, in the log's clock,
-    /// when a `--since` window kept it from reading the log from its start;
-    /// 0 when it did. See [`Life::window`].
-    window: std::sync::atomic::AtomicI64,
 }
 
 impl Life {
@@ -206,21 +171,7 @@ impl Life {
             parse_read: Default::default(),
             parse_total: Default::default(),
             busy: Default::default(),
-            window: Default::default(),
         }
-    }
-
-    /// The start of a `--since` window the engine read the log from, or
-    /// `None` when it read the log from its first line. What the engine
-    /// holds is then only part of the log, and anything totalled over the
-    /// whole log has to take the rest from the history.
-    pub fn window(&self) -> Option<i64> {
-        Some(self.window.load(std::sync::atomic::Ordering::SeqCst)).filter(|&t| t != 0)
-    }
-
-    pub fn set_window(&self, start: Option<i64>) {
-        self.window
-            .store(start.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Keep the daemon up while `busy` says so, client or not. Set once.
@@ -510,14 +461,6 @@ fn saved_or_not(saved: anyhow::Result<()>) -> Response {
     }
 }
 
-/// The log's clock less the machine's, to the nearest quarter hour (every
-/// time zone is a whole quarter hour off UTC), from the newest line's time
-/// and when the file was last written.
-fn log_zone_offset(newest_line: i64, file_written: i64) -> i64 {
-    const Q: i64 = 15 * 60;
-    (newest_line - file_written + Q / 2).div_euclid(Q) * Q
-}
-
 fn api_error(status: StatusCode, error: impl Into<String>) -> Response {
     (
         status,
@@ -534,7 +477,5 @@ type QueryMap = HashMap<String, String>;
 
 #[cfg(test)]
 mod fights_tests;
-#[cfg(test)]
-mod items_tests;
 #[cfg(test)]
 pub(crate) mod tests;

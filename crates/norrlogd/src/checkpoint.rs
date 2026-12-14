@@ -20,8 +20,8 @@
 //! - **The same log, only grown.** The file's identity, and a fingerprint of
 //!   the part read, must match the mark; a log rotated, truncated or
 //!   replaced is read again.
-//! - **The same inputs.** The engine reads the spell files and the recipe
-//!   books once, when it starts, and acts on them while reading. Their
+//! - **The same inputs.** The engine reads the spell files
+//!   once, when it starts, and acts on them while reading. Their
 //!   contents are digested then, before the engine reads them ([`Loaded`]),
 //!   and every checkpoint the run writes carries that digest: a spell file
 //!   the game replaces mid-session does not relabel what was read with the
@@ -77,21 +77,13 @@ impl Reading {
 pub struct Loaded(Vec<(String, Option<String>)>);
 
 impl Loaded {
-    /// The spell files in `game_dir` and the recipe books in `books`. Take
-    /// it before the engine reads them: a file replaced in between then
+    /// The spell files in `game_dir`. Take it before the engine reads them: a file replaced in between then
     /// fails to match at the next start, which reads the log again, where
     /// taking it after could label what was read with what was not.
-    pub fn take(game_dir: Option<&Path>, books: &[PathBuf]) -> Loaded {
+    pub fn take(game_dir: Option<&Path>) -> Loaded {
         let mut v = Vec::new();
         for name in ["spells_us.txt", "spells_us_str.txt"] {
             v.push((name.into(), game_dir.and_then(|d| digest(&d.join(name)))));
-        }
-        for b in books {
-            let name = b.file_name().map(|n| n.to_string_lossy().into_owned());
-            v.push((
-                format!("recipe-books/{}", name.unwrap_or_default()),
-                digest(b),
-            ));
         }
         Loaded(v)
     }
@@ -330,7 +322,7 @@ mod tests {
 
         // Started with the first file; the game replaces it, same length,
         // same second; the run's checkpoint is written after.
-        let started = Loaded::take(Some(&dir), &[]);
+        let started = Loaded::take(Some(&dir));
         std::fs::write(&spells, "1^Major Healing^\n").unwrap();
         std::fs::File::options()
             .write(true)
@@ -346,12 +338,7 @@ mod tests {
         write(&at, &run, f.mark(), &encode(&e).unwrap()).unwrap();
 
         // The next start reads the new file: not the checkpoint's.
-        let next = Key::now(
-            &log,
-            "Tharn",
-            Game::EverQuest,
-            &Loaded::take(Some(&dir), &[]),
-        );
+        let next = Key::now(&log, "Tharn", Game::EverQuest, &Loaded::take(Some(&dir)));
         assert!(matches!(load(&at, &next, &log), Err(Miss::Stale)));
         // Unchanged, it is.
         assert!(load(&at, &run, &log).is_ok());
@@ -446,10 +433,6 @@ mod tests {
             let saved: Engine = serde_json::from_slice(&encode(&first).unwrap()).unwrap();
             let mut resumed = fresh();
             resumed.adopt(saved);
-            // As the daemon does: tells are not in a checkpoint.
-            resumed
-                .read_tells(lines[..split].join("\n").as_bytes())
-                .unwrap();
             read(&mut resumed, &lines[split..]);
             let got = seen(&mut resumed);
             let state = differences("", &got.0, &want.0);
@@ -512,7 +495,7 @@ mod tests {
             Path::new(&log),
             "Tharn",
             Game::EverQuest,
-            &Loaded::take(dir.as_deref(), &[]),
+            &Loaded::take(dir.as_deref()),
         );
         let t = std::time::Instant::now();
         let bytes = write(&at, &key, Mark::default(), &encoded).unwrap();

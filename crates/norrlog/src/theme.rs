@@ -128,7 +128,7 @@ pub const GOLD: u32 = 0xd9a441;
 pub const YOU: u32 = 0x22d3ee;
 /// Red: something only you know, or something wrong.
 pub const ENEMY: u32 = 0xd1666a;
-/// Green: live, and your bags.
+/// Green: live, and healing.
 pub const HEAL: u32 = 0x7bbf6a;
 /// Violet: your pet.
 pub const PET: u32 = 0xa389d4;

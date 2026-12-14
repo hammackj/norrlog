@@ -1,25 +1,15 @@
-//! The character: experience, levels, AAs, lockouts and the other
-//! per-character reports.
+//! The character: class levels, classes, procs, charm and spell lookups.
 
 use super::*;
 
-/// Level-progression analysis: per-level history, best zones, best mobs.
 /// Everything that fired on its own, and how often per minute of combat.
 pub(super) async fn procs(State(s): State<AppState>) -> Json<norrlog_core::procs::ProcReport> {
     Json(s.engine.locked("engine").proc_report())
 }
 
-pub(super) async fn experience(State(s): State<AppState>) -> Json<crate::engine::ExperienceReport> {
-    let engine = s.engine.locked("engine");
-    let now = engine.now();
-    Json(engine.experience_report(now))
-}
-
 /// What level each class in the loadout is.
 ///
-/// Separate from `/api/experience`, which reports progress through whatever
-/// level the client last announced. Classes level independently here, so one
-/// number cannot describe a loadout.
+/// Classes level independently, so one number cannot describe a loadout.
 pub(super) async fn class_levels(
     State(s): State<AppState>,
 ) -> Json<norrlog_core::classlevel::ClassLevelReport> {
@@ -113,112 +103,10 @@ fn between_save_and_apply() {
     }
 }
 
-/// Weekly/daily boss lockouts, as a boss x difficulty grid.
-pub(super) async fn lockouts(
-    State(s): State<AppState>,
-) -> Json<norrlog_core::lockout::LockoutReport> {
-    let engine = s.engine.locked("engine");
-    let now = engine.now();
-    Json(engine.lockout_report(now))
-}
-
-/// Missions' replay timers: those still running and those run out within
-/// a day.
-pub(super) async fn missions(State(s): State<AppState>) -> Json<norrlog_api::ReplayReport> {
-    let engine = s.engine.locked("engine");
-    let now = engine.now();
-    Json(engine.replay_report(now))
-}
-
-/// Tradeskill progress, combines and component use.
-pub(super) async fn tradeskills(
-    State(s): State<AppState>,
-) -> Json<norrlog_core::tradeskill::TradeskillReport> {
-    let engine = s.engine.locked("engine");
-    Json(engine.tradeskill_report())
-}
-
-#[derive(Debug, Deserialize)]
-pub(super) struct XpBarRequest {
-    /// What the bar shows now, in percent; `null` forgets the reading.
-    pub(super) percent: Option<f64>,
-}
-
-/// `POST /api/xp-bar`: what the experience bar shows now. The log prints
-/// gains, never the bar, so its count falls short of a level it did not see
-/// begin; this sets the figure the count goes on from, until the level
-/// changes. Answers with the experience summary as it now stands.
-///
-/// Set for this run either way; a reading the history database refused is
-/// an error status saying so ("Changed for now, but not saved"), as the
-/// settings endpoints answer, so a client can tell it from a saved one. The
-/// database is held from the change to the save, so two readings at once
-/// are saved in the order they were made.
-pub(super) async fn put_xp_bar(
-    State(s): State<AppState>,
-    Json(req): Json<XpBarRequest>,
-) -> Response {
-    if req.percent.is_some_and(|p| !(0.0..=100.0).contains(&p)) {
-        return (
-            StatusCode::BAD_REQUEST,
-            "the bar is between 0 and 100 percent",
-        )
-            .into_response();
-    }
-    // History, then the engine: nothing takes them the other way round.
-    let mut history = s.store.as_ref().map(|st| st.lock());
-    let (bar, snap) = {
-        let mut engine = s.engine.locked("engine");
-        // A reading that is not a number; JSON cannot carry one, and the
-        // range check above refuses it, so this is the engine's own word.
-        let bar = match engine.set_xp_bar(req.percent) {
-            Ok(bar) => bar,
-            Err(e) => return api_error(StatusCode::BAD_REQUEST, e.to_string()),
-        };
-        (bar, engine.snapshot(crate::SNAPSHOT_RECENT))
-    };
-    let exp = serde_json::to_value(&snap.exp).unwrap_or_default();
-    // Out at once rather than on the next log line, which in town could be
-    // minutes away.
-    *s.snapshot.writing("snapshot") = snap;
-    let _ = s.updates.send(());
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-    let saved = match history.as_mut() {
-        None => Err("no history is kept, so it lasts until norrlogd stops".to_string()),
-        Some(Ok(st)) => st.put_xp_bar(bar, now).map_err(|e| e.to_string()),
-        Some(Err(_)) => {
-            Err("the history database is unavailable after an earlier failure".to_string())
-        }
-    };
-    drop(history);
-    match saved {
-        Ok(()) => Json(exp).into_response(),
-        Err(e) => api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Changed for now, but not saved: {e}"),
-        ),
-    }
-}
-
-/// Private conversations, threaded by correspondent.
-pub(super) async fn tells(State(s): State<AppState>) -> Json<norrlog_core::tells::TellReport> {
-    let engine = s.engine.locked("engine");
-    Json(engine.tell_report())
-}
-
 /// Charm state and recent charm failures, for the resist overlay.
 pub(super) async fn charm(State(s): State<AppState>) -> Json<crate::engine::CharmReport> {
     let engine = s.engine.locked("engine");
     Json(engine.charm_report())
-}
-
-/// The AA catalogue read from `/alt list`.
-pub(super) async fn aa(State(s): State<AppState>) -> Json<norrlog_core::aa::AaReport> {
-    let engine = s.engine.locked("engine");
-    Json(engine.aa_report())
 }
 
 #[derive(Debug, Deserialize)]
@@ -244,3 +132,42 @@ pub(super) async fn classes(
 // ---------------------------------------------------------------------------
 // Typed endpoints (norrlog-api)
 // ---------------------------------------------------------------------------
+
+/// One spell, for a tooltip: which classes can cast it and at what level,
+/// from the local spell file.
+pub(super) async fn spell_lookup(
+    State(s): State<AppState>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let name = q.get("name").cloned().unwrap_or_default();
+    if name.trim().is_empty() {
+        return Json(serde_json::json!({ "name": name, "source": "unknown" })).into_response();
+    }
+
+    // What this binary knows by itself, from spells_us.txt.
+    let local = {
+        let engine = s.engine.locked("engine");
+        let db = engine.spell_db();
+        let base = norrlog_core::spell::base_spell_name(&name);
+        let mut ids = db.candidates_for_name(&name).to_vec();
+        if ids.is_empty() {
+            ids = db.candidates_for_name(base).to_vec();
+        }
+        ids.first().and_then(|&i| db.get(i)).map(|sp| {
+            serde_json::json!({
+                "id": sp.id,
+                "name": sp.name,
+                "is_charm": sp.is_charm,
+                "classes": db.class_levels_for_name(&sp.name),
+            })
+        })
+    };
+
+    let source = if local.is_some() { "local" } else { "unknown" };
+    Json(serde_json::json!({
+        "name": name,
+        "source": source,
+        "local": local,
+    }))
+    .into_response()
+}
