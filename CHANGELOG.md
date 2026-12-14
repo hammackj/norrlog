@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-13)
 
 - **Norrlog is a combat parser now.** Everything that was not about
   fighting is removed: the Loot, Experience, Tradeskills, Forage, Bestiary,
