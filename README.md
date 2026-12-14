@@ -151,15 +151,38 @@ Open **Settings** and pick your log file and your game folder. The log file is
 game with `/log on`. The game folder is what gives buff timers and class
 detection, which need the game's `spells_us.txt`.
 
-Norrlog keeps two kinds of file. What you made by hand (marks, class
-corrections, settings) is in the config directory: `~/.config/norrlog` on
-Linux (`$XDG_CONFIG_HOME`), `~/Library/Application Support/norrlog` on macOS,
-`%APPDATA%\norrlog` on Windows. What it worked out from your logs (the history
-database, `history.db`, and the checkpoints that make a restart quick) is in
-the data directory: `~/.local/share/norrlog` on Linux (`$XDG_DATA_HOME`), and
-the same place as the config on macOS and Windows. One exception: an install
-that already has `history.db` in `~/.config/norrlog`, from before the split,
-keeps everything there.
+Norrlog keeps its files in two places. The **config directory** is
+`~/.config/norrlog` on Linux (`$XDG_CONFIG_HOME`),
+`~/Library/Application Support/norrlog` on macOS and `%APPDATA%\norrlog` on
+Windows. The **data directory** is `~/.local/share/norrlog` on Linux
+(`$XDG_DATA_HOME`) and the same place as the config on macOS and Windows. An
+install that already had `history.db` in `~/.config/norrlog`, from before the
+two were split, keeps everything there. An install from before the rename
+may have `eqlparser` in place of `norrlog`; the first run moves it and leaves
+a link behind.
+
+### Backing up
+
+Most of what Norrlog stores can be rebuilt by reading your logs again, but
+not all of it. These can't, so back them up:
+
+| File | Where | What it holds |
+|---|---|---|
+| `history.db` | data directory | Every fight, plus **class levels you entered by hand and your alert rules** |
+| `buff-marks.json`, `actor-marks.json`, `actor-classes.json`, `class-modules.json` | config directory | Your corrections: buff marks, who is a mercenary or pet (and whose), classes you set, which class modules are on |
+| `alerts.json`, `state.json` | `norrlog` in the config base (`~/.config`, `~/Library/Application Support`, `%APPDATA%`) | Alert volume and mute, and the open tab and window position |
+| `eqlparser-gui/config.json` | the same config base, under `eqlparser-gui` | The app's settings: log and game folders, theme and scale, overlay options, updates |
+
+Nothing else needs backing up. In the data directory, `checkpoints` only
+makes a restart quicker and `updates` holds downloaded updates; both can be
+deleted.
+
+Copy `history.db` only while Norrlog and `norrlogd` are closed. If one is
+running, take a consistent copy with SQLite instead:
+
+```sh
+sqlite3 ~/.local/share/norrlog/history.db ".backup history-backup.db"
+```
 
 One thing uses the network, and nothing else leaves your machine: **the
 update check**, in installed copies only; see [Updates](#updates). Spell

@@ -2,14 +2,17 @@
 //!
 //! # Two kinds of file, two directories
 //!
-//! `history.db` is derived: every row in it can be rebuilt by re-reading the
-//! logs, and deleting it costs time rather than information. The JSON files
-//! beside it are not — `buff-marks.json` and `actor-classes.json` hold
-//! corrections nothing can regenerate. Filing both under "config" meant
-//! clearing a cache and losing a correction were the same gesture.
+//! Most of `history.db` is derived: fights can be rebuilt by reading the
+//! logs again. The JSON files are not: `buff-marks.json` and
+//! `actor-classes.json` hold corrections that nothing can regenerate. When
+//! both were filed under "config", clearing a cache and losing a correction
+//! were the same action.
 //!
 //! So derived data goes to the platform's data directory and the hand-made
-//! files to its config directory.
+//! files go to its config directory. The exception is `history.db` itself.
+//! It also holds class levels entered by hand (`class_levels`) and the alert
+//! rules (`alerts`), so it is not safe to delete and has to be backed up.
+//! The README's "Backing up" section lists every file.
 //!
 //! # Never a relative path
 //!
