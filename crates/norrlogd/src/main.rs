@@ -116,7 +116,10 @@ ENDPOINTS:
     /api/panels        Panels other apps put up for the overlay
     /overlay           The overlay (add to OBS as a Browser Source)
     /api/snapshot      Current state
-    /api/encounters    Historical encounters (filter, search, paginate)
+    /api/encounters    The followed log's encounters (filter, search, paginate)
+    /api/encounters/stored
+                       Every stored encounter for this character, from every
+                       log read so far
     /api/search        Lines in the log matching ?q= (regex=1, case=1, log=)
     /ws                Live snapshot stream
 ";

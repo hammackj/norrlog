@@ -99,8 +99,8 @@ impl Store {
         Ok(rows)
     }
 
-    /// Encounters whose title matches, for tests. The server searches
-    /// through its own paginated query rather than this.
+    /// Encounters whose title matches, for tests. The server lists stored
+    /// fights through [`Store::stored_encounters`].
     #[cfg(test)]
     pub fn encounters_named(&self, like: &str) -> Result<Vec<StoredEncounter>> {
         let mut stmt = self.conn.prepare(
@@ -128,6 +128,50 @@ impl Store {
                     })
                 },
             )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Every fight on file for this character, newest first, each with the
+    /// logs that hold it. A log is named as its claim was written: a path,
+    /// or empty for a fight stored before claims were kept, which is left
+    /// out. Fights are unique per start and title, so a fight two logs hold
+    /// is one row with two sources.
+    pub fn stored_encounters(&self) -> Result<Vec<(StoredEncounter, Vec<String>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT e.start, e.end, e.title, e.zone, e.duration, e.your_damage, e.your_dps,
+                    e.total_damage, e.kills, e.deaths, e.build, e.difficulty,
+                    (SELECT group_concat(s.source, char(10)) FROM encounter_sources s
+                      WHERE s.character = e.character AND s.server = e.server
+                        AND s.start = e.start AND s.title = e.title AND s.source != '')
+             FROM encounters e WHERE e.character = ?1 AND e.server = ?2
+             ORDER BY e.start DESC, e.title ASC",
+        )?;
+        let rows = stmt
+            .query_map(params![self.character, self.server], |r| {
+                let sources: Option<String> = r.get(12)?;
+                let mut sources: Vec<String> = sources
+                    .map(|s| s.split('\n').map(str::to_string).collect())
+                    .unwrap_or_default();
+                sources.sort();
+                Ok((
+                    StoredEncounter {
+                        start: r.get(0)?,
+                        end: r.get(1)?,
+                        title: r.get(2)?,
+                        zone: r.get(3)?,
+                        duration: r.get(4)?,
+                        your_damage: r.get::<_, i64>(5)? as u64,
+                        your_dps: r.get(6)?,
+                        total_damage: r.get::<_, i64>(7)? as u64,
+                        kills: r.get(8)?,
+                        deaths: r.get(9)?,
+                        build: r.get(10)?,
+                        difficulty: r.get(11)?,
+                    },
+                    sources,
+                ))
+            })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }

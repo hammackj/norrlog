@@ -13,9 +13,11 @@ mod pages;
 
 mod panels;
 mod sockets;
+mod stored;
 
 use self::{
     alerts::*, character::*, fights::*, logs::*, marks::*, pages::*, panels::*, sockets::*,
+    stored::*,
 };
 
 use crate::engine::{Engine, Snapshot};
@@ -75,6 +77,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/encounters", get(encounters))
         .route("/api/encounters/session", get(session_detail))
+        .route("/api/encounters/stored", get(stored_encounters))
         .route("/api/encounters/{id}", get(encounter_detail))
         .route("/api/mobs", get(mobs))
         .route("/api/classes", get(classes))
@@ -477,5 +480,7 @@ type QueryMap = HashMap<String, String>;
 
 #[cfg(test)]
 mod fights_tests;
+#[cfg(test)]
+mod stored_tests;
 #[cfg(test)]
 pub(crate) mod tests;

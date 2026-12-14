@@ -521,3 +521,41 @@ fn an_interrupted_identity_upgrade_finishes_on_the_next_open() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Stored fights list newest first, one row per fight however many logs
+/// hold it, with those logs named and nobody else's fights included.
+#[test]
+fn stored_fights_list_once_each_with_their_logs() {
+    let mut s = Store::in_memory().unwrap();
+    let me = s.character.clone();
+    s.character = "Someone".into();
+    s.put_encounters("eqlog_Someone_test.txt", &[a_fight(150, "their fight")])
+        .unwrap();
+    s.character = me;
+    s.put_encounters(
+        "old.txt",
+        &[a_fight(100, "a goblin"), a_fight(200, "a bat")],
+    )
+    .unwrap();
+    s.put_encounters("new.txt", &[a_fight(200, "a bat"), a_fight(300, "a rat")])
+        .unwrap();
+
+    let got: Vec<_> = s
+        .stored_encounters()
+        .unwrap()
+        .into_iter()
+        .map(|(e, src)| (e.start, e.title, src))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (300, "a rat".to_string(), vec!["new.txt".to_string()]),
+            (
+                200,
+                "a bat".to_string(),
+                vec!["new.txt".to_string(), "old.txt".to_string()]
+            ),
+            (100, "a goblin".to_string(), vec!["old.txt".to_string()]),
+        ]
+    );
+}

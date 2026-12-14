@@ -80,7 +80,8 @@ silent no matter what is in the log.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/snapshot` | Current state: encounter, meter, buffs, classes, totals |
-| `GET /api/encounters` | History — `?search=`, `?zone=`, `?since=`, `?until=`, `?min_duration=`, `?limit=`, `?offset=` |
+| `GET /api/encounters` | The followed log's fights: `?search=`, `?zone=`, `?since=`, `?until=`, `?min_duration=`, `?build=`, `?difficulty=`, `?limit=`, `?offset=` |
+| `GET /api/encounters/stored` | Every fight history.db keeps for the followed character, from every log read so far, with the same filters. Each row lists the logs that hold it (`sources`). `id` is set only when the followed log holds the fight; detail for any other fight needs its log followed again |
 | `GET /api/encounters/:id` | Full breakdown for one fight |
 | `GET /api/hello` | Who this daemon is, what it follows, and its API version |
 | `WS /api/events` | Typed live events: zoning |
