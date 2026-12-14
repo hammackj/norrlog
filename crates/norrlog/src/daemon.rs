@@ -291,8 +291,32 @@ async fn run(mut setup: Setup, tx: Outbox, ctl: async_channel::Receiver<Setup>) 
                 }
             }
         };
-        if let Some(next) = next {
-            stop(setup.port).await;
+        if let Some(mut next) = next {
+            // Until the old daemon is gone, attaching would find it and
+            // carry on as if the restart had happened. Say so, and try again,
+            // unless the setup moves to another port, where the old daemon
+            // is not in the way.
+            while let Err(why) = stop(setup.port).await {
+                eprintln!("[norrlog] {why}");
+                if next.port != setup.port {
+                    break;
+                }
+                if tx
+                    .send(Wire::Life(
+                        Msg::Lost(format!("the daemon was not restarted: {why}")),
+                        Generation::Clear,
+                    ))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+                retry = (retry + 1).min(10);
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_millis((500 * retry).min(5000))) => {}
+                    Ok(newer) = ctl.recv() => next = newer,
+                }
+            }
             setup = next;
             retry = 0;
         }
@@ -394,16 +418,28 @@ fn names_a_log(args: &[OsString]) -> bool {
     args.iter().any(|a| a == "--log" || a == "--logs-dir")
 }
 
-/// Stop the daemon on `port`, if one answers, and wait up to five seconds
-/// for the port to come free. Whoever started it: every app attached to it
-/// reconnects to the new one.
+/// How long a stop may take, all told: the first probe, the signal and
+/// every probe after it.
+const STOP_WAIT: Duration = Duration::from_secs(5);
+
 /// Stop the daemon on `port`, for an update about to start its own.
 pub async fn stop_port(port: u16) {
-    stop(port).await
+    if let Err(why) = stop(port).await {
+        eprintln!("[norrlog] {why}");
+    }
 }
 
-async fn stop(port: u16) {
-    let pid = match Client::attach(port).await {
+/// Stop the daemon on `port`, if one answers, and wait for the port to come
+/// free, within [`STOP_WAIT`]. Whoever started it: every app attached to it
+/// reconnects to the new one. An error says why it may still be running.
+async fn stop(port: u16) -> Result<(), String> {
+    let deadline = tokio::time::Instant::now() + STOP_WAIT;
+    // A daemon that accepts and never answers would hold each probe for
+    // the hello's own deadline; this one bounds them all.
+    let first = tokio::time::timeout_at(deadline, Client::attach(port))
+        .await
+        .unwrap_or(Err(Error::Busy { port }));
+    let pid = match first {
         Ok(old) => old.hello().pid,
         // Still on its initial parse, and not answering until it is done:
         // waiting for it would follow the old log for minutes, then attach
@@ -412,23 +448,38 @@ async fn stop(port: u16) {
         Err(Error::Busy { .. }) => match norrlog_api::pidfile::holder(port) {
             Some(pid) => pid,
             None => {
-                eprintln!("[norrlog] the daemon on port {port} is busy and its pid is not known");
-                return;
+                return Err(format!(
+                    "the daemon on port {port} is busy and its pid is not known"
+                ));
             }
         },
-        Err(_) => return,
+        Err(_) => return Ok(()),
     };
-    terminate(pid).await;
-    for _ in 0..50 {
-        if matches!(Client::attach(port).await, Err(Error::Unreachable { .. })) {
-            return;
+    terminate(pid).await?;
+    gone(port, deadline).await
+}
+
+/// Wait until nothing listens on `port`, or `deadline`. Each probe is cut
+/// short at the deadline, so a listener that never answers cannot stretch it.
+async fn gone(port: u16, deadline: tokio::time::Instant) -> Result<(), String> {
+    loop {
+        let probe = tokio::time::timeout_at(deadline, Client::attach(port)).await;
+        if matches!(probe, Ok(Err(Error::Unreachable { .. }))) {
+            return Ok(());
+        }
+        if tokio::time::Instant::now() + Duration::from_millis(100) >= deadline {
+            return Err(format!(
+                "the daemon on port {port} did not stop within {} seconds",
+                STOP_WAIT.as_secs()
+            ));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    eprintln!("[norrlog] the daemon on port {port} did not stop within five seconds");
 }
 
-async fn terminate(pid: u32) {
+/// Signal `pid` to stop. A signal that could not be sent, or that the
+/// system refused (no such process, not ours), is an error.
+async fn terminate(pid: u32) -> Result<(), String> {
     #[cfg(unix)]
     let mut cmd = {
         let mut c = tokio::process::Command::new("kill");
@@ -446,8 +497,18 @@ async fn terminate(pid: u32) {
         c.creation_flags(0x0800_0000);
         c
     };
-    if let Err(e) = cmd.stdin(std::process::Stdio::null()).status().await {
-        eprintln!("[norrlog] could not stop pid {pid}: {e}");
+    match cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .await
+    {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!(
+            "could not stop pid {pid}: the signal was refused ({s})"
+        )),
+        Err(e) => Err(format!("could not stop pid {pid}: {e}")),
     }
 }
 
@@ -572,5 +633,49 @@ mod first_run_tests {
         assert!(names_a_log(&log));
         let dir = vec![OsString::from("--logs-dir"), OsString::from("/g/Logs")];
         assert!(names_a_log(&dir));
+    }
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    /// A listener that accepts and never answers is a stalled daemon: the
+    /// wait for it to go is one deadline, not a full hello per probe.
+    #[test]
+    fn a_silent_listener_is_waited_for_once() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        rt.block_on(async {
+            let began = std::time::Instant::now();
+            let deadline = tokio::time::Instant::now() + Duration::from_millis(400);
+            let got = gone(port, deadline).await;
+            assert!(got.is_err(), "it is still listening");
+            assert!(
+                began.elapsed() < Duration::from_secs(2),
+                "waited {:?}",
+                began.elapsed()
+            );
+            drop(l);
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+            assert!(gone(port, deadline).await.is_ok(), "and gone once closed");
+        });
+    }
+
+    /// A signal the system refuses is reported, not taken as a stop.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_signal_is_an_error() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        // Above any pid the kernel hands out (pid_max is at most 2^22).
+        let got = rt.block_on(terminate(u32::MAX >> 1));
+        assert!(got.is_err(), "{got:?}");
     }
 }

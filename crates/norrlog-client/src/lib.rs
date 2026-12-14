@@ -184,8 +184,9 @@ pub struct Spawn {
     pub env: Vec<(OsString, OsString)>,
     /// How long the daemon outlives its last client.
     pub idle_exit: Duration,
-    /// How long to wait for a started daemon to answer. A daemon saying how
-    /// far its initial parse has got is answering: the wait starts again.
+    /// How long to wait for a started daemon to answer. A daemon saying its
+    /// initial parse has got further is answering: the wait starts again.
+    /// One that repeats the same progress is not.
     pub wait: Duration,
     /// Return [`Error::Parsing`] as soon as the started daemon reports its
     /// parse, rather than waiting it out, for a caller that shows progress.
@@ -273,7 +274,7 @@ impl Client {
         cmd.creation_flags(0x0800_0000 | 0x0000_0200);
         let mut child = cmd.spawn().map_err(Error::Spawn)?;
 
-        let mut started = Instant::now();
+        let mut stall = Stall::new(spawn.wait);
         let mut lost_race = false;
         loop {
             match hello_at(&http, port).await {
@@ -290,8 +291,9 @@ impl Client {
                     });
                 }
                 Err(e @ Error::Parsing { .. }) if spawn.report_parsing => return Err(e),
-                // Getting on with it, however long the log.
-                Err(Error::Parsing { .. }) => started = Instant::now(),
+                // Getting on with it, however long the log, so long as it
+                // is getting further.
+                Err(Error::Parsing { progress, .. }) => stall.heard(progress.read),
                 // Busy is the daemon just started, on its initial parse.
                 Err(Error::Unreachable { .. } | Error::Busy { .. }) => {}
                 Err(e) => return Err(e),
@@ -310,7 +312,7 @@ impl Client {
                     }
                 }
             }
-            if started.elapsed() >= spawn.wait {
+            if stall.expired() {
                 return Err(Error::Timeout {
                     port,
                     waited: spawn.wait,
@@ -323,8 +325,7 @@ impl Client {
     /// Wait for the daemon on `port` to finish its first parse and attach.
     /// `wait` is how long it may go without saying it has got further.
     async fn await_parse(http: reqwest::Client, port: u16, wait: Duration) -> Result<Client> {
-        let mut last = None;
-        let mut since = Instant::now();
+        let mut stall = Stall::new(wait);
         loop {
             match hello_at(&http, port).await {
                 Ok(hello) => {
@@ -336,16 +337,11 @@ impl Client {
                         started: false,
                     });
                 }
-                Err(Error::Parsing { progress, .. }) => {
-                    if last != Some(progress.read) {
-                        last = Some(progress.read);
-                        since = Instant::now();
-                    }
-                }
+                Err(Error::Parsing { progress, .. }) => stall.heard(progress.read),
                 Err(Error::Busy { .. }) => {}
                 Err(e) => return Err(e),
             }
-            if since.elapsed() >= wait {
+            if stall.expired() {
                 return Err(Error::Timeout { port, waited: wait });
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -579,6 +575,37 @@ impl Client {
     }
 }
 
+/// How long a daemon has gone without getting further with its initial
+/// parse. Shared by both waits, so a daemon that keeps answering with the
+/// same progress runs out of time however it was found.
+struct Stall {
+    last: Option<u64>,
+    since: Instant,
+    wait: Duration,
+}
+
+impl Stall {
+    fn new(wait: Duration) -> Self {
+        Stall {
+            last: None,
+            since: Instant::now(),
+            wait,
+        }
+    }
+
+    /// The daemon said it has read this far.
+    fn heard(&mut self, read: u64) {
+        if self.last != Some(read) {
+            self.last = Some(read);
+            self.since = Instant::now();
+        }
+    }
+
+    fn expired(&self) -> bool {
+        self.since.elapsed() >= self.wait
+    }
+}
+
 fn http() -> Result<reqwest::Client> {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(2))
@@ -749,6 +776,77 @@ mod tests {
                 )
             }
             other => panic!("{other:?}"),
+        }
+    }
+
+    /// Answer every hello on `l` with the same parse progress, for as long
+    /// as the test runs.
+    fn parse_forever(l: std::net::TcpListener, read: u64) {
+        use std::io::{Read, Write};
+        let mut h = hello(API_VERSION);
+        h.parsing = Some(norrlog_api::ParseProgress {
+            read,
+            total: read * 2,
+        });
+        let body = serde_json::to_string(&h).unwrap();
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let Ok(mut c) = c else { return };
+                let mut buf = [0u8; 1024];
+                let _ = c.set_read_timeout(Some(Duration::from_millis(200)));
+                if c.read(&mut buf).unwrap_or(0) == 0 {
+                    continue;
+                }
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+    }
+
+    /// A daemon this started that keeps answering with the same progress is
+    /// stalled, not getting on with it: the wait runs out, as it does for a
+    /// daemon found mid-parse.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_started_daemon_repeating_its_progress_runs_out_of_time() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("norrlog-stall-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Stands in for norrlogd: it ignores its arguments and binds nothing;
+        // the listener below answers for it.
+        let program = dir.join("fake-norrlogd");
+        std::fs::write(&program, "#!/bin/sh\nexec sleep 3\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let port = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let mut spawn = Spawn::new(&program);
+        spawn.wait = Duration::from_millis(800);
+        let attach = Client::attach_or_spawn(port, &spawn);
+        let serve = async {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            parse_forever(
+                std::net::TcpListener::bind(("127.0.0.1", port)).unwrap(),
+                1 << 20,
+            );
+            std::future::pending::<()>().await
+        };
+        let got = tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::select! {
+                got = attach => got,
+                _ = serve => unreachable!(),
+            }
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&dir);
+        match got {
+            Ok(Err(Error::Timeout { port: p, .. })) => assert_eq!(p, port),
+            other => panic!("still waiting, or not a timeout: {other:?}"),
         }
     }
 
