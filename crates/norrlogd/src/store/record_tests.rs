@@ -213,15 +213,12 @@ fn players_read_back_at_their_highest_level() {
 }
 
 /// A skill only goes up: a lower reading from another log does not lower
-/// it, and the carto zones and considers come back too.
+/// it, and the considers come back too.
 #[test]
-fn skills_markers_and_considers_read_back() {
+fn skills_and_considers_read_back() {
     let mut st = Store::in_memory().unwrap();
     let log = "\
 [Tue Jul 28 15:03:10 2026] You have entered Rivervale.
-[Tue Jul 28 15:03:11 2026] You say, '--EQLCartographer--Ranger Guildmaster'
-[Tue Jul 28 15:03:12 2026] You say, 'Hail, Megosh Thistlethorn'
-[Tue Jul 28 15:03:13 2026] Your Location is -27.08, -440.14, -11.75
 [Tue Jul 28 15:03:14 2026] Megosh Thistlethorn glowers at you dubiously -- what would you like your tombstone to say? (Lvl: 70)
 [Tue Jul 28 15:03:15 2026] [50 WAR/DRU/BRD] Tharn (Ogre) ZONE: Rivervale (rivervale)
 [Tue Jul 28 15:03:16 2026] You have become better at Baking! (42)
@@ -251,10 +248,6 @@ fn skills_markers_and_considers_read_back() {
         "the lower reading does not lower it"
     );
     assert_eq!(skill("Fishing"), Some(12));
-    assert_eq!(r.carto.zones.len(), 1);
-    assert_eq!(r.carto.zones[0].zone_short, "rivervale");
-    assert_eq!(r.carto.markers.len(), 1);
-    assert_eq!(r.carto.markers[0].name, "Megosh Thistlethorn");
     let megosh = r
         .consider
         .considers

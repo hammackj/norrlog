@@ -9,7 +9,7 @@
 //!
 //! Each test runs its own daemon on a free port with `HOME` and the XDG
 //! directories pointed into a scratch folder, so nothing here reads or writes
-//! anybody's history, item ids or screenshots.
+//! anybody's history or screenshots.
 
 use futures_util::StreamExt;
 use norrlog_client::{api::Event, Client, Spawn};

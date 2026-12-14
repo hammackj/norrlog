@@ -17,6 +17,12 @@
   and its in-app pages are unchanged.
 - **Packet capture has left Norrlog** for a project of its own; the last
   build hooks for it are removed.
+- **Item ids are no longer kept.** The item-id record (`item-ids.json`,
+  swept from inventory dumps and loot filters) is gone, and
+  `--adopt-item-ids` now stops with an error. The bags and achievements
+  pages still read the inventory dumps as they are on disk.
+- **Say-markers are no longer read.** `--EQLCartographer--` and
+  `-- EQLDB --` blocks are ignored and no longer written to the history.
 - **Alerts on the overlay can be switched off from Settings.** A new
   "Alerts and their timers" tickbox on each overlay card hides the banners
   and countdowns alerts draw above the panels; the alerts still sound.

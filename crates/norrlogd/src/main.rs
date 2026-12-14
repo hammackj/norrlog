@@ -16,7 +16,6 @@
 mod catchup;
 mod checkpoint;
 mod dumps;
-mod files;
 use norrlog_engine as engine;
 mod locks;
 mod logring;
@@ -31,7 +30,6 @@ mod tail;
 mod tray;
 mod update;
 
-use anyhow::Context;
 use engine::Engine;
 use locks::{Guarded, Shared};
 use norrlog_core::game::Game;
@@ -68,8 +66,6 @@ struct Config {
     shots: Option<PathBuf>,
     /// No tray icon: headless use, tests, a second daemon.
     no_tray: bool,
-    /// A previously accumulated item-id record to take on, once.
-    adopt_item_ids: Option<PathBuf>,
 }
 
 /// Parse a load window: `2h`, `4h`, `8h`, `1d`, `2d`, `all`. Shared with
@@ -109,14 +105,6 @@ OPTIONS:
                        and --backlog are accepted and ignored.
     --no-tray          No tray icon (Linux). There is none anyway without a
                        D-Bus session; the daemon never needs one.
-    --adopt-item-ids <file>
-                       Fold a previously accumulated item-id record into this
-                       machine's, sweep the game folder once, and exit without
-                       following anything. For the record the Python capture
-                       tree kept: its ids include items whose dumps have since
-                       been overwritten, which no rescan can recover. Ids
-                       already known are left alone, so running it twice
-                       changes nothing.
     --idle-exit <secs> Exit once no client has held a socket open and nothing
                        has been asked of the daemon for <secs> seconds. For a
                        daemon shared by several apps: whichever starts it, it
@@ -191,7 +179,6 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
         idle_exit: None,
         shots: None,
         no_tray: false,
-        adopt_item_ids: None,
     };
     let mut args = args;
     while let Some(a) = args.next() {
@@ -235,13 +222,16 @@ fn parse_args_from(args: impl Iterator<Item = String>) -> Result<Config, String>
             "--no-archive" | "--archive-dry-run" | "--backlog" => {
                 eprintln!("[norrlogd] {a} is ignored: Norrlog does not read or file screenshots");
             }
+            "--adopt-item-ids" => {
+                eprintln!("[norrlogd] --adopt-item-ids is gone: Norrlog no longer keeps item ids");
+                std::process::exit(2);
+            }
             "--send" | "--bundle-out" | "--contributor" | "--record-out" => {
                 eprintln!("[norrlogd] {a} is gone: Norrlog no longer builds bundles or records");
                 std::process::exit(2);
             }
             "--shots" => cfg.shots = Some(value(&mut args, &a)?.into()),
             "--no-tray" => cfg.no_tray = true,
-            "--adopt-item-ids" => cfg.adopt_item_ids = Some(value(&mut args, &a)?.into()),
             "--idle-exit" => {
                 let raw = value(&mut args, &a)?;
                 cfg.idle_exit =
@@ -321,14 +311,6 @@ fn close_inherited_fds() {
 }
 
 async fn run(cfg: Config) -> anyhow::Result<()> {
-    // The migration, and nothing else. It needs no log, no history database
-    // and no port — and a second daemon opening the history database beside
-    // the one the desktop app is running is a worse thing to ask of somebody
-    // than a flag that does one job and stops.
-    if let Some(legacy) = cfg.adopt_item_ids.clone() {
-        return adopt_item_ids_once(&cfg, &legacy);
-    }
-
     let log_path = resolve_log(&cfg)?;
 
     // The port, before anything slow. The initial parse takes the better part
@@ -370,7 +352,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     // Before the engine reads them; see `checkpoint::Loaded::take`.
     let loaded = checkpoint::Loaded::take(cfg.game_dir.as_deref(), &books);
 
-    let ids = open_item_ids(&cfg, game);
+    let dumps = dumps::Dumps::new(cfg.game_dir.as_deref());
 
     let spell_db = Engine::load_spell_db(cfg.game_dir.as_deref());
     let engine =
@@ -390,8 +372,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let (updates, _) = broadcast::channel(64);
     let (events, _) = broadcast::channel::<norrlog_api::Event>(256);
 
-    if let Some(ids) = &ids {
-        spawn_id_sweep(Arc::clone(ids), events.clone());
+    if let Some(d) = &dumps {
+        spawn_bags_watch(d.clone(), events.clone());
     }
     start_catchup(&cfg, &log_path, game);
 
@@ -471,7 +453,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         updates,
         events,
         store: history,
-        ids: ids.clone(),
+        dumps: dumps.clone(),
         panels: Default::default(),
     };
 
@@ -532,30 +514,6 @@ fn decide_game(cfg: &Config, log_path: &Path) -> Game {
     );
 
     game
-}
-
-/// The item-id record, swept once now, or `None` without a config directory.
-fn open_item_ids(cfg: &Config, game: Game) -> Option<Arc<Mutex<dumps::Ids>>> {
-    // Item ids, out of the client's own inventory dumps and loot filters.
-    //
-    // Before the daemon reads a line: the fold is fast, and a record that only
-    // updates once somebody plays is a record that is stale exactly when
-    // somebody is looking at it after a session.
-    let ids = dumps::Ids::open(cfg.game_dir.as_deref(), game).map(|mut ids| {
-        let sweep = ids.sweep(&dumps::today());
-        report_sweep(&sweep, ids.registry().items.len(), ids.path());
-        Arc::new(Mutex::new(ids))
-    });
-    if ids.is_none() {
-        eprintln!("[norrlogd] item ids: not recorded — no config directory to keep the record in");
-    } else if cfg.game_dir.is_none() {
-        eprintln!(
-            "[norrlogd] item ids: nothing to read — pass --game-dir to find the client's \
-             inventory dumps and loot filters"
-        );
-    }
-
-    ids
 }
 
 /// This character's history database, or `None` (said why) to run without
@@ -747,71 +705,6 @@ fn start_catchup(cfg: &Config, log_path: &Path, game: Game) {
     }
 }
 
-fn adopt_item_ids_once(cfg: &Config, legacy: &Path) -> anyhow::Result<()> {
-    let game = cfg.game.unwrap_or_else(|| {
-        Game::detect(
-            [cfg.game_dir.as_deref(), cfg.log.as_deref()]
-                .into_iter()
-                .flatten(),
-        )
-    });
-    let Some(mut ids) = dumps::Ids::open(cfg.game_dir.as_deref(), game) else {
-        anyhow::bail!(
-            "no config directory to keep an item-id record in; set HOME or XDG_CONFIG_HOME"
-        );
-    };
-    let (taken, corrected) = ids
-        .adopt(legacy)
-        .with_context(|| format!("adopting {}", legacy.display()))?;
-    eprintln!(
-        "[norrlogd] item ids: adopted {taken} id(s) from {} — {corrected} of them had grades \
-         a loot filter saw on a corpse filed as grades somebody held, and now say seen",
-        legacy.display()
-    );
-    if cfg.game_dir.is_none() {
-        eprintln!(
-            "[norrlogd] item ids: nothing swept — pass --game-dir to fold the client's \
-             current dumps and loot filters on top"
-        );
-    }
-    let sweep = ids.sweep(&dumps::today());
-    report_sweep(&sweep, ids.registry().items.len(), ids.path());
-    Ok(())
-}
-
-/// Say what a sweep of the game folder found.
-///
-/// Always, including when it found nothing new: a fold that quietly does
-/// nothing and a fold that is not running look identical from outside, and
-/// this record is one nobody checks until an id is missing from it.
-fn report_sweep(sweep: &dumps::Sweep, held: usize, path: &Path) {
-    if sweep.changed_anything() {
-        eprintln!(
-            "[norrlogd] item ids: folded {} — {} new, {} updated, {held} on file in {}",
-            sweep.folded.join(", "),
-            sweep.added,
-            sweep.updated,
-            path.display()
-        );
-    } else {
-        eprintln!(
-            "[norrlogd] item ids: {held} on file, {} source(s) already folded",
-            sweep.looked_at
-        );
-    }
-    for note in &sweep.notes {
-        eprintln!("[norrlogd] item ids: {note}");
-    }
-    for bad in &sweep.failures {
-        eprintln!("[norrlogd] item ids: {bad}");
-    }
-}
-
-/// Re-examine the game folder while the daemon runs.
-///
-/// A player types `/outputfile inventory` mid-session and expects the record
-/// to know about it without restarting anything. Quiet unless something was
-/// actually folded — see `report_sweep` for why the startup pass is not.
 /// Catch the logs the daemon is not following up, on a timer.
 ///
 /// See [`crate::catchup`] for why this is a sweep rather than a tailer per
@@ -863,17 +756,30 @@ fn spawn_log_catchup(
     });
 }
 
-fn spawn_id_sweep(ids: Arc<Mutex<dumps::Ids>>, events: broadcast::Sender<norrlog_api::Event>) {
+/// Tell the app when an inventory dump changes, so the bags page refreshes.
+///
+/// A player types `/outputfile inventory` mid-session and expects the bags
+/// to show it without restarting anything. The dumps' names and write times
+/// are compared once a minute; any difference is one `BagsChanged`.
+fn spawn_bags_watch(dumps: dumps::Dumps, events: broadcast::Sender<norrlog_api::Event>) {
+    let stamp = move || -> Vec<(PathBuf, Option<std::time::SystemTime>)> {
+        dumps
+            .inventories()
+            .into_iter()
+            .map(|p| {
+                let t = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+                (p, t)
+            })
+            .collect()
+    };
     tokio::spawn(async move {
+        let mut last = stamp();
         loop {
-            tokio::time::sleep(dumps::SWEEP_INTERVAL).await;
-            let mut guard = ids.locked("item ids");
-            let sweep = guard.sweep(&dumps::today());
-            if sweep.changed_anything() || !sweep.failures.is_empty() {
-                report_sweep(&sweep, guard.registry().items.len(), guard.path());
-            }
-            if sweep.changed_anything() {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let now = stamp();
+            if now != last {
                 let _ = events.send(norrlog_api::Event::BagsChanged);
+                last = now;
             }
         }
     });
@@ -1715,7 +1621,6 @@ mod tests {
             idle_exit: None,
             shots: None,
             no_tray: false,
-            adopt_item_ids: None,
         };
         assert_eq!(
             resolve_log(&cfg).unwrap(),
@@ -1735,7 +1640,6 @@ mod tests {
             idle_exit: None,
             shots: None,
             no_tray: false,
-            adopt_item_ids: None,
         };
         assert!(resolve_log(&cfg).is_err());
     }

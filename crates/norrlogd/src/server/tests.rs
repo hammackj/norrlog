@@ -244,7 +244,7 @@ pub(super) fn state_with(lines: &[&str]) -> AppState {
         engine: Arc::new(Mutex::new(engine)),
         snapshot: Arc::new(RwLock::new(snap)),
         updates: tx,
-        ids: None,
+        dumps: None,
         panels: Default::default(),
     }
 }
@@ -1027,19 +1027,9 @@ pub(super) fn store_in(
     ))
 }
 
-/// An item-id record kept in `dir`, reading the dumps in `game_dir`.
-pub(super) fn ids_in(
-    dir: &std::path::Path,
-    game_dir: &std::path::Path,
-) -> Arc<Mutex<crate::dumps::Ids>> {
-    Arc::new(Mutex::new(
-        crate::dumps::Ids::open_for_tests(
-            dir.join("item-ids.json"),
-            Some(game_dir),
-            norrlog_core::game::Game::EverQuestLegends,
-        )
-        .expect("a fresh record opens"),
-    ))
+/// The inventory dumps in `game_dir`.
+pub(super) fn dumps_in(game_dir: &std::path::Path) -> crate::dumps::Dumps {
+    crate::dumps::Dumps::new(Some(game_dir)).expect("a game folder")
 }
 
 /// A response's status and its body as JSON (`Null` when it is not JSON).

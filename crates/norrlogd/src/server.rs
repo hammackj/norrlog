@@ -54,9 +54,8 @@ pub struct AppState {
     pub updates: broadcast::Sender<()>,
     /// Things that happened, as they happen: `/api/events`.
     pub events: broadcast::Sender<norrlog_api::Event>,
-    /// The accumulated item-id record. Absent when there is nowhere to keep
-    /// it; present but empty when there is no game folder to read.
-    pub ids: Option<Arc<Mutex<crate::dumps::Ids>>>,
+    /// Where the client's inventory dumps are. Absent without a game folder.
+    pub dumps: Option<crate::dumps::Dumps>,
     /// Panels other apps have put up for the overlay: id -> (panel, put at,
     /// expires at). See [`norrlog_api::Panel`].
     pub panels: Arc<Mutex<Panels>>,

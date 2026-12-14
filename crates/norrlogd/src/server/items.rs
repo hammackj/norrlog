@@ -30,21 +30,16 @@ use super::*;
 /// offered things sitting in Mirela's bags 44 hours ago --- not
 /// a prompt but a trip to the bank and a character select.
 ///
-/// Read from the files rather than the id record, which remembers every id
-/// ever seen. Sorted newest first.
-pub(super) fn my_dumps(state: &AppState, ids: &Arc<Mutex<crate::dumps::Ids>>) -> MyDumps {
+/// Sorted newest first.
+pub(super) fn my_dumps(state: &AppState, dumps: &crate::dumps::Dumps) -> MyDumps {
     let me: Option<(String, String)> = state.store.as_ref().and_then(|st| {
         let st = st.lock().ok()?;
         let (c, sv) = st.identity();
         (!c.is_empty() && !sv.is_empty()).then(|| (c.to_string(), sv.to_string()))
     });
-    let guard = ids.locked("item ids");
     let mut read = Vec::new();
     let mut seen = Vec::new();
-    for (path, kind) in guard.sources() {
-        if kind != norrlog_core::itemids::Source::Inventory {
-            continue;
-        }
+    for path in dumps.inventories() {
         let file = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -76,7 +71,7 @@ pub(super) fn bag_items(dumps: &[(String, String)]) -> Vec<norrlog_api::BagItem>
     let mut out: std::collections::BTreeMap<String, (String, std::collections::BTreeSet<u32>)> =
         Default::default();
     for (_, text) in dumps {
-        let Ok(rows) = norrlog_core::itemids::read_inventory(text) else {
+        let Ok(rows) = norrlog_core::inventory::read_inventory(text) else {
             continue;
         };
         for r in rows {
@@ -113,7 +108,7 @@ pub(super) fn bag_items(dumps: &[(String, String)]) -> Vec<norrlog_api::BagItem>
 /// outside, so an unknown on either side lets the file through and the answer
 /// says which case it is in.
 pub(super) fn mine(file: &str, me: Option<&(String, String)>) -> bool {
-    let (Some(me), Some(whose)) = (me, norrlog_core::itemids::who(file)) else {
+    let (Some(me), Some(whose)) = (me, norrlog_core::inventory::who(file)) else {
         return true;
     };
     &whose == me
@@ -293,9 +288,9 @@ pub(super) async fn spell_lookup(
 
 pub(super) fn achievements_dump_file(
     s: &AppState,
-    ids: &Arc<Mutex<crate::dumps::Ids>>,
+    dumps: &crate::dumps::Dumps,
 ) -> Option<std::path::PathBuf> {
-    my_dump_prefixes(s, ids)
+    my_dump_prefixes(s, dumps)
         .into_iter()
         .map(|(dir, prefix)| dir.join(format!("{prefix}-Achievements.txt")))
         .find(|p| p.is_file())
@@ -305,11 +300,7 @@ pub(super) fn achievements_dump_file(
 pub(super) async fn achievements(
     State(s): State<AppState>,
 ) -> Json<norrlog_api::AchievementsReply> {
-    let Some(file) = s
-        .ids
-        .as_ref()
-        .and_then(|ids| achievements_dump_file(&s, ids))
-    else {
+    let Some(file) = s.dumps.as_ref().and_then(|d| achievements_dump_file(&s, d)) else {
         return Json(Default::default());
     };
     let Ok(text) = std::fs::read_to_string(&file) else {
@@ -357,15 +348,9 @@ pub(super) async fn achievements(
 /// their sibling dumps (recipes, achievements) are named with.
 pub(super) fn my_dump_prefixes(
     s: &AppState,
-    ids: &Arc<Mutex<crate::dumps::Ids>>,
+    dumps: &crate::dumps::Dumps,
 ) -> Vec<(std::path::PathBuf, String)> {
-    let dumps: Vec<std::path::PathBuf> = ids
-        .locked("item ids")
-        .sources()
-        .into_iter()
-        .filter(|(_, kind)| *kind == norrlog_core::itemids::Source::Inventory)
-        .map(|(p, _)| p)
-        .collect();
+    let dumps = dumps.inventories();
     let me: Option<(String, String)> = s.store.as_ref().and_then(|st| {
         let st = st.lock().ok()?;
         let (c, sv) = st.identity();
@@ -416,13 +401,12 @@ pub(super) async fn api_pickups(
 
 /// `GET /api/bags`: what the followed character's inventory dumps hold.
 pub(super) async fn api_bags(State(s): State<AppState>) -> Response {
-    let Some(ids) = &s.ids else {
-        return api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "no item-id record: this daemon has no config directory to keep one in",
-        );
+    // Without a game folder there are no dumps to read: an empty answer,
+    // not an error.
+    let (me, read, sources) = match &s.dumps {
+        Some(d) => my_dumps(&s, d),
+        None => Default::default(),
     };
-    let (me, read, sources) = my_dumps(&s, ids);
     let (character, server) = me.unwrap_or_default();
     Json(norrlog_api::Bags {
         character,

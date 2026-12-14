@@ -46,8 +46,6 @@ fn every_flag_lands_in_its_field() {
         "--shots",
         "shots",
         "--no-tray",
-        "--adopt-item-ids",
-        "old.json",
     ])
     .unwrap();
     assert_eq!(cfg.log.as_deref(), Some(Path::new("b.txt")), "the last one");
@@ -57,7 +55,6 @@ fn every_flag_lands_in_its_field() {
     assert_eq!(cfg.since, Some(8 * 3600));
     assert_eq!(cfg.shots.as_deref(), Some(Path::new("shots")));
     assert!(cfg.no_tray);
-    assert_eq!(cfg.adopt_item_ids.as_deref(), Some(Path::new("old.json")));
     assert_eq!(cfg.port, DEFAULT_PORT);
 
     assert_eq!(

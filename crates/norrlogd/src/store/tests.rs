@@ -16,9 +16,6 @@ fn record_over(text: &str) -> crate::record::Settled {
 
 const RIVERVALE: &str = "\
 [Tue Jul 28 15:03:10 2026] You have entered Rivervale.
-[Tue Jul 28 15:03:11 2026] You say, '--EQLCartographer--Ranger Guildmaster'
-[Tue Jul 28 15:03:12 2026] You say, 'Hail, Megosh Thistlethorn'
-[Tue Jul 28 15:03:13 2026] Your Location is -27.08, -440.14, -11.75
 [Tue Jul 28 15:03:14 2026] Megosh Thistlethorn glowers at you dubiously -- what would you like your tombstone to say? (Lvl: 70)
 [Tue Jul 28 15:03:15 2026] [50 WAR/DRU/BRD] Tharn (Ogre) ZONE: Rivervale (rivervale)
 [Tue Jul 28 15:03:16 2026] You have become better at Baking! (42)
@@ -101,15 +98,6 @@ fn the_record_survives_a_round_trip() {
             .map(|s| s.at_least),
         Some(42)
     );
-    assert_eq!(
-        r.carto
-            .markers
-            .iter()
-            .map(|m| m.name.as_str())
-            .collect::<Vec<_>>(),
-        vec!["Megosh Thistlethorn"]
-    );
-    assert_eq!(r.carto.zones.len(), 1);
 }
 
 /// Re-reading a log replaces that log's rows and nothing else. Without the
@@ -128,7 +116,6 @@ fn re_reading_one_log_replaces_only_its_own_rows() {
         once.consider.considers[0].considers, twice.consider.considers[0].considers,
         "a second read of the same log is the same reading, not twice as much"
     );
-    assert_eq!(once.carto.markers.len(), twice.carto.markers.len());
 
     // A second log adds to it.
     st.put_record(Game::EverQuestLegends, "log-b", &rec)

@@ -4,12 +4,12 @@
 use super::*;
 use crate::record::{
     Adjustment, ConsiderRow, FactionHit, FactionTurnIn, ForageZoneRow, ForagedItem, LevelSeen,
-    MarkerRow, PlayerRow, SkillRow, SpotRow, ZoneRow,
+    PlayerRow, SkillRow, SpotRow,
 };
 
 impl Store {
-    /// Write the record — considers, faction, players, skills, markers and
-    /// spots — for one log.
+    /// Write the record — considers, faction, players, skills and spots — for
+    /// one log.
     ///
     /// Every row carries `source`, so this replaces this log's own rows and
     /// leaves every other log's alone. Safe to call as often as the history
@@ -36,7 +36,6 @@ impl Store {
         n += put_faction(&tx, &o, r)?;
         n += put_players(&tx, &o, r)?;
         n += put_skills(&tx, &o, r)?;
-        n += put_markers(&tx, &o, r)?;
         n += put_spots(&tx, &o, r)?;
         tx.commit()?;
         Ok(n)
@@ -103,8 +102,6 @@ impl Store {
         let (bursts_seen, bursts_attributed, bursts_to_turnins) = self.read_faction_bursts(tag)?;
         let players = self.read_players(tag)?;
         let skills = self.read_skills(tag)?;
-        let markers = self.read_markers(tag)?;
-        let zones = self.read_map_zones(tag)?;
         let spots = self.read_spots(tag)?;
 
         Ok(Reports {
@@ -141,12 +138,6 @@ impl Store {
                 note: SPOTS_NOTE,
                 source: SOURCE.to_string(),
                 spots,
-            },
-            carto: CartoReport {
-                note: CARTO_NOTE,
-                source: SOURCE.to_string(),
-                zones,
-                markers,
             },
             skills: SkillsReport {
                 note: SKILLS_NOTE,
@@ -439,48 +430,6 @@ impl Store {
                 Ok(SkillRow {
                     skill: r.get(0)?,
                     at_least: r.get::<_, i64>(1)? as u32,
-                    game: tag,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
-    /// Map markers.
-    fn read_markers(&self, tag: &'static str) -> Result<Vec<MarkerRow>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT name, kind, role, zone, zone_short, x, y, z, level
-             FROM markers WHERE game = ?1 ORDER BY zone, name, x, y",
-        )?;
-        let rows = stmt
-            .query_map(params![tag], |r| {
-                Ok(MarkerRow {
-                    name: r.get(0)?,
-                    kind: crate::record::kind_of(&r.get::<_, String>(1)?),
-                    role: r.get(2)?,
-                    zone: r.get(3)?,
-                    zone_short: r.get(4)?,
-                    x: r.get(5)?,
-                    y: r.get(6)?,
-                    z: r.get(7)?,
-                    level: r.get::<_, Option<i64>>(8)?.map(|l| l as u32),
-                    game: tag,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
-    /// Zones with a map name.
-    fn read_map_zones(&self, tag: &'static str) -> Result<Vec<ZoneRow>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT zone, zone_short FROM map_zones WHERE game = ?1 ORDER BY zone")?;
-        let rows = stmt
-            .query_map(params![tag], |r| {
-                Ok(ZoneRow {
-                    zone: r.get(0)?,
-                    zone_short: r.get(1)?,
                     game: tag,
                 })
             })?
@@ -800,43 +749,6 @@ fn put_skills(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<
     )?;
     for (skill, at_least) in r.skills.best() {
         stmt.execute(params![tag, c, sv, skill, *at_least as i64])?;
-        n += 1;
-    }
-    Ok(n)
-}
-
-fn put_markers(tx: &Connection, o: &Owner, r: &crate::record::Settled) -> Result<usize> {
-    let Owner { tag, c, sv, source } = *o;
-    let mut n = 0usize;
-    clear(tx, o, "markers")?;
-    let mut stmt = tx.prepare(
-        "INSERT OR REPLACE INTO markers
-         (game, character, server, source, name, kind, role, zone, zone_short,
-          x, y, z, level)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
-    )?;
-    for m in r.markers.spawn_points(crate::record::SPAWN_RADIUS) {
-        stmt.execute(params![
-            tag,
-            c,
-            sv,
-            source,
-            m.name,
-            crate::record::marker_kind(m.kind),
-            m.role,
-            m.zone,
-            m.zone_short,
-            m.x,
-            m.y,
-            m.z,
-            m.level.map(|l| l as i64)
-        ])?;
-        n += 1;
-    }
-    let mut zone =
-        tx.prepare("INSERT OR REPLACE INTO map_zones (game, zone, zone_short) VALUES (?1,?2,?3)")?;
-    for (z, short) in r.markers.zones() {
-        zone.execute(params![tag, z, short])?;
         n += 1;
     }
     Ok(n)

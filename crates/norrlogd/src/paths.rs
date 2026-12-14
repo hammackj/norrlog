@@ -355,7 +355,7 @@ mod tests {
         std::fs::create_dir_all(base.join("eqlparser")).unwrap();
         std::fs::create_dir_all(base.join("norrlog")).unwrap();
         std::fs::write(base.join("eqlparser/buff-marks.json"), "old").unwrap();
-        std::fs::write(base.join("eqlparser/item-ids.json"), "ids").unwrap();
+        std::fs::write(base.join("eqlparser/alerts.json"), "rules").unwrap();
         std::fs::write(base.join("norrlog/buff-marks.json"), "new").unwrap();
 
         let note = migrate(&base).unwrap();
@@ -369,8 +369,8 @@ mod tests {
             "old"
         );
         assert_eq!(
-            std::fs::read_to_string(base.join("norrlog/item-ids.json")).unwrap(),
-            "ids"
+            std::fs::read_to_string(base.join("norrlog/alerts.json")).unwrap(),
+            "rules"
         );
         std::fs::remove_dir_all(base).unwrap();
     }

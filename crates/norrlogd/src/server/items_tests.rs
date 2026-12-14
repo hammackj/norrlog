@@ -1,7 +1,7 @@
 //! The items endpoints: the id record, bags, the item database,
 //! achievements and pickups. Every file is in a temp dir.
 
-use super::tests::{get_via_router, ids_in, json_of, state_with, store_in, TempDir};
+use super::tests::{dumps_in, get_via_router, json_of, state_with, store_in, TempDir};
 use super::*;
 
 /// A game folder holding inventory dumps, as `/outputfile inventory`
@@ -27,24 +27,22 @@ fn a_game_folder(root: &std::path::Path) -> std::path::PathBuf {
     game
 }
 
-/// Only the followed character's dumps, grades folded onto the base name.
+/// Without a game folder there are no dumps: an empty answer, not an error.
 #[tokio::test]
-async fn without_a_record_the_bag_endpoint_says_why() {
+async fn without_a_game_folder_the_bags_are_empty() {
     let s = state_with(&[]);
     let (status, v) = json_of(get_via_router(&s, "/api/bags").await).await;
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(
-        v["error"].as_str().unwrap().contains("no config directory"),
-        "{v}"
-    );
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(v["items"].as_array().map(Vec::len), Some(0), "{v}");
 }
 
+/// Only the followed character's dumps, grades folded onto the base name.
 #[tokio::test]
 async fn bags_are_the_followed_characters_with_grades_folded() {
     let dir = TempDir::new("bags");
     let game = a_game_folder(dir.path());
     let mut s = state_with(&[]);
-    s.ids = Some(ids_in(dir.path(), &game));
+    s.dumps = Some(dumps_in(&game));
     s.store = Some(store_in(dir.path(), "Tharn", "halas"));
 
     let (status, v) = json_of(get_via_router(&s, "/api/bags").await).await;
@@ -115,7 +113,7 @@ async fn achievements_read_the_dump_and_mark_kills_since() {
     assert_eq!(status, StatusCode::OK);
     let r: norrlog_api::AchievementsReply = serde_json::from_value(v).unwrap();
     assert!(!r.read);
-    s.ids = Some(ids_in(dir.path(), &game));
+    s.dumps = Some(dumps_in(&game));
     s.store = Some(store_in(dir.path(), "Tharn", "halas"));
     let (_, v) = json_of(get_via_router(&s, "/api/achievements").await).await;
     assert_eq!(v["read"], false);
