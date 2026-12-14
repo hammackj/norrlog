@@ -696,6 +696,9 @@ impl AlertsView {
     /// fails is counted, not fatal.
     fn import_gina(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
+        // What is already here, so the report can say how many of the
+        // import replaced alerts from an earlier one rather than adding.
+        let existing: HashSet<String> = self.rules.iter().map(|r| r.id.clone()).collect();
         let rx = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -723,22 +726,23 @@ impl AlertsView {
                 Err(e) => (format!("{file}: {e}"), Vec::new()),
                 Ok(got) => {
                     let mut failed = Vec::new();
+                    // Counted by id: the import gives every trigger its own,
+                    // and what is counted is what is now there.
+                    let mut saved = HashSet::new();
                     for rule in &got.rules {
                         let body = serde_json::to_value(rule).unwrap_or_default();
-                        if let Err(e) = api.post_json("/api/alerts".to_string(), body).await {
-                            failed.push(format!("{}: not saved ({e})", rule.name));
+                        match api.post_json("/api/alerts".to_string(), body).await {
+                            Ok(()) => {
+                                saved.insert(rule.id.as_str());
+                            }
+                            Err(e) => failed.push(format!("{}: not saved ({e})", rule.name)),
                         }
                     }
-                    let saved = got.rules.len() - failed.len();
+                    let replaced = saved.iter().filter(|id| existing.contains(**id)).count();
                     let mut notes = failed;
                     notes.extend(got.notes);
                     (
-                        format!(
-                            "Imported {saved} trigger{} from {} group{} in {file}",
-                            if saved == 1 { "" } else { "s" },
-                            got.groups,
-                            if got.groups == 1 { "" } else { "s" },
-                        ),
+                        import_report(saved.len(), replaced, got.groups, &file),
                         notes,
                     )
                 }
@@ -901,6 +905,22 @@ impl AlertsView {
 
 /// The status line after the list loads: a failed save or delete if there
 /// was one, since the reload must not wipe it; else whether rules last.
+/// The import's headline: how many alerts it left, and how many of those
+/// replaced ones an earlier import of the same triggers had made.
+fn import_report(saved: usize, replaced: usize, groups: usize, file: &str) -> String {
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    let again = if replaced > 0 {
+        format!(" ({replaced} replacing earlier imports)")
+    } else {
+        String::new()
+    };
+    format!(
+        "Imported {saved} trigger{}{again} from {groups} group{} in {file}",
+        s(saved),
+        s(groups)
+    )
+}
+
 fn list_status(persisted: bool, note: Option<String>) -> String {
     match note {
         Some(n) => n,
@@ -1540,7 +1560,8 @@ impl Cursors {
 #[cfg(test)]
 mod tests {
     use super::{
-        AlertRule, Cursors, Folder, Sound, line_name, list_status, new_id, parse_int, summary,
+        AlertRule, Cursors, Folder, Sound, import_report, line_name, list_status, new_id,
+        parse_int, summary,
     };
 
     /// A delete or save the daemon refused is still on screen after the
@@ -1589,6 +1610,18 @@ mod tests {
         assert_eq!(raids.folders[0].rules, [0, 3]);
         assert_eq!(raids.counts(&rules), (4, 2));
         assert_ne!(raids.folders[0].key, raids.folders[1].key);
+    }
+
+    #[test]
+    fn the_import_report_counts_what_it_left_and_what_it_replaced() {
+        assert_eq!(
+            import_report(1, 0, 1, "a.gtp"),
+            "Imported 1 trigger from 1 group in a.gtp"
+        );
+        assert_eq!(
+            import_report(5, 2, 3, "a.gtp"),
+            "Imported 5 triggers (2 replacing earlier imports) from 3 groups in a.gtp"
+        );
     }
 
     #[test]

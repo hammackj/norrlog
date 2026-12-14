@@ -20,6 +20,8 @@
 //!
 //! Every rule gets an id from its group path and name, so importing the same
 //! package again replaces its rules instead of adding a second copy.
+//! Triggers that share both are told apart by their order; see
+//! [`distinct_ids`].
 //!
 //! [`to_package`] goes the other way, so alerts made here can be shared with
 //! someone using GINA.
@@ -128,7 +130,35 @@ pub fn from_xml(xml: &str) -> Result<Imported, String> {
     if out.rules.is_empty() && out.groups == 0 {
         return Err("no GINA triggers in this file".into());
     }
+    distinct_ids(&mut out);
     Ok(out)
+}
+
+/// Give triggers that share a folder and a name ids of their own.
+///
+/// An id is made from the folder path and name, so that importing the same
+/// file again replaces its alerts. Two triggers can share both: GINA allows
+/// it, an unnamed trigger has no name to tell it apart, and a GINA export
+/// puts every trigger in one folder. Saved under one id, the second would
+/// replace the first. The first keeps the id it has always had; each later
+/// one takes its place among them as a suffix, which is the same on every
+/// import of the same file. The clash is noted, since a reordered file
+/// would pair the ids differently.
+pub(crate) fn distinct_ids(out: &mut Imported) {
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for r in &mut out.rules {
+        let n = seen.entry(r.id.clone()).or_insert(0);
+        *n += 1;
+        if *n > 1 {
+            r.id = format!("{}-{n}", r.id);
+            let mut at = r.group.clone();
+            at.push(r.name.clone());
+            out.notes.push(format!(
+                "{}: shares its folder and name with another trigger; kept as an alert of its own",
+                at.join(" › ")
+            ));
+        }
+    }
 }
 
 /// A direct child's text.
@@ -681,6 +711,43 @@ mod tests {
         let mut ids: Vec<_> = a.rules.iter().map(|r| r.id.clone()).collect();
         ids.dedup();
         assert_eq!(ids.len(), 4);
+    }
+
+    /// Triggers that share a folder and a name (as a GINA export's do,
+    /// all in one group) or have no name at all.
+    const SIBLINGS: &str = r#"<SharedData><TriggerGroups><TriggerGroup>
+      <Name>Exported</Name>
+      <Triggers>
+        <Trigger><Name>Gate</Name><TriggerText>begins to cast Gate</TriggerText></Trigger>
+        <Trigger><Name>Gate</Name><TriggerText>gates away</TriggerText></Trigger>
+        <Trigger><Name></Name><TriggerText>first unnamed</TriggerText></Trigger>
+        <Trigger><Name></Name><TriggerText>second unnamed</TriggerText></Trigger>
+        <Trigger><Name>Alone</Name><TriggerText>only one</TriggerText></Trigger>
+      </Triggers>
+    </TriggerGroup></TriggerGroups></SharedData>"#;
+
+    /// Each trigger is its own alert, with an id that is the same on every
+    /// import of the same file, so importing it again replaces rather than
+    /// adds; a lone trigger keeps the id it always had; and the clash is
+    /// said.
+    #[test]
+    fn same_named_and_unnamed_siblings_stay_apart_across_imports() {
+        let a = from_xml(SIBLINGS).unwrap();
+        let b = from_xml(SIBLINGS).unwrap();
+        let ids = |i: &Imported| i.rules.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+        assert_eq!(a.rules.len(), 5);
+        let unique: std::collections::HashSet<_> = ids(&a).into_iter().collect();
+        assert_eq!(unique.len(), 5, "{:?}", ids(&a));
+        assert_eq!(ids(&a), ids(&b), "stable across imports");
+        let alone = by_name(&a, "Alone");
+        let path = ["Exported", "Alone"].join("\u{1f}");
+        assert_eq!(alone.id, format!("gina-{:016x}", fnv(&path)));
+        let clashes = a
+            .notes
+            .iter()
+            .filter(|n| n.contains("shares its folder and name"))
+            .count();
+        assert_eq!(clashes, 2, "{:?}", a.notes);
     }
 
     #[test]

@@ -20,6 +20,8 @@
 //!
 //! Every rule gets an id from its folder path and name, so importing the same
 //! export again replaces its rules instead of adding a second copy.
+//! Triggers that share both are told apart by their order; see
+//! [`crate::gina::distinct_ids`].
 
 use crate::gina::{Imported, convert, fnv};
 use norrlog_api::{AlertRule, Sound};
@@ -112,6 +114,7 @@ pub fn from_json(json: &str) -> Result<Imported, String> {
     if out.rules.is_empty() && out.groups == 0 {
         return Err("no EQLogParser triggers in this file".into());
     }
+    crate::gina::distinct_ids(&mut out);
     Ok(out)
 }
 
@@ -287,6 +290,27 @@ mod tests {
         "UseRegex":true,"EnableTimer":true,"TimerType":0,"DurationSeconds":12,
         "VariableActions":[{"Name":"x"}]},"Nodes":[]}
     ]"#;
+
+    /// Two triggers with one name in one folder, and two with none, are
+    /// four alerts whose ids hold from one import to the next.
+    #[test]
+    fn same_named_siblings_stay_apart_across_imports() {
+        let json = r#"[{"Name":"Raid","Nodes":[
+          {"Name":"Gate","TriggerData":{"Pattern":"begins to cast Gate"}},
+          {"Name":"Gate","TriggerData":{"Pattern":"gates away"}},
+          {"TriggerData":{"Pattern":"first unnamed"}},
+          {"TriggerData":{"Pattern":"second unnamed"}}
+        ]}]"#;
+        let a = from_json(json).unwrap();
+        let b = from_json(json).unwrap();
+        let ids: Vec<_> = a.rules.iter().map(|r| r.id.clone()).collect();
+        let unique: std::collections::HashSet<_> = ids.iter().collect();
+        assert_eq!(unique.len(), 4, "{ids:?}");
+        assert_eq!(
+            ids,
+            b.rules.iter().map(|r| r.id.clone()).collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn triggers_come_over_as_alerts() {
