@@ -126,12 +126,15 @@ impl Store {
         Ok(())
     }
 
-    /// Whether opening this history will change a fight already on file: one
-    /// filed under a rule announcement rather than a place.
+    /// Whether opening this history will change a fight already on file, or
+    /// a log's claim on one: filed under a rule announcement rather than a
+    /// place.
     pub(super) fn repairs_pending(&self) -> Result<bool> {
         Ok(self.conn.query_row(
             &format!(
-                "SELECT EXISTS(SELECT 1 FROM encounters WHERE {})",
+                "SELECT EXISTS(SELECT 1 FROM encounters WHERE {})
+                     OR EXISTS(SELECT 1 FROM encounter_sources WHERE {})",
+                notice_sql("zone"),
                 notice_sql("zone")
             ),
             [],
@@ -176,6 +179,12 @@ impl Store {
     /// Fights carry no log path, so each is judged alone: one that a fight
     /// in a real zone overlaps is a duplicate, and the rest lose the zone,
     /// which every reader shows as an unknown place.
+    ///
+    /// Each log's claim on a fight keeps its own reading, zone and all, and
+    /// a later read settling the same span stores the fight from those, so
+    /// the claims are repaired with the fights: those on a deleted fight go
+    /// with it, and the rest lose the zone too. Repairing the fights alone
+    /// let the next read put the duplicate and the notice back.
     pub(super) fn repair_rule_notice_zones(&mut self) -> Result<()> {
         let notice = notice_sql;
         let tx = self.conn.transaction()?;
@@ -194,11 +203,25 @@ impl Store {
         )?;
         tx.execute(
             &format!(
-                "UPDATE OR IGNORE encounters SET zone = '' WHERE {}",
+                "DELETE FROM encounter_sources WHERE {} AND NOT EXISTS(
+                     SELECT 1 FROM encounters e
+                     WHERE e.character = encounter_sources.character
+                       AND e.server = encounter_sources.server
+                       AND e.start = encounter_sources.start
+                       AND e.title = encounter_sources.title)",
                 notice("zone")
             ),
             [],
         )?;
+        for table in ["encounters", "encounter_sources"] {
+            tx.execute(
+                &format!(
+                    "UPDATE OR IGNORE {table} SET zone = '' WHERE {}",
+                    notice("zone")
+                ),
+                [],
+            )?;
+        }
         tx.commit()?;
         Ok(())
     }
