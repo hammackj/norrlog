@@ -7,19 +7,24 @@ impl Store {
     /// Add the identity and fingerprint of what was read to `sources`, once.
     /// Rows from before have neither, so each log is read once more, as the
     /// only way to know a size-only mark was about the file there now.
+    ///
+    /// Each column is looked for and added on its own, in one transaction.
+    /// The three used to be added outside one, and only `print` looked for:
+    /// an upgrade cut off after the first left `ident_dev` there, and every
+    /// open after failed adding it again and ran without history.
     pub(super) fn add_source_identity(&mut self) -> Result<()> {
-        let present: bool = self
-            .conn
-            .prepare("SELECT COUNT(*) FROM pragma_table_info('sources') WHERE name='print'")?
-            .query_row([], |r| r.get::<_, i64>(0))?
-            > 0;
-        if !present {
-            self.conn.execute_batch(
-                "ALTER TABLE sources ADD COLUMN ident_dev INTEGER;
-                 ALTER TABLE sources ADD COLUMN ident_ino INTEGER;
-                 ALTER TABLE sources ADD COLUMN print INTEGER;",
-            )?;
+        let tx = self.conn.transaction()?;
+        for column in ["ident_dev", "ident_ino", "print"] {
+            let present: bool = tx.query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('sources') WHERE name = ?1",
+                [column],
+                |r| r.get::<_, i64>(0),
+            )? > 0;
+            if !present {
+                tx.execute_batch(&format!("ALTER TABLE sources ADD COLUMN {column} INTEGER"))?;
+            }
         }
+        tx.commit()?;
         Ok(())
     }
 

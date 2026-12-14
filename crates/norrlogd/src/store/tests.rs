@@ -479,3 +479,45 @@ fn characters_do_not_see_each_others_history() {
     drop(a);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An upgrade cut off partway through adding the identity columns left
+/// some of them on `sources`. Opening again used to add all three over,
+/// fail on the first already there, and run without history every time.
+#[test]
+fn an_interrupted_identity_upgrade_finishes_on_the_next_open() {
+    for added in ["ident_dev INTEGER", "ident_dev INTEGER, ident_ino INTEGER"] {
+        let dir = std::env::temp_dir().join(format!(
+            "norrlogd-ident-{}-{}",
+            std::process::id(),
+            added.len()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("history.db");
+        {
+            let s = Store::open_as(&db, "Test", "test").unwrap();
+            s.conn
+                .execute_batch(&format!(
+                    "DROP TABLE sources;
+                     CREATE TABLE sources (
+                         path TEXT PRIMARY KEY, last_seen INTEGER NOT NULL,
+                         bytes INTEGER NOT NULL DEFAULT 0, {added}
+                     );"
+                ))
+                .unwrap();
+        }
+        let mark = crate::tail::Mark {
+            bytes: 10,
+            ident: Some((1, 2)),
+            print: Some(3),
+        };
+        for _ in 0..2 {
+            let mut s =
+                Store::open_as(&db, "Test", "test").unwrap_or_else(|e| panic!("{added}: {e}"));
+            s.note_mark("eqlog_Test_test.txt", &mark, 1).unwrap();
+            let marks = s.source_marks().unwrap();
+            assert_eq!(marks["eqlog_Test_test.txt"].print, Some(3), "{added}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
