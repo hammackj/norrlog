@@ -192,6 +192,25 @@ async fn hello_says_who_this_is() {
     );
 }
 
+/// A log that would not open is named in `/api/hello`, and only then: a
+/// client reading the shared `Hello` still reads the reply.
+#[tokio::test]
+async fn hello_says_why_the_log_would_not_open() {
+    let st = state_with(&[]);
+    let (_, body) = json_of(get_via_router(&st, "/api/hello").await).await;
+    assert!(body.get("log_error").is_none(), "{body}");
+    st.life
+        .set_log_error(Some("cannot open eqlog_Test_freeport.txt: denied".into()));
+    let (status, body) = json_of(get_via_router(&st, "/api/hello").await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["log_error"],
+        "cannot open eqlog_Test_freeport.txt: denied"
+    );
+    let h: norrlog_api::Hello = serde_json::from_value(body).unwrap();
+    assert_eq!(h.identity, "norrlogd");
+}
+
 pub(super) fn state_with(lines: &[&str]) -> AppState {
     let mut engine = Engine::new("Tharn".to_string(), SpellDb::empty());
     for l in lines {

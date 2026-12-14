@@ -823,37 +823,65 @@ fn spawn_follower_since(
             engine.locked("engine").set_log_missing(false);
         }
         // Cleared when dropped, however this thread leaves the first read.
-        let busy = busy.unwrap_or_else(|| ParseBusy::start(&life));
-        #[cfg(test)]
-        tests::before_opening(&path);
-        // A window is measured from the log's own end, not the wall clock:
-        // the two are a timezone apart, and a log last written yesterday would
-        // otherwise come back empty.
-        let cutoff = since.and_then(|secs| {
-            tail::Follower::last_timestamp(&path)
-                .ok()
-                .flatten()
-                .map(|end| end - secs)
-        });
-        // Only a log read from its start may replace what is stored for it.
-        let whole = cutoff.is_none();
-        // A checkpoint stands for the whole log, so a window never uses or
-        // writes one.
-        let saving = reading
-            .filter(|_| whole)
-            .and_then(|r| Some((checkpoint::path_for(&path)?, r)));
-        let opened = match cutoff {
-            Some(c) => tail::Follower::open_since(&path, c),
-            None => saving
+        let mut busy = busy;
+        // A log can exist and still not open: unreadable, or gone between the
+        // check above and the open. Giving up here left the server answering
+        // with nothing reading the log, and the app saying ready, so it is
+        // tried again, less often the longer it fails, and `/api/hello` says
+        // why meanwhile.
+        let mut retry = OPEN_RETRY_FIRST;
+        let (mut follower, whole, saving) = loop {
+            let _ = busy.get_or_insert_with(|| ParseBusy::start(&life));
+            #[cfg(test)]
+            tests::before_opening(&path);
+            // A window is measured from the log's own end, not the wall clock:
+            // the two are a timezone apart, and a log last written yesterday
+            // would otherwise come back empty.
+            let cutoff = since.and_then(|secs| {
+                tail::Follower::last_timestamp(&path)
+                    .ok()
+                    .flatten()
+                    .map(|end| end - secs)
+            });
+            // Only a log read from its start may replace what is stored for it.
+            let whole = cutoff.is_none();
+            // A checkpoint stands for the whole log, so a window never uses or
+            // writes one.
+            let saving = reading
                 .as_ref()
-                .and_then(|(at, r)| resume(&engine, at, r, &path, store.as_deref()))
-                .map_or_else(|| tail::Follower::open(&path), Ok),
-        };
-        let mut follower = match opened {
-            Ok(f) => f,
-            Err(e) => {
-                eprintln!("[norrlogd] cannot open {}: {e}", path.display());
-                return;
+                .filter(|_| whole)
+                .and_then(|r| Some((checkpoint::path_for(&path)?, r)));
+            let opened = match cutoff {
+                Some(c) => tail::Follower::open_since(&path, c),
+                None => saving
+                    .as_ref()
+                    .and_then(|(at, r)| resume(&engine, at, r, &path, store.as_deref()))
+                    .map_or_else(|| tail::Follower::open(&path), Ok),
+            };
+            #[cfg(test)]
+            let opened = if tests::open_fails(&path) {
+                Err(anyhow::anyhow!("injected open failure"))
+            } else {
+                opened
+            };
+            match opened {
+                Ok(f) => {
+                    life.set_log_error(None);
+                    break (f, whole, saving);
+                }
+                Err(e) => {
+                    eprintln!(
+                        "[norrlogd] cannot open {}: {e}; trying again in {}s",
+                        path.display(),
+                        retry.as_secs()
+                    );
+                    life.set_log_error(Some(format!("cannot open {}: {e}", path.display())));
+                    // Waiting is not reading: the daemon says ready, and the
+                    // idle exit may stop it, as while the log is missing.
+                    busy = None;
+                    std::thread::sleep(retry);
+                    retry = (retry * 2).min(OPEN_RETRY_MAX);
+                }
             }
         };
 
@@ -1025,6 +1053,11 @@ impl Drop for ParseBusy {
     }
 }
 
+/// The wait before trying again to open a log that would not open, doubled
+/// after each failure up to the most.
+const OPEN_RETRY_FIRST: std::time::Duration = std::time::Duration::from_secs(1);
+const OPEN_RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// How many times the first read of a log is tried when it fails part-way,
 /// a second apart, before the daemon follows on from where it got to.
 const INITIAL_READ_ATTEMPTS: u32 = 3;
@@ -1160,6 +1193,81 @@ mod tests {
     static BEFORE_OPENING: std::sync::Mutex<
         Option<(std::path::PathBuf, Box<dyn FnOnce() + Send>)>,
     > = std::sync::Mutex::new(None);
+
+    /// Opens of a path that fail as if the file could not be read, and how
+    /// many more will.
+    static OPEN_FAILS: std::sync::Mutex<Option<(std::path::PathBuf, u32)>> =
+        std::sync::Mutex::new(None);
+
+    pub(super) fn open_fails(path: &std::path::Path) -> bool {
+        let mut slot = OPEN_FAILS.lock().unwrap_or_else(|e| e.into_inner());
+        match slot.as_mut() {
+            Some((p, n)) if p == path && *n > 0 => {
+                *n -= 1;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// A log that cannot be opened at first (unreadable, or gone between
+    /// the check and the open) is tried again, and once it opens it is
+    /// read and followed as if nothing had happened.
+    #[test]
+    fn a_failed_open_is_retried_until_the_log_opens() {
+        use super::*;
+        let dir = std::env::temp_dir().join(format!("norrlogd-open-retry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("eqlog_Tharn_halas.txt");
+        std::fs::write(
+            &log,
+            "[Tue Jul 28 10:00:00 2026] You have entered West Commonlands.\r\n",
+        )
+        .unwrap();
+        *OPEN_FAILS.lock().unwrap() = Some((log.clone(), 1));
+        let life = Arc::new(crate::server::Life::new(crate::server::tests::test_hello()));
+        let engine = Arc::new(Mutex::new(Engine::new(
+            "Tharn".to_string(),
+            norrlog_core::spell::SpellDb::empty(),
+        )));
+        let snapshot = Arc::new(RwLock::new(engine.locked("engine").snapshot(1)));
+        let (updates, _) = broadcast::channel(4);
+        let (events, _) = broadcast::channel(4);
+        spawn_follower_since(
+            log.clone(),
+            None,
+            Arc::clone(&engine),
+            Arc::clone(&snapshot),
+            updates,
+            events,
+            None,
+            Arc::clone(&life),
+            None,
+        );
+        // While it waits to try again, the daemon says why and is not busy
+        // reading: nothing is.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while life.log_error().is_none() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let why = life.log_error().expect("the failed open is reported");
+        assert!(why.contains("injected open failure"), "{why}");
+        assert!(life.hello().parsing.is_none(), "busy while waiting");
+        let live = || snapshot.read().unwrap().live;
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while !live() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(live(), "never followed the log after the failed open");
+        assert_eq!(
+            snapshot.read().unwrap().zone.as_deref(),
+            Some("West Commonlands")
+        );
+        assert!(life.hello().parsing.is_none());
+        assert_eq!(life.log_error(), None, "cleared once the log opened");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     pub(super) fn before_opening(path: &std::path::Path) {
         let mut slot = BEFORE_OPENING.lock().unwrap_or_else(|e| e.into_inner());

@@ -160,6 +160,10 @@ pub struct Life {
     /// Something besides a client that needs the daemon up: background work
     /// no window has to watch.
     busy: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>>,
+    /// Why the log would not open, while the follower waits to try again:
+    /// the server answers meanwhile with nothing reading the log, and a
+    /// client should be able to tell that from a quiet evening.
+    log_error: Mutex<Option<String>>,
 }
 
 impl Life {
@@ -174,7 +178,16 @@ impl Life {
             parse_read: Default::default(),
             parse_total: Default::default(),
             busy: Default::default(),
+            log_error: Default::default(),
         }
+    }
+
+    pub fn set_log_error(&self, why: Option<String>) {
+        *self.log_error.locked("log error") = why;
+    }
+
+    pub fn log_error(&self) -> Option<String> {
+        self.log_error.locked("log error").clone()
     }
 
     /// Keep the daemon up while `busy` says so, client or not. Set once.
@@ -417,8 +430,19 @@ pub fn spawn_idle_exit(life: Arc<Life>, secs: u64) {
     });
 }
 
+/// What `GET /api/hello` answers: the shared [`norrlog_api::Hello`], and
+/// beside it why the log would not open, while it will not. Left out
+/// otherwise, so a reply from a daemon whose log opened reads as it did.
+#[derive(serde::Serialize)]
+struct HelloReply {
+    #[serde(flatten)]
+    hello: norrlog_api::Hello,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    log_error: Option<String>,
+}
+
 /// `GET /api/hello`.
-async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
+async fn hello(State(s): State<AppState>) -> Json<HelloReply> {
     // Not waiting on the engine: the initial parse holds it throughout, and
     // this is how a client hears how far that parse has got. A handler
     // blocked on it also holds a runtime worker, and enough of those stopped
@@ -429,10 +453,13 @@ async fn hello(State(s): State<AppState>) -> Json<norrlog_api::Hello> {
         let e = s.engine.locked("engine");
         (e.clock_offset(), e.zone_place())
     };
-    Json(norrlog_api::Hello {
-        clock_offset,
-        zone,
-        ..s.life.hello()
+    Json(HelloReply {
+        hello: norrlog_api::Hello {
+            clock_offset,
+            zone,
+            ..s.life.hello()
+        },
+        log_error: s.life.log_error(),
     })
 }
 
