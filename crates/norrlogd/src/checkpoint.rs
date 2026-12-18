@@ -42,9 +42,10 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Bumped when the file's layout changes; a file of another format is
-/// ignored.
-const FORMAT: u32 = 2;
+/// Bumped when the file's layout changes, or the engine gains state a
+/// checkpoint without it would quietly lack (3: loot, coin, the Sky quests
+/// and dungeon crawls); a file of another format is ignored.
+const FORMAT: u32 = 3;
 
 /// The config files whose contents the engine acts on as it reads.
 const CONFIG_INPUTS: &[&str] = &[

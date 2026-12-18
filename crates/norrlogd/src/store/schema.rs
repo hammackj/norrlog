@@ -6,7 +6,8 @@ use super::*;
 impl Store {
     /// Have every log read once more, once, when `log_extras` is new: the
     /// logs already marked read have no row there, and catch-up skips a log
-    /// whose mark holds. Taken before `migrate` creates the table.
+    /// whose mark holds. Taken before `migrate` creates the table. Likewise
+    /// when a row predates a field the routes now read.
     pub(super) fn reread_for_extras(&mut self) -> Result<()> {
         let present: bool = self
             .conn
@@ -22,7 +23,15 @@ impl Store {
             )?
             .query_row([], |r| r.get::<_, i64>(0))?
             > 0;
-        if !present && sources {
+        // Rows written before they carried dungeon crawls are as good as
+        // missing.
+        let stale = present
+            && self
+                .conn
+                .prepare("SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"crawls\":%'")?
+                .query_row([], |r| r.get::<_, i64>(0))?
+                > 0;
+        if sources && (!present || stale) {
             self.conn.execute_batch("UPDATE sources SET bytes = 0")?;
         }
         Ok(())

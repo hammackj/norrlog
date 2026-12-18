@@ -62,6 +62,9 @@ pub struct LootView {
     session_coin: u64,
     /// `/api/coin`, for the Coin subtab.
     coin: Option<norrlog_api::CoinReport>,
+    /// `/api/crawls`, for the Motes subtab.
+    crawls: Option<norrlog_api::CrawlReport>,
+    crawls_note: bool,
     detail: Option<LootDetail>,
     search: Entity<InputState>,
     /// From the snapshot, for the mote rate.
@@ -93,6 +96,8 @@ impl LootView {
             session_start: 0,
             session_coin: 0,
             coin: None,
+            crawls: None,
+            crawls_note: false,
             detail: None,
             search,
             played_seconds: 0,
@@ -165,6 +170,157 @@ impl LootView {
         self.trim_tasks();
     }
 
+    fn load_crawls(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self._tasks.push(cx.spawn(async move |this, cx| {
+            let Ok(c) = api
+                .get::<norrlog_api::CrawlReport>("/api/crawls".into())
+                .await
+            else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| {
+                v.crawls = Some(c);
+                cx.notify();
+            });
+        }));
+        self.trim_tasks();
+    }
+
+    /// Dungeon crawls by dungeon, tier and level band.
+    fn render_crawls(&self, cx: &mut Context<Self>) -> Div {
+        let mut panel = v_flex()
+            .gap_2()
+            .p_3()
+            .rounded(px(8.))
+            .border_1()
+            .border_color(hex(BORDER))
+            .bg(hex(PANEL));
+        let head = |c: &norrlog_api::CrawlReport| {
+            if c.runs == 0 {
+                String::new()
+            } else {
+                format!(
+                    "{} run{}, {} mote{}, {:.1} a run",
+                    c.runs,
+                    if c.runs == 1 { "" } else { "s" },
+                    c.motes,
+                    if c.motes == 1 { "" } else { "s" },
+                    c.motes as f64 / f64::from(c.runs)
+                )
+            }
+        };
+        panel = panel.child(
+            h_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(hex(MUTED))
+                        .child("DUNGEON CRAWLS"),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(hex(MUTED))
+                        .child(self.crawls.as_ref().map(head).unwrap_or_default()),
+                ),
+        );
+        let groups = self
+            .crawls
+            .as_ref()
+            .map(|c| c.groups.as_slice())
+            .unwrap_or(&[]);
+        if groups.is_empty() {
+            panel = panel.child(div().py_2().text_color(hex(MUTED)).child(
+                if self.crawls.is_none() {
+                    "Loading…"
+                } else {
+                    "No dungeon crawl completed yet"
+                },
+            ));
+        } else {
+            let cell = |w: f32, s: String| div().w(px(w)).flex_none().child(s);
+            let num = |w: f32, s: String| div().w(px(w)).flex_none().flex().justify_end().child(s);
+            panel = panel.child(
+                h_flex()
+                    .gap_3()
+                    .px(px(9.))
+                    .text_xs()
+                    .text_color(hex(MUTED))
+                    .child(div().flex_1().child("dungeon"))
+                    .child(cell(44., "tier".into()))
+                    .child(cell(64., "levels".into()))
+                    .child(num(40., "runs".into()))
+                    .child(num(64., "motes/run".into()))
+                    .child(num(60., "best–low".into()))
+                    .child(num(56., "min/run".into()))
+                    .child(div().w(px(260.)).flex_none().child("per run, by tier")),
+            );
+            let mut last_zone: Option<&str> = None;
+            for g in groups {
+                let first = last_zone != Some(g.zone.as_str());
+                last_zone = Some(g.zone.as_str());
+                let levels = if g.level_low == 0 {
+                    "?".to_string()
+                } else {
+                    format!("{}–{}", g.level_low, g.level_high)
+                };
+                let tiers = g
+                    .avg_by_tier
+                    .iter()
+                    .map(|(m, a)| format!("{} {}", tier_word(m), trim_avg(*a)))
+                    .collect::<Vec<_>>()
+                    .join(" · ");
+                panel = panel.child(
+                    h_flex()
+                        .gap_3()
+                        .px(px(9.))
+                        .py(px(5.))
+                        .rounded(px(5.))
+                        .bg(hex(PANEL_2))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .font_weight(FontWeight::MEDIUM)
+                                .when(!first, |d| d.text_color(hex(MUTED)))
+                                .child(g.zone.clone()),
+                        )
+                        .child(cell(44., format!("D{}", g.difficulty)))
+                        .child(cell(64., levels))
+                        .child(num(40., g.runs.to_string()))
+                        .child(num(64., trim_avg(g.avg_motes)).font_weight(FontWeight::SEMIBOLD))
+                        .child(num(60., format!("{}–{}", g.best, g.worst)))
+                        .child(num(56., format!("{:.0}", g.avg_minutes)))
+                        .child(
+                            div()
+                                .w(px(260.))
+                                .flex_none()
+                                .text_sm()
+                                .text_color(hex(MUTED))
+                                .child(tiers),
+                        ),
+                );
+            }
+        }
+        panel.child(note(
+            "lc-note",
+            self.crawls_note,
+            "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
+             Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
+             runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
+             looted inside. The level is your level when it completed, in bands of ten: the loadout's lowest where \
+             every class's level is known, else the last /who or level-up. Aliases' logs count too.",
+            cx.listener(|v, _, _, cx| {
+                v.crawls_note = !v.crawls_note;
+                cx.notify();
+            }),
+        ))
+    }
+
     fn trim_tasks(&mut self) {
         // Finished tasks are dropped as new ones start; a handful at most.
         if self._tasks.len() > 8 {
@@ -206,6 +362,7 @@ impl LootView {
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
+                self.load_crawls(cx);
             }
         }
     }
@@ -218,6 +375,7 @@ impl LootView {
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
+                self.load_crawls(cx);
             }
             Sub::All => {}
         }
@@ -650,7 +808,8 @@ impl LootView {
                     cx.notify();
                 }),
             ));
-        (count, panel)
+        let crawls = self.render_crawls(cx);
+        (count, v_flex().gap_3().child(panel).child(crawls))
     }
 
     fn render_detail(&self, d: &LootDetail, cx: &mut Context<Self>) -> Div {
@@ -878,6 +1037,26 @@ fn mote_ladder(all: &[LootTally]) -> Vec<&LootTally> {
             .then_with(|| a.item.cmp(&b.item))
     });
     m
+}
+
+/// A mote's tier as one word: "Major" for a Mote of Major Potential,
+/// "Plain" for the Mote of Potential.
+fn tier_word(name: &str) -> String {
+    let inner = name
+        .strip_prefix("Mote of ")
+        .and_then(|r| r.strip_suffix("Potential"))
+        .map(str::trim);
+    match inner {
+        Some("") => "Plain".into(),
+        Some(w) => w.to_string(),
+        None => name.to_string(),
+    }
+}
+
+/// An average to one place, without a trailing ".0".
+fn trim_avg(a: f64) -> String {
+    let s = format!("{a:.1}");
+    s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
 }
 
 /// Motes first, then the daemon's order, each half as it came.
@@ -1159,7 +1338,7 @@ fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Di
 mod tests {
     use super::{
         fates, first, is_mote, left_badge, matches, mote_ladder, mote_tier, motes_first,
-        motes_summary, plat, seen_line, worth,
+        motes_summary, plat, seen_line, tier_word, trim_avg, worth,
     };
     use norrlog_api::{LootDetail, LootTally};
 
@@ -1342,5 +1521,15 @@ mod tests {
         d.sold_total_copper = 3000;
         d.best_sale_copper = 2000;
         assert_eq!(worth(&d), "sold 2 times for 3.00p (best 2.00p, avg 1.50p)");
+    }
+
+    #[test]
+    fn crawl_tiers_read_as_one_word_and_averages_drop_a_bare_zero() {
+        assert_eq!(tier_word("Mote of Major Potential"), "Major");
+        assert_eq!(tier_word("Mote of Potential"), "Plain");
+        assert_eq!(tier_word("Odd Mote"), "Odd Mote");
+        assert_eq!(trim_avg(3.0), "3");
+        assert_eq!(trim_avg(2.25), "2.2");
+        assert_eq!(trim_avg(0.83), "0.8");
     }
 }

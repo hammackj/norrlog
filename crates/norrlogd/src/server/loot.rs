@@ -168,3 +168,17 @@ pub(super) fn log_date(day: i64) -> String {
         .map(|t| format!("{:04}-{:02}-{:02}", t.year(), t.month() as u8, t.day()))
         .unwrap_or_default()
 }
+
+/// `GET /api/crawls`: dungeon crawls by dungeon, tier and level band, over
+/// the followed log and the character's other logs.
+pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::CrawlReport> {
+    let mut runs = s.engine.locked("engine").crawl_runs();
+    for x in others(&s) {
+        runs.extend(x.crawls.iter().cloned());
+    }
+    Json(norrlog_api::CrawlReport {
+        groups: norrlog_core::crawl::summarize(&runs),
+        runs: runs.len() as u32,
+        motes: runs.iter().map(|r| r.total_motes()).sum(),
+    })
+}

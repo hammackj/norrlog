@@ -21,6 +21,9 @@ pub struct LogExtras {
     /// Sky items by `norrlog_core::items::match_key`: how many reached the
     /// bags, and how many were handed in.
     pub sky: Vec<(String, u32, u32)>,
+    /// Dungeon crawls completed.
+    #[serde(default)]
+    pub crawls: Vec<norrlog_core::crawl::CrawlRun>,
 }
 
 impl LogExtras {
@@ -34,6 +37,7 @@ impl LogExtras {
                 .map(|((day, zone, kind), t)| (*day, zone.clone(), *kind, *t))
                 .collect(),
             sky: e.sky_balances(),
+            crawls: e.crawl_runs(),
         }
     }
 }
