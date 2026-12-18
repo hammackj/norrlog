@@ -411,6 +411,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         // Filled by `Life::hello` while the initial parse runs.
         parsing: None,
     }));
+    life.set_windowed(cfg.since.is_some());
     // After `life`, which the initial parse holds off the idle exit with.
     spawn_follower_since(
         log_path.clone(),
@@ -763,7 +764,10 @@ pub(crate) fn flush_history(
     path: &Path,
     read: Option<tail::Mark>,
 ) -> Result<(), String> {
-    let encs = { engine.locked("engine").history_to_persist() };
+    let (encs, turn_ins) = {
+        let e = engine.locked("engine");
+        (e.history_to_persist(), e.sky_turn_ins())
+    };
     let source = store::source_key(path);
     let mut st = store.locked("history");
     // A whole read stands for the file, whatever it was called before.
@@ -779,6 +783,10 @@ pub(crate) fn flush_history(
         st.put_encounters(&source, &encs)
     };
     if let Err(e) = written {
+        eprintln!("[norrlogd] history write failed: {e}");
+        return Err(e.to_string());
+    }
+    if let Err(e) = st.put_sky_turnins(&turn_ins) {
         eprintln!("[norrlogd] history write failed: {e}");
         return Err(e.to_string());
     }

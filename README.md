@@ -7,8 +7,8 @@
 A log parser, DPS meter and stream overlay for **EverQuest** and **EverQuest
 Legends**. It reads the log file the game writes as you play and turns it into
 fights, damage, healing and tanking meters, buff and ability timers and
-alerts, live and across every session you have logged. It is a combat parser
-and nothing else.
+alerts, live and across every session you have logged, with the loot and coin
+beside them and, in Legends, the Plane of Sky quests.
 
 It is two programs: **norrlogd**, a small daemon that follows the log and keeps
 the history, and **Norrlog**, the desktop app that shows it. The app starts the
@@ -42,6 +42,14 @@ overlay.
   from its `.tgf.gz` export, each kept in its folders (a folder's checkbox
   turns all of it on or off), and your alerts export as a `.gtp` package for
   someone using GINA.
+- **Loot.** Every item seen dropping, taken or left on the corpse, with who
+  dropped it and how often per kill (a floor: a corpse you never opened still
+  counts), this session's haul, coin by day and zone, and in Legends the mote
+  ladder.
+- **Quests (Legends).** The Plane of Sky quests: what you hold for each, what
+  each island still owes, and every turn-in, kept in the history so a count
+  outlives its log. An `/outputfile inventory` dump tops up what you hold.
+  Settings › Display turns it off.
 - **Log search.** Any line in the log, newest first, as plain text or a
   regular expression, read from the file as it is now.
 

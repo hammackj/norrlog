@@ -2,7 +2,8 @@
 -- idempotent (IF NOT EXISTS); columns added later are added in schema.rs.
 --
 -- Older databases hold more tables than these, from the features Norrlog
--- had before it was a combat parser. Nothing reads or drops them.
+-- had before it was a combat parser. Nothing reads or drops them, but
+-- sky_turnins is read again, in the shape it last had.
 
 CREATE TABLE IF NOT EXISTS encounters (
     start        INTEGER NOT NULL,
@@ -30,6 +31,18 @@ CREATE TABLE IF NOT EXISTS class_levels (
     level INTEGER NOT NULL,
     at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (character, server, class)
+);
+
+-- Plane of Sky turn-ins, kept so a quest's count outlives the log it
+-- was read from. Two turn-ins of one quest in the same second are told
+-- apart by `occurrence`, so reading a log again adds nothing.
+CREATE TABLE IF NOT EXISTS sky_turnins (
+    character  TEXT    NOT NULL,
+    server     TEXT    NOT NULL,
+    quest      TEXT    NOT NULL,
+    at         INTEGER NOT NULL,
+    occurrence INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (character, server, quest, at, occurrence)
 );
 
 -- Alert rules. JSON rather than columns: the trigger is

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **The Loot tab is back.** Every item seen dropping, taken or left, with
+  its drill-down (who dropped it, per kill, where, what it sold for), this
+  session's haul, coin by day and zone for the followed log, and the
+  Legends mote ladder. No merchant prices: they came from the removed
+  tradeskill record.
+- **A Quests tab for the Plane of Sky** (Legends). Held counts come from
+  the log and, where one is in the game folder, the character's
+  `/outputfile inventory` dump. Turn-ins are stored in the history again;
+  ones stored before quest tracking was removed are read back. No eqldb
+  icons, links or site record. Settings › Display turns it off.
+
 ## 0.5.2 (2026-12-14)
 
 - **Legends spells are categorised again** (engine). Since the December

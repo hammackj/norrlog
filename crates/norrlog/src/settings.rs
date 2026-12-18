@@ -118,6 +118,11 @@ pub struct CheckUpdates;
 
 impl EventEmitter<CheckUpdates> for SettingsView {}
 
+/// Plane of Sky tracking was turned on or off: the Quests tab comes and goes.
+pub struct QuestsChanged;
+
+impl EventEmitter<QuestsChanged> for SettingsView {}
+
 fn input(
     window: &mut Window,
     cx: &mut Context<SettingsView>,
@@ -710,6 +715,10 @@ fn scale_json(v: f32) -> f64 {
     (f64::from(v) * 100.).round() / 100.
 }
 
+const SKY_HINT: &str = "The Quests tab: Plane of Sky turn-ins, what you hold for each quest and \
+    what each island still owes. Off hides the tab; the daemon still reads the lines, so turning it back on \
+    shows everything.";
+
 const THEME_HINT: &str = "The default matches hammackj.com, so the tools read as one family. Applies to \
     this window; the overlay keeps its own palette, tuned against game footage rather than a desktop.";
 const SCALE_HINT: &str =
@@ -851,6 +860,7 @@ impl Render for SettingsView {
             "display" => v_flex()
                 .gap_3()
                 .child(self.render_display(cx))
+                .children(self.render_quests(cx))
                 .child(self.render_updates(cx)),
             "overlay" => v_flex().child(self.overlay.clone()),
             "classes" => v_flex()
@@ -934,6 +944,28 @@ impl SettingsView {
             .when_some(self.display_err.clone(), |d, e| {
                 d.child(div().text_sm().text_color(hex(ERR)).child(e))
             })
+    }
+
+    /// The Quests tab, on or off. Only for a game that has the Plane of Sky:
+    /// Legends.
+    fn render_quests(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if !crate::features::has("sky") {
+            return None;
+        }
+        Some(
+            card("Quests")
+                .child(
+                    Checkbox::new("track-sky")
+                        .label("Track Plane of Sky quests")
+                        .checked(crate::features::sky_wanted())
+                        .on_click(cx.listener(|v, on: &bool, _, cx| {
+                            crate::features::set_sky_wanted(*on);
+                            v.save_display("trackSkyQuests", serde_json::json!(*on), cx);
+                            cx.emit(QuestsChanged);
+                        })),
+                )
+                .child(hint(SKY_HINT)),
+        )
     }
 
     fn render_updates(&self, cx: &mut Context<Self>) -> Div {

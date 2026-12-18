@@ -1,4 +1,5 @@
-//! Fights and class levels: what a character did, stored and read back.
+//! Fights, class levels and Sky turn-ins: what a character did, stored and
+//! read back.
 
 use super::*;
 
@@ -73,6 +74,40 @@ impl Store {
         )?;
         tx.commit()?;
         Ok(encs.len())
+    }
+
+    /// Record Sky turn-ins. One already stored (the same quest, second and
+    /// occurrence within that second) is left alone, so reading a log
+    /// again adds nothing.
+    pub fn put_sky_turnins(&mut self, rows: &[norrlog_core::skyquest::SkyTurnIn]) -> Result<usize> {
+        let (c, sv) = (self.character.clone(), self.server.clone());
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR IGNORE INTO sky_turnins (character, server, quest, at, occurrence)
+                 VALUES (?1,?2,?3,?4,?5)",
+            )?;
+            for t in rows {
+                stmt.execute(params![c, sv, t.quest, t.at, t.occurrence])?;
+            }
+        }
+        tx.commit()?;
+        Ok(rows.len())
+    }
+
+    /// Turn-ins per quest, as (quest, count, most recent), across every log
+    /// ever read.
+    pub fn sky_turnin_counts(&self) -> Result<Vec<(String, u32, i64)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT quest, COUNT(*), MAX(at) FROM sky_turnins
+             WHERE character = ?1 AND server = ?2 GROUP BY quest",
+        )?;
+        let rows = stmt
+            .query_map(params![self.character, self.server], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// Record a level the player stated for one class.

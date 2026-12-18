@@ -38,6 +38,8 @@ pub struct ParserConfig {
     /// Whether an installed copy asks for a newer release on launch; absent
     /// means yes.
     pub check_for_updates: Option<bool>,
+    /// Whether the Quests tab follows Plane of Sky quests; absent means yes.
+    pub track_sky_quests: Option<bool>,
     /// The paths last followed for each game, by slug.
     pub games: BTreeMap<String, Paths>,
 }

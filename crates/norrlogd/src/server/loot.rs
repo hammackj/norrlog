@@ -1,0 +1,137 @@
+//! Loot and coin, from the engine's reading of the followed log.
+
+use super::*;
+
+#[derive(Debug, Deserialize)]
+pub(super) struct LootQuery {
+    /// Restrict to the current play session. A string so `session=1` works
+    /// as well as `session=true`.
+    #[serde(default)]
+    pub(super) session: Option<String>,
+}
+
+impl LootQuery {
+    fn session(&self) -> bool {
+        matches!(
+            self.session.as_deref(),
+            Some("1") | Some("true") | Some("yes") | Some("")
+        )
+    }
+}
+
+/// `GET /api/loot[?session=1]`: every item seen dropping, taken or left.
+pub(super) async fn loot(
+    State(s): State<AppState>,
+    Query(q): Query<LootQuery>,
+) -> Json<norrlog_api::LootList> {
+    let engine = s.engine.locked("engine");
+    let start = engine.session_start();
+    let items = engine.loot_tally_since(q.session().then_some(start));
+    Json(norrlog_api::LootList {
+        total: items.len(),
+        items,
+        // Always reported, so the UI can label the session from either list.
+        session_start: start,
+        session_coin_copper: engine.session_coin(),
+    })
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct LootItemQuery {
+    pub(super) item: String,
+}
+
+/// `GET /api/loot/item?item=`: which creatures dropped one item, how often
+/// against how many kills, where, and what it was worth. A query parameter,
+/// not a path segment: item names hold slashes, apostrophes and plus signs.
+pub(super) async fn loot_item(
+    State(s): State<AppState>,
+    Query(q): Query<LootItemQuery>,
+) -> Response {
+    let engine = s.engine.locked("engine");
+    match engine.loot_detail(&q.item) {
+        Some(d) => Json(d).into_response(),
+        None => api_error(StatusCode::NOT_FOUND, "no such item in this log"),
+    }
+}
+
+/// `GET /api/coin`: this session's coin and rate, and the followed log's
+/// totals by day and zone.
+pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinReport> {
+    let e = s.engine.locked("engine");
+    let (start, now) = (e.session_start(), e.now());
+    let session = if start > 0 {
+        coin_split(e.coin().by_kind_since(start))
+    } else {
+        norrlog_api::CoinSplit::default()
+    };
+    let elapsed = now - start;
+    let mut report = norrlog_api::CoinReport {
+        session_start: start,
+        now,
+        session,
+        per_hour: (start > 0 && elapsed >= 300)
+            .then(|| (session.income as f64 * 3600.0 / elapsed as f64).round() as u64),
+        last_hour: e.coin().income_since(now - 3600),
+        all_time: coin_split(e.coin().by_kind_since(i64::MIN)),
+        partial: s.life.windowed(),
+        ..Default::default()
+    };
+    let mut days: std::collections::BTreeMap<i64, (u64, u64)> = Default::default();
+    let mut zones: HashMap<String, u64> = Default::default();
+    for ((day, zone, kind), c) in e.coin().totals() {
+        let d = days.entry(*day).or_default();
+        if kind.income() {
+            d.0 += c.copper;
+            if !zone.is_empty() {
+                *zones.entry(zone.clone()).or_default() += c.copper;
+            }
+        } else {
+            d.1 += c.copper;
+        }
+        report.since = Some(report.since.map_or(c.first, |f| f.min(c.first)));
+    }
+    report.days = days
+        .into_iter()
+        .rev()
+        .take(14)
+        .map(|(day, (income, spent))| norrlog_api::CoinDay {
+            date: log_date(day),
+            income,
+            spent,
+        })
+        .collect();
+    let mut zones: Vec<norrlog_api::CoinZone> = zones
+        .into_iter()
+        .map(|(zone, income)| norrlog_api::CoinZone { zone, income })
+        .collect();
+    zones.sort_by(|a, b| b.income.cmp(&a.income).then(a.zone.cmp(&b.zone)));
+    zones.truncate(8);
+    report.zones = zones;
+    Json(report)
+}
+
+pub(super) fn coin_split(
+    by: std::collections::BTreeMap<norrlog_core::coin::CoinKind, u64>,
+) -> norrlog_api::CoinSplit {
+    use norrlog_core::coin::CoinKind as K;
+    let get = |k| by.get(&k).copied().unwrap_or(0);
+    let split = norrlog_api::CoinSplit {
+        corpse: get(K::Corpse),
+        autosold: get(K::AutoSold),
+        merchant: get(K::Merchant),
+        spent: get(K::Spent),
+        income: 0,
+    };
+    norrlog_api::CoinSplit {
+        income: split.corpse + split.autosold + split.merchant,
+        ..split
+    }
+}
+
+/// `YYYY-MM-DD` for a day number of the log's clock.
+pub(super) fn log_date(day: i64) -> String {
+    time::OffsetDateTime::from_unix_timestamp(day * 86_400)
+        .map(|t| format!("{:04}-{:02}-{:02}", t.year(), t.month() as u8, t.day()))
+        .unwrap_or_default()
+}

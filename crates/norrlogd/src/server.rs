@@ -8,16 +8,18 @@ mod alerts;
 mod character;
 mod fights;
 mod logs;
+mod loot;
 mod marks;
 mod pages;
 
 mod panels;
+mod sky;
 mod sockets;
 mod stored;
 
 use self::{
-    alerts::*, character::*, fights::*, logs::*, marks::*, pages::*, panels::*, sockets::*,
-    stored::*,
+    alerts::*, character::*, fights::*, logs::*, loot::*, marks::*, pages::*, panels::*, sky::*,
+    sockets::*, stored::*,
 };
 
 use crate::engine::{Engine, Snapshot};
@@ -82,6 +84,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mobs", get(mobs))
         .route("/api/classes", get(classes))
         .route("/api/procs", get(procs))
+        .route("/api/loot", get(loot))
+        .route("/api/loot/item", get(loot_item))
+        .route("/api/coin", get(coin))
+        .route("/api/sky", get(sky))
         .route("/api/logs", get(logs))
         .route("/api/class-levels", get(class_levels).post(set_class_level))
         .route("/api/encounters/export", get(export_encounters))
@@ -164,6 +170,9 @@ pub struct Life {
     /// the server answers meanwhile with nothing reading the log, and a
     /// client should be able to tell that from a quiet evening.
     log_error: Mutex<Option<String>>,
+    /// The log was read from a `--since` window, not from its start: what
+    /// the engine totals over the whole log is then a floor.
+    windowed: std::sync::atomic::AtomicBool,
 }
 
 impl Life {
@@ -179,6 +188,7 @@ impl Life {
             parse_total: Default::default(),
             busy: Default::default(),
             log_error: Default::default(),
+            windowed: Default::default(),
         }
     }
 
@@ -221,6 +231,15 @@ impl Life {
 
     pub fn stays(&self) -> bool {
         self.stay.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Whether the log was read from a window rather than from its start.
+    pub fn windowed(&self) -> bool {
+        self.windowed.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn set_windowed(&self, on: bool) {
+        self.windowed.store(on, std::sync::atomic::Ordering::SeqCst);
     }
 
     pub fn set_stay(&self, on: bool) {

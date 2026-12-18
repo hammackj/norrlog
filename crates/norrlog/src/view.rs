@@ -19,6 +19,8 @@ use std::sync::Arc;
 pub const TABS: &[(&str, &str)] = &[
     ("dashboard", "Dashboard"),
     ("encounters", "Encounters"),
+    ("loot", "Loot"),
+    ("quests", "Quests"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
@@ -54,6 +56,8 @@ pub struct Shell {
     link: Link,
     rt: tokio::runtime::Handle,
     encounters: Entity<crate::encounters::EncountersView>,
+    loot: Entity<crate::loot::LootView>,
+    sky: Entity<crate::sky::SkyView>,
     classes: Entity<crate::classes::ClassesView>,
     character: Entity<crate::character::CharacterView>,
     search: Entity<crate::search::SearchView>,
@@ -100,9 +104,10 @@ impl Shell {
         // a window killed with the session never gets to say goodbye.
         let mut subs =
             vec![cx.observe_window_bounds(window, |v, window, _| v.remember_bounds(window))];
-        // Classes is a section of Character now.
+        // Classes is a section of Character now, and Sky is the Quests tab.
         let saved = match state.tab.as_str() {
             "classes" => "character",
+            "sky" => "quests",
             t => t,
         };
         let tab = TABS
@@ -111,12 +116,29 @@ impl Shell {
             .map(|t| t.0)
             .unwrap_or("dashboard");
         let encounters = cx.new(|cx| crate::encounters::EncountersView::new(window, cx));
+        let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
+        let sky = cx.new(|_| crate::sky::SkyView::new());
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
         let search = cx.new(|cx| crate::search::SearchView::new(window, cx));
         let alerts = cx.new(|cx| crate::alerts::AlertsView::new(window, cx));
         let settings = cx.new(|cx| crate::settings::SettingsView::new(restart, window, cx));
+        // Turning Plane of Sky tracking on or off redraws the tab and the nav:
+        // both are drawn cached, so nothing else would.
+        subs.push(cx.subscribe(
+            &settings,
+            |v: &mut Self, _, _: &crate::settings::QuestsChanged, cx| {
+                if !crate::features::tab_shown(v.tab) {
+                    v.tab = "dashboard";
+                }
+                v.sky.update(cx, |s, cx| {
+                    s.load(cx);
+                    cx.notify();
+                });
+                cx.notify();
+            },
+        ));
         let update = cx.new(|_| crate::update::UpdateBar::new());
         subs.push(cx.subscribe(
             &settings,
@@ -140,6 +162,8 @@ impl Shell {
             link: Link::Attaching,
             rt,
             encounters,
+            loot,
+            sky,
             classes,
             character,
             back: "dashboard",
@@ -185,6 +209,12 @@ impl Shell {
         client: Box<norrlog_client::Client>,
         cx: &mut Context<Self>,
     ) {
+        crate::features::set_game(&hello.game);
+        // A tab this game does not have (Quests, for live EverQuest) gives
+        // way to the Dashboard.
+        if !crate::features::tab_shown(self.tab) {
+            self.tab = "dashboard";
+        }
         let api = crate::api::Api {
             rt: self.rt.clone(),
             client: *client,
@@ -204,6 +234,18 @@ impl Shell {
             v.set_api(Some(api.clone()), cx);
             if open == "encounters" {
                 v.load(false, cx);
+            }
+        });
+        self.loot.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "loot" {
+                v.load_open(cx);
+            }
+        });
+        self.sky.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "quests" {
+                v.load(cx);
             }
         });
         self.character
@@ -238,6 +280,20 @@ impl Shell {
         let visible = self.tab == "encounters";
         self.encounters
             .update(cx, |v, cx| v.newest_closed(newest, visible, cx));
+        let totals = s.get("totals");
+        let played = totals
+            .and_then(|t| t.get("played_seconds"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let sessions = totals
+            .and_then(|t| t.get("sessions"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let loot_open = self.tab == "loot";
+        self.loot
+            .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
+        let sky_open = self.tab == "quests";
+        self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
         // Every push, whichever tab is open, as renderSnapshot does.
         let classes = s
             .get("classes")
@@ -306,6 +362,8 @@ impl Shell {
             o.update(cx, |v, cx| v.set_api(None, cx));
         }
         self.encounters.update(cx, |v, cx| v.set_api(None, cx));
+        self.loot.update(cx, |v, cx| v.set_api(None, cx));
+        self.sky.update(cx, |v, cx| v.set_api(None, cx));
         self.character.update(cx, |v, cx| v.set_api(None, cx));
         self.search.update(cx, |v, cx| v.set_api(None, cx));
         self.alerts.update(cx, |v, cx| v.set_api(None, cx));
@@ -342,6 +400,13 @@ impl Shell {
         // As the renderer does: opening a tab fetches it afresh.
         if tab == "encounters" {
             self.encounters.update(cx, |v, cx| v.load(false, cx));
+        }
+        // All, whichever subtab is showing.
+        if tab == "loot" {
+            self.loot.update(cx, |v, cx| v.load_open(cx));
+        }
+        if tab == "quests" {
+            self.sky.update(cx, |v, cx| v.load(cx));
         }
         self.alerts
             .update(cx, |v, cx| v.set_visible(tab == "alerts", cx));
@@ -590,6 +655,9 @@ impl Shell {
             .border_b_1()
             .border_color(hex(BORDER));
         for &(id, label) in TABS {
+            if !crate::features::tab_shown(id) {
+                continue;
+            }
             let on = self.tab == id;
             nav = nav.child(
                 div()
@@ -673,6 +741,16 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
+            "loot" => self
+                .loot
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
+            "quests" => self
+                .sky
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
             "character" => self
                 .character
                 .clone()
@@ -715,7 +793,13 @@ impl Render for Shell {
             .child(
                 if matches!(
                     self.tab,
-                    "encounters" | "character" | "search" | "alerts" | "dashboard"
+                    "encounters"
+                        | "loot"
+                        | "quests"
+                        | "character"
+                        | "search"
+                        | "alerts"
+                        | "dashboard"
                 ) && !self.link.down()
                     || self.tab == "settings"
                 {

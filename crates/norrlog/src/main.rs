@@ -25,15 +25,18 @@ mod encounters;
 mod fight;
 // The shared toolkit the tab ports draw on; ahead of its users for now.
 mod eqlogparser;
+mod features;
 #[allow(dead_code)]
 mod format;
 mod gina;
+mod loot;
 mod meter_export;
 mod overlay;
 mod overlay_settings;
 mod parts;
 mod search;
 mod settings;
+mod sky;
 mod sound;
 mod spell_tip;
 mod state;
@@ -91,6 +94,7 @@ fn main() {
             gpui_component::init(cx);
             theme::set_palette(&cfg.theme);
             theme::set_scale(cfg.ui_scale.unwrap_or(1.));
+            features::set_sky_wanted(cfg.track_sky_quests.unwrap_or(true));
             theme::apply(cx);
             let bounds = match state.bounds {
                 Some(r) => {
