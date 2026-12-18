@@ -4,6 +4,30 @@
 use super::*;
 
 impl Store {
+    /// Have every log read once more, once, when `log_extras` is new: the
+    /// logs already marked read have no row there, and catch-up skips a log
+    /// whose mark holds. Taken before `migrate` creates the table.
+    pub(super) fn reread_for_extras(&mut self) -> Result<()> {
+        let present: bool = self
+            .conn
+            .prepare(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'log_extras'",
+            )?
+            .query_row([], |r| r.get::<_, i64>(0))?
+            > 0;
+        let sources: bool = self
+            .conn
+            .prepare(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sources'",
+            )?
+            .query_row([], |r| r.get::<_, i64>(0))?
+            > 0;
+        if !present && sources {
+            self.conn.execute_batch("UPDATE sources SET bytes = 0")?;
+        }
+        Ok(())
+    }
+
     /// Add the identity and fingerprint of what was read to `sources`, once.
     /// Rows from before have neither, so each log is read once more, as the
     /// only way to know a size-only mark was about the file there now.

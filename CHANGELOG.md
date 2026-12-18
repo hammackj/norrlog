@@ -12,6 +12,13 @@
   `/outputfile inventory` dump. Turn-ins are stored in the history again;
   ones stored before quest tracking was removed are read back. No eqldb
   icons, links or site record. Settings › Display turns it off.
+- **Legends aliases.** Settings › General names the other names a
+  character plays under (kept in `aliases.json` in the config folder). Each
+  alias's log is filed under the character: its fights, class levels and
+  Sky turn-ins, and its loot, coin and Sky holdings count in the Loot and
+  Quests tabs beside the followed log. The newest inventory dump of any of
+  the names tops up what is held. Logs already read are read once more on
+  the first start, so what they saw of loot and coin is kept.
 
 ## 0.5.2 (2026-12-14)
 

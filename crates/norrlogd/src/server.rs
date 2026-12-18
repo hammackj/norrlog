@@ -5,6 +5,7 @@
 //! so the Electron windows and OBS all consume exactly the same page.
 
 mod alerts;
+mod aliases;
 mod character;
 mod fights;
 mod logs;
@@ -18,8 +19,8 @@ mod sockets;
 mod stored;
 
 use self::{
-    alerts::*, character::*, fights::*, logs::*, loot::*, marks::*, pages::*, panels::*, sky::*,
-    sockets::*, stored::*,
+    alerts::*, aliases::*, character::*, fights::*, logs::*, loot::*, marks::*, pages::*,
+    panels::*, sky::*, sockets::*, stored::*,
 };
 
 use crate::engine::{Engine, Snapshot};
@@ -30,7 +31,7 @@ use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::broadcast;
@@ -88,6 +89,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/loot/item", get(loot_item))
         .route("/api/coin", get(coin))
         .route("/api/sky", get(sky))
+        .route("/api/aliases", get(get_aliases).post(set_aliases))
         .route("/api/logs", get(logs))
         .route("/api/class-levels", get(class_levels).post(set_class_level))
         .route("/api/encounters/export", get(export_encounters))

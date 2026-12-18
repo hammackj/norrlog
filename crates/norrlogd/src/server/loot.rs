@@ -1,4 +1,5 @@
-//! Loot and coin, from the engine's reading of the followed log.
+//! Loot and coin: the engine's reading of the followed log, and what the
+//! history keeps of the character's other logs (an alias's, an older one).
 
 use super::*;
 
@@ -24,15 +25,25 @@ pub(super) async fn loot(
     State(s): State<AppState>,
     Query(q): Query<LootQuery>,
 ) -> Json<norrlog_api::LootList> {
-    let engine = s.engine.locked("engine");
-    let start = engine.session_start();
-    let items = engine.loot_tally_since(q.session().then_some(start));
+    let (mine, start, coin) = {
+        let e = s.engine.locked("engine");
+        (e.sightings(), e.session_start(), e.session_coin())
+    };
+    // Other logs are never this session's.
+    let items = if q.session() {
+        crate::engine::loot_tally(&[&mine], Some(start))
+    } else {
+        let others = others(&s);
+        let mut all: Vec<&crate::engine::Sightings> = vec![&mine];
+        all.extend(others.iter().map(|x| &x.sightings));
+        crate::engine::loot_tally(&all, None)
+    };
     Json(norrlog_api::LootList {
         total: items.len(),
         items,
         // Always reported, so the UI can label the session from either list.
         session_start: start,
-        session_coin_copper: engine.session_coin(),
+        session_coin_copper: coin,
     })
 }
 
@@ -48,16 +59,25 @@ pub(super) async fn loot_item(
     State(s): State<AppState>,
     Query(q): Query<LootItemQuery>,
 ) -> Response {
-    let engine = s.engine.locked("engine");
-    match engine.loot_detail(&q.item) {
+    let mine = s.engine.locked("engine").sightings();
+    let others = others(&s);
+    let mut all: Vec<&crate::engine::Sightings> = vec![&mine];
+    all.extend(others.iter().map(|x| &x.sightings));
+    match crate::engine::loot_detail(&all, &q.item) {
         Some(d) => Json(d).into_response(),
         None => api_error(StatusCode::NOT_FOUND, "no such item in this log"),
     }
 }
 
-/// `GET /api/coin`: this session's coin and rate, and the followed log's
-/// totals by day and zone.
+/// The character's other logs' extras.
+pub(super) fn others(s: &AppState) -> Vec<std::sync::Arc<crate::extras::LogExtras>> {
+    crate::extras::others(s.store.as_ref(), &crate::store::source_key(&s.log_path))
+}
+
+/// `GET /api/coin`: this session's coin and rate, and the totals by day and
+/// zone over the followed log and the character's other logs.
 pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinReport> {
+    let others = others(&s);
     let e = s.engine.locked("engine");
     let (start, now) = (e.session_start(), e.now());
     let session = if start > 0 {
@@ -73,14 +93,26 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
         per_hour: (start > 0 && elapsed >= 300)
             .then(|| (session.income as f64 * 3600.0 / elapsed as f64).round() as u64),
         last_hour: e.coin().income_since(now - 3600),
-        all_time: coin_split(e.coin().by_kind_since(i64::MIN)),
+        all_time: norrlog_api::CoinSplit::default(),
         partial: s.life.windowed(),
         ..Default::default()
     };
     let mut days: std::collections::BTreeMap<i64, (u64, u64)> = Default::default();
     let mut zones: HashMap<String, u64> = Default::default();
-    for ((day, zone, kind), c) in e.coin().totals() {
-        let d = days.entry(*day).or_default();
+    let mut all: std::collections::BTreeMap<norrlog_core::coin::CoinKind, u64> = Default::default();
+    let rows = e
+        .coin()
+        .totals()
+        .iter()
+        .map(|((day, zone, kind), c)| (*day, zone, *kind, c))
+        .chain(others.iter().flat_map(|x| {
+            x.coin
+                .iter()
+                .map(|(day, zone, kind, c)| (*day, zone, *kind, c))
+        }));
+    for (day, zone, kind, c) in rows {
+        *all.entry(kind).or_default() += c.copper;
+        let d = days.entry(day).or_default();
         if kind.income() {
             d.0 += c.copper;
             if !zone.is_empty() {
@@ -91,6 +123,7 @@ pub(super) async fn coin(State(s): State<AppState>) -> Json<norrlog_api::CoinRep
         }
         report.since = Some(report.since.map_or(c.first, |f| f.min(c.first)));
     }
+    report.all_time = coin_split(all);
     report.days = days
         .into_iter()
         .rev()

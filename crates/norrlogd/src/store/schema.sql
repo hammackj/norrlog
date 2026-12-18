@@ -45,6 +45,19 @@ CREATE TABLE IF NOT EXISTS sky_turnins (
     PRIMARY KEY (character, server, quest, at, occurrence)
 );
 
+-- What each log saw of loot, coin and the Sky quests, kept so a
+-- character's other logs (an alias's, an old one) count beside the one
+-- followed. One JSON row per log, replaced on each whole read when its
+-- stamp moves: it is only ever read whole.
+CREATE TABLE IF NOT EXISTS log_extras (
+    character TEXT NOT NULL,
+    server    TEXT NOT NULL,
+    source    TEXT NOT NULL,
+    stamp     TEXT NOT NULL,
+    data      TEXT NOT NULL,
+    PRIMARY KEY (character, server, source)
+);
+
 -- Alert rules. JSON rather than columns: the trigger is
 -- a tagged union whose arms grow, and columns would have to be
 -- migrated every time one is added.

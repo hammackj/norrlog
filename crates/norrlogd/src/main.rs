@@ -13,8 +13,10 @@
 // release runs clean without it: `cargo clippy -p norrlogd`.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
+mod aliases;
 mod catchup;
 mod checkpoint;
+mod extras;
 use norrlog_engine as engine;
 mod locks;
 mod logring;
@@ -368,7 +370,13 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
     let engine =
         Engine::with_game(player.clone(), spell_db, game).with_settings_dir(paths::config_dir());
 
-    let history = open_history(&player, &server);
+    // An alias's log is filed under its character (see `aliases`).
+    let aliases = aliases::load();
+    let character = aliases::main_name(&aliases, &player, &server);
+    if character != player {
+        eprintln!("[norrlogd] {player} is an alias of {character} on {server}");
+    }
+    let history = open_history(&character, &server);
 
     let mut engine = engine;
     if let Some(store) = &history {
@@ -764,11 +772,28 @@ pub(crate) fn flush_history(
     path: &Path,
     read: Option<tail::Mark>,
 ) -> Result<(), String> {
-    let (encs, turn_ins) = {
+    let (encs, turn_ins, stamp) = {
         let e = engine.locked("engine");
-        (e.history_to_persist(), e.sky_turn_ins())
+        (e.history_to_persist(), e.sky_turn_ins(), e.loot_stamp())
     };
     let source = store::source_key(path);
+    // A whole read's loot, coin and Sky holdings, for the character's other
+    // logs to count. Built only when they have moved, as on a long log it is
+    // the largest thing written, and with neither lock held across both.
+    let moved = read.is_some()
+        && store
+            .locked("history")
+            .log_extras_stamp(&source)
+            .ok()
+            .flatten()
+            .as_deref()
+            != Some(stamp.as_str());
+    let extras = if moved {
+        let x = extras::LogExtras::of(&engine.locked("engine"));
+        Some(serde_json::to_string(&x).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
     let mut st = store.locked("history");
     // A whole read stands for the file, whatever it was called before.
     if let Some(mark) = &read {
@@ -789,6 +814,12 @@ pub(crate) fn flush_history(
     if let Err(e) = st.put_sky_turnins(&turn_ins) {
         eprintln!("[norrlogd] history write failed: {e}");
         return Err(e.to_string());
+    }
+    if let Some(data) = &extras {
+        if let Err(e) = st.put_log_extras(&source, &stamp, data) {
+            eprintln!("[norrlogd] history write failed: {e}");
+            return Err(e.to_string());
+        }
     }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -110,6 +110,42 @@ impl Store {
         Ok(rows)
     }
 
+    /// The stamp stored with `source`'s extras, if any.
+    pub fn log_extras_stamp(&self, source: &str) -> Result<Option<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT stamp FROM log_extras WHERE character = ?1 AND server = ?2 AND source = ?3",
+        )?;
+        let mut rows = stmt.query(params![self.character, self.server, source])?;
+        Ok(match rows.next()? {
+            Some(r) => Some(r.get(0)?),
+            None => None,
+        })
+    }
+
+    /// Keep `source`'s extras (JSON), replacing what was there.
+    pub fn put_log_extras(&mut self, source: &str, stamp: &str, data: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO log_extras (character, server, source, stamp, data)
+             VALUES (?1,?2,?3,?4,?5)",
+            params![self.character, self.server, source, stamp, data],
+        )?;
+        Ok(())
+    }
+
+    /// Every other log's extras of this character, as (source, stamp, JSON).
+    pub fn log_extras_except(&self, source: &str) -> Result<Vec<(String, String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT source, stamp, data FROM log_extras
+             WHERE character = ?1 AND server = ?2 AND source != ?3",
+        )?;
+        let rows = stmt
+            .query_map(params![self.character, self.server, source], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
     /// Record a level the player stated for one class.
     pub fn put_class_level(&mut self, class: &str, level: u32, at: i64) -> Result<()> {
         self.conn.execute(

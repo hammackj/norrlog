@@ -111,7 +111,32 @@ pub struct SettingsView {
     _poll: Option<Task<()>>,
     /// The overlay cards. The shell listens to them.
     pub overlay: Entity<crate::overlay_settings::OverlayControls>,
+    /// The followed character's aliases as the daemon has them, and the
+    /// fields editing them (made at the first draw after they arrive).
+    aliases: Option<AliasesReply>,
+    alias_inputs: Option<(Entity<InputState>, Entity<InputState>)>,
+    aliases_note: Option<String>,
 }
+
+/// `GET /api/aliases`.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+struct AliasesReply {
+    #[serde(default)]
+    player: String,
+    #[serde(default)]
+    server: String,
+    #[serde(default)]
+    character: String,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    restart_needed: bool,
+}
+
+const ALIAS_HINT: &str = "In EverQuest Legends one character can play under other names, each writing its \
+    own log. Name them here and every log of theirs counts as this character's: fights, class levels, Plane \
+    of Sky turn-ins and holdings, loot and coin. Saving restarts the daemon; logs read before are filed again \
+    as the daemon reads them.";
 
 /// Check now, under Updates: the shell's update bar answers.
 pub struct CheckUpdates;
@@ -187,6 +212,9 @@ impl SettingsView {
             picking: None,
             _poll: None,
             overlay: cx.new(|cx| crate::overlay_settings::OverlayControls::new(window, cx)),
+            aliases: None,
+            alias_inputs: None,
+            aliases_note: None,
         }
     }
 
@@ -220,6 +248,9 @@ impl SettingsView {
             }
         }
         self.api = api;
+        self.aliases = None;
+        self.alias_inputs = None;
+        self.load_aliases(cx);
         self._poll = self.api.as_ref().map(|_| {
             cx.spawn(async move |this, cx| {
                 loop {
@@ -840,7 +871,14 @@ pub const SECTIONS: &[(&str, &str)] = &[
 ];
 
 impl Render for SettingsView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let (Some(a), None) = (&self.aliases, &self.alias_inputs) {
+            let (who, names) = (a.character.clone(), a.aliases.join(", "));
+            self.alias_inputs = Some((
+                input(window, cx, "Tharn", &who),
+                input(window, cx, "Brisa, Oskel", &names),
+            ));
+        }
         let section = self.section;
         let mut picks = h_flex().gap_2().flex_wrap();
         for &(id, label) in SECTIONS {
@@ -868,7 +906,10 @@ impl Render for SettingsView {
                 .child(self.render_modules(cx))
                 .child(self.render_marks(cx)),
             "log" => v_flex().child(self.render_daemon_log(cx)),
-            _ => v_flex().child(self.render_paths(cx)),
+            _ => v_flex()
+                .gap_3()
+                .child(self.render_paths(cx))
+                .children(self.render_aliases(cx)),
         };
         v_flex().size_full().gap_3().child(picks).child(
             div()
@@ -966,6 +1007,101 @@ impl SettingsView {
                 )
                 .child(hint(SKY_HINT)),
         )
+    }
+
+    fn load_aliases(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            let got = api.get::<AliasesReply>("/api/aliases".into()).await;
+            let _ = this.update(cx, |v, cx| {
+                v.aliases = got.ok();
+                v.alias_inputs = None;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn save_aliases(&mut self, cx: &mut Context<Self>) {
+        let (Some(api), Some((who, names))) = (self.api.clone(), self.alias_inputs.clone()) else {
+            return;
+        };
+        let character = who.read(cx).value().trim().to_string();
+        let aliases: Vec<String> = names
+            .read(cx)
+            .value()
+            .split([',', ' '])
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(str::to_string)
+            .collect();
+        let body = serde_json::json!({ "character": character, "aliases": aliases });
+        let post = api.post_json("/api/aliases".into(), body);
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            let done = post.await;
+            let _ = this.update(cx, |v, cx| {
+                match done {
+                    Ok(()) => {
+                        v.aliases_note = None;
+                        match v.apply(serde_json::Map::new(), true) {
+                            Ok(_) => v.say("Aliases saved — daemon restarting…", 6, cx),
+                            Err(e) => v.say(e, 6, cx),
+                        }
+                    }
+                    Err(e) => v.aliases_note = Some(format!("Not saved: {e}")),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// The followed character's aliases. Legends only.
+    fn render_aliases(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if !crate::features::has("sky") || self.api.is_none() {
+            return None;
+        }
+        let mut c = card("Aliases");
+        let (Some(a), Some((who, names))) = (&self.aliases, &self.alias_inputs) else {
+            return Some(c.child(hint("Asking the daemon…")));
+        };
+        let following = if a.player.eq_ignore_ascii_case(&a.character) {
+            format!("Following {} on {}.", a.player, a.server)
+        } else {
+            format!(
+                "Following {} on {}, an alias of {}.",
+                a.player, a.server, a.character
+            )
+        };
+        c = c
+            .child(hint(following))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().w(px(110.)).child("Character"))
+                    .child(div().w(px(180.)).child(Input::new(who).small())),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().w(px(110.)).child("Also plays as"))
+                    .child(div().flex_1().child(Input::new(names).small()))
+                    .child(
+                        Button::new("save-aliases")
+                            .label("Save")
+                            .small()
+                            .primary()
+                            .on_click(cx.listener(|v, _, _, cx| v.save_aliases(cx))),
+                    ),
+            )
+            .child(hint(ALIAS_HINT));
+        if a.restart_needed {
+            c = c.child(hint("Saved but not yet in effect: the daemon files under the old name until it restarts."));
+        }
+        if let Some(n) = &self.aliases_note {
+            c = c.child(div().text_sm().text_color(hex(ERR)).child(n.clone()));
+        }
+        Some(c)
     }
 
     fn render_updates(&self, cx: &mut Context<Self>) -> Div {

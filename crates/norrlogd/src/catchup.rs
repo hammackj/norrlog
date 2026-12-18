@@ -211,7 +211,9 @@ pub fn catch_up_one(
             return None;
         }
     };
-    let st = store::Store::open_as(db, &player, &server).ok()?;
+    // An alias's log is filed under its character.
+    let character = crate::aliases::main_name(&crate::aliases::load(), &player, &server);
+    let st = store::Store::open_as(db, &character, &server).ok()?;
     let store = Arc::new(Mutex::new(st));
     // The mark is what was actually read, which is to the end of the file as
     // it was when the read got there: claiming more would skip what the game

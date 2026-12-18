@@ -110,6 +110,7 @@ impl Store {
     /// Bring the tables to the current shape. The difficulty column goes on
     /// before the identity columns, whose rebuild copies it.
     fn open_schema(&mut self) -> Result<()> {
+        self.reread_for_extras()?;
         self.migrate()?;
         self.add_encounter_difficulty()?;
         self.add_identity_columns()?;
