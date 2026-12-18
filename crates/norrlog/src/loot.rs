@@ -200,13 +200,19 @@ impl LootView {
             if c.runs == 0 {
                 String::new()
             } else {
+                let minutes: f64 = c
+                    .groups
+                    .iter()
+                    .map(|g| g.avg_minutes * f64::from(g.runs))
+                    .sum();
                 format!(
-                    "{} run{}, {} mote{}, {:.1} a run",
+                    "{} run{}, {} mote{}, {} motes and {} a run",
                     c.runs,
                     if c.runs == 1 { "" } else { "s" },
                     c.motes,
                     if c.motes == 1 { "" } else { "s" },
-                    c.motes as f64 / f64::from(c.runs)
+                    trim_avg(c.motes as f64 / f64::from(c.runs)),
+                    run_time(minutes / f64::from(c.runs))
                 )
             }
         };
@@ -255,7 +261,7 @@ impl LootView {
                     .child(num(40., "runs".into()))
                     .child(num(64., "motes/run".into()))
                     .child(num(60., "best–low".into()))
-                    .child(num(56., "min/run".into()))
+                    .child(num(64., "avg time".into()))
                     .child(div().w(px(260.)).flex_none().child("per run, by tier")),
             );
             let mut last_zone: Option<&str> = None;
@@ -294,7 +300,7 @@ impl LootView {
                         .child(num(40., g.runs.to_string()))
                         .child(num(64., trim_avg(g.avg_motes)).font_weight(FontWeight::SEMIBOLD))
                         .child(num(60., format!("{}–{}", g.best, g.worst)))
-                        .child(num(56., format!("{:.0}", g.avg_minutes)))
+                        .child(num(64., run_time(g.avg_minutes)))
                         .child(
                             div()
                                 .w(px(260.))
@@ -312,7 +318,7 @@ impl LootView {
             "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
              Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
              runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
-             looted inside. The level is your level when it completed, in bands of ten: the loadout's lowest where \
+             looted inside, and the time is from first entering to the completion line. The level is your level when it completed, in bands of ten: the loadout's lowest where \
              every class's level is known, else the last /who or level-up. Aliases' logs count too.",
             cx.listener(|v, _, _, cx| {
                 v.crawls_note = !v.crawls_note;
@@ -1053,6 +1059,16 @@ fn tier_word(name: &str) -> String {
     }
 }
 
+/// A run's length: "40m", "1h 33m".
+fn run_time(minutes: f64) -> String {
+    let m = minutes.round().max(0.0) as u64;
+    if m < 60 {
+        format!("{m}m")
+    } else {
+        format!("{}h {:02}m", m / 60, m % 60)
+    }
+}
+
 /// An average to one place, without a trailing ".0".
 fn trim_avg(a: f64) -> String {
     let s = format!("{a:.1}");
@@ -1338,7 +1354,7 @@ fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Di
 mod tests {
     use super::{
         fates, first, is_mote, left_badge, matches, mote_ladder, mote_tier, motes_first,
-        motes_summary, plat, seen_line, tier_word, trim_avg, worth,
+        motes_summary, plat, run_time, seen_line, tier_word, trim_avg, worth,
     };
     use norrlog_api::{LootDetail, LootTally};
 
@@ -1531,5 +1547,8 @@ mod tests {
         assert_eq!(trim_avg(3.0), "3");
         assert_eq!(trim_avg(2.25), "2.2");
         assert_eq!(trim_avg(0.83), "0.8");
+        assert_eq!(run_time(39.6), "40m");
+        assert_eq!(run_time(93.2), "1h 33m");
+        assert_eq!(run_time(120.0), "2h 00m");
     }
 }
