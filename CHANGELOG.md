@@ -8,6 +8,11 @@
   the filters. **Copy image** and **Save image…** put the table, as
   filtered and sorted, on the clipboard or in a PNG to share, as the
   fight meter's do.
+- **Every crawl run on its own.** The Dungeon crawls panel has two tables:
+  By dungeon, and Every run, which lists each run with when it finished,
+  its level, motes, time, motes an hour and motes by tier. The same
+  filters, sorts (newest first in place of most runs) and Copy image work
+  on both.
 - **Settings is a tab again**, the last in the bar, instead of File ›
   Settings…; the File menu is gone (closing the window quits). Its
   sections are subtabs drawn as the Loot tab's are.

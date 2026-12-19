@@ -1,52 +1,61 @@
-//! The dungeon crawl table as a picture to share: the rows the Motes
+//! The dungeon crawl tables as a picture to share: the rows the Motes
 //! subtab shows, filtered and sorted as they are there, drawn as SVG and
-//! rasterised like the fight meter's (see `meter_export`).
+//! rasterised like the fight meter's (see `meter_export`). Two layouts:
+//! by dungeon and tier, and every run.
 
 use crate::meter_export::{css, esc, fonts, svg_png};
 use crate::theme::{ACCENT, BG, BORDER, MUTED, PANEL, TEXT};
 use std::fmt::Write as _;
 
-/// One table row, already worded as the app shows it.
-#[derive(Debug, Clone)]
-pub(crate) struct Row {
-    pub zone: String,
-    pub tier: String,
-    pub runs: String,
-    pub motes: String,
-    pub best: String,
-    pub time: String,
-    pub per_hour: String,
-    pub tiers: String,
-}
+/// One column: its heading, where its text sits, whether it is
+/// right-aligned, and its font weight. The last column is drawn muted and
+/// may run long; the picture widens for it.
+pub(crate) type Col = (&'static str, f32, bool, u16);
 
-/// The narrowest the picture is; it widens for a long tier line.
+/// One table row, already worded as the app shows it, a cell per column.
+pub(crate) type Row = Vec<String>;
+
 const MIN_W: f32 = 940.;
 const ROW: f32 = 26.;
 const GAP: f32 = 4.;
 const PAD: f32 = 16.;
 const TOP: f32 = 82.;
 
-/// Where each column's text sits, and whether it is right-aligned.
-const COLS: &[(&str, f32, bool)] = &[
-    ("dungeon", PAD + 8., false),
-    ("tier", 270., false),
-    ("runs", 340., true),
-    ("motes/run", 420., true),
-    ("best–low", 500., true),
-    ("avg time", 580., true),
-    ("motes/hr", 655., true),
-    ("per run, by tier", 680., false),
+/// By dungeon and tier.
+pub(crate) const GROUPS: &[Col] = &[
+    ("dungeon", PAD + 8., false, 500),
+    ("tier", 270., false, 400),
+    ("runs", 340., true, 400),
+    ("motes/run", 420., true, 700),
+    ("best–low", 500., true, 400),
+    ("avg time", 580., true, 400),
+    ("motes/hr", 655., true, 600),
+    ("per run, by tier", 680., false, 400),
 ];
 
-fn svg(heading: &str, sub: &str, rows: &[Row], font: &str) -> String {
+/// Every run.
+pub(crate) const RUNS: &[Col] = &[
+    ("dungeon", PAD + 8., false, 500),
+    ("tier", 270., false, 400),
+    ("finished", 305., false, 400),
+    ("level", 440., true, 400),
+    ("motes", 500., true, 700),
+    ("time", 580., true, 400),
+    ("motes/hr", 655., true, 600),
+    ("by tier", 680., false, 400),
+];
+
+fn svg(heading: &str, sub: &str, cols: &[Col], rows: &[Row], font: &str) -> String {
     let h = TOP + rows.len().max(1) as f32 * (ROW + GAP) + 28.;
+    let last = cols.len() - 1;
     // About 6.6 px a character at 13 px: no text measuring before resvg.
     let longest = rows
         .iter()
-        .map(|r| r.tiers.chars().count())
+        .filter_map(|r| r.get(last))
+        .map(|c| c.chars().count())
         .max()
         .unwrap_or(0);
-    let w = MIN_W.max(COLS[7].1 + longest as f32 * 6.6 + 2. * PAD);
+    let w = MIN_W.max(cols[last].1 + longest as f32 * 6.6 + 2. * PAD);
     let font = esc(font);
     let (text, muted) = (css(TEXT), css(MUTED));
     let mut s = format!(
@@ -65,7 +74,7 @@ fn svg(heading: &str, sub: &str, rows: &[Row], font: &str) -> String {
         esc(sub)
     );
     let _ = write!(s, r#"<g fill="{muted}" font-size="11">"#);
-    for (label, x, right) in COLS {
+    for (label, x, right, _) in cols {
         let anchor = if *right { "end" } else { "start" };
         let _ = write!(
             s,
@@ -83,18 +92,9 @@ fn svg(heading: &str, sub: &str, rows: &[Row], font: &str) -> String {
             w - 2. * PAD,
             css(PANEL)
         );
-        let cells = [
-            (&r.zone, "500", text.as_str()),
-            (&r.tier, "400", text.as_str()),
-            (&r.runs, "400", text.as_str()),
-            (&r.motes, "700", text.as_str()),
-            (&r.best, "400", text.as_str()),
-            (&r.time, "400", text.as_str()),
-            (&r.per_hour, "600", text.as_str()),
-            (&r.tiers, "400", muted.as_str()),
-        ];
-        for ((value, weight, color), (_, x, right)) in cells.iter().zip(COLS) {
+        for (n, (value, (_, x, right, weight))) in r.iter().zip(cols).enumerate() {
             let anchor = if *right { "end" } else { "start" };
+            let color = if n == last { &muted } else { &text };
             let _ = write!(
                 s,
                 r#"<text x="{x}" y="{mid}" text-anchor="{anchor}" font-weight="{weight}" fill="{color}">{}</text>"#,
@@ -120,8 +120,8 @@ fn svg(heading: &str, sub: &str, rows: &[Row], font: &str) -> String {
 }
 
 /// The table as a PNG at twice its size.
-pub(crate) fn png(heading: &str, sub: &str, rows: &[Row]) -> Result<Vec<u8>, String> {
-    svg_png(&svg(heading, sub, rows, &fonts().1))
+pub(crate) fn png(heading: &str, sub: &str, cols: &[Col], rows: &[Row]) -> Result<Vec<u8>, String> {
+    svg_png(&svg(heading, sub, cols, rows, &fonts().1))
 }
 
 #[cfg(test)]
@@ -129,21 +129,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_table_draws_with_a_row_per_group() {
-        let row = Row {
-            zone: "Befallen <D4>".into(),
-            tier: "D4".into(),
-            runs: "12".into(),
-            motes: "12.2".into(),
-            best: "20–5".into(),
-            time: "26m".into(),
-            per_hour: "28".into(),
-            tiers: "Major 10 · Major frag. 2".into(),
-        };
-        let s = svg("Dungeon crawls", "12 runs", &[row.clone(), row], "Sans");
+    fn the_table_draws_with_a_row_per_line() {
+        let row: Row = [
+            "Befallen <D4>",
+            "D4",
+            "12",
+            "12.2",
+            "20–5",
+            "26m",
+            "28",
+            "Major 10 · Major frag. 2",
+        ]
+        .map(String::from)
+        .to_vec();
+        let s = svg(
+            "Dungeon crawls",
+            "12 runs",
+            GROUPS,
+            &[row.clone(), row],
+            "Sans",
+        );
         assert!(s.contains("Befallen &lt;D4&gt;"));
         assert_eq!(s.matches(">12.2<").count(), 2);
-        let png = png("Dungeon crawls", "12 runs", &[]).unwrap();
+        assert!(!s.contains(">finished<"));
+        let png = png("Dungeon crawls", "every run", RUNS, &[]).unwrap();
         assert_eq!(&png[1..4], b"PNG");
     }
 }

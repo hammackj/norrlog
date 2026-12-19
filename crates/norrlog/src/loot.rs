@@ -66,6 +66,55 @@ const CRAWL_SORTS: &[(CrawlSort, &str)] = &[
     (CrawlSort::PerHour, "Most motes an hour"),
 ];
 
+/// The crawl panel's two tables.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CrawlView {
+    /// By dungeon and tier.
+    Dungeons,
+    /// Every run on its own.
+    Runs,
+}
+
+/// A sort's name in `view`: most runs means newest first for single runs.
+fn sort_label(sort: CrawlSort, view: CrawlView) -> &'static str {
+    if sort == CrawlSort::Runs && view == CrawlView::Runs {
+        return "Newest";
+    }
+    CRAWL_SORTS.iter().find(|s| s.0 == sort).map_or("", |s| s.1)
+}
+
+/// Minutes a run took, entering to completing.
+fn run_minutes(r: &norrlog_api::CrawlRun) -> f64 {
+    (r.completed - r.started).max(0) as f64 / 60.0
+}
+
+/// Motes an hour of one run; 0 when it took no time.
+fn run_per_hour(r: &norrlog_api::CrawlRun) -> f64 {
+    let m = run_minutes(r);
+    if m > 0.0 {
+        r.total_motes() as f64 * 60.0 / m
+    } else {
+        0.0
+    }
+}
+
+/// One run's motes by tier, as "Major 10 · Major frag. 2".
+fn run_tier_line(r: &norrlog_api::CrawlRun) -> String {
+    let mut motes: Vec<(&String, &u64)> = r.motes.iter().collect();
+    // Up the ladder, a tier's fragments after its motes.
+    motes.sort_by(|a, b| {
+        mote_tier(a.0)
+            .cmp(&mote_tier(b.0))
+            .then_with(|| is_fragment(a.0).cmp(&is_fragment(b.0)))
+            .then_with(|| a.0.cmp(b.0))
+    });
+    motes
+        .iter()
+        .map(|(m, c)| format!("{} {c}", tier_word(m)))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 /// Motes an hour of a group's runs; 0 when they took no time.
 fn per_hour(g: &norrlog_api::CrawlGroup) -> f64 {
     if g.avg_minutes > 0.0 {
@@ -94,6 +143,7 @@ pub struct LootView {
     crawl_tier: Option<u8>,
     crawl_zone: Option<String>,
     crawl_sort: CrawlSort,
+    crawl_view: CrawlView,
     /// What the last Copy image or Save image did: "image" or "saved", or
     /// why it failed.
     crawl_exported: Option<Result<&'static str, String>>,
@@ -133,6 +183,7 @@ impl LootView {
             crawl_tier: None,
             crawl_zone: None,
             crawl_sort: CrawlSort::Runs,
+            crawl_view: CrawlView::Dungeons,
             crawl_exported: None,
             detail: None,
             search,
@@ -228,6 +279,7 @@ impl LootView {
     /// what the last of them did.
     fn render_crawl_export(
         &self,
+        cols: &'static [crate::crawl_export::Col],
         rows: Vec<crate::crawl_export::Row>,
         sub: String,
         cx: &mut Context<Self>,
@@ -285,8 +337,12 @@ impl LootView {
                             };
                             let made = cx
                                 .background_spawn(async move {
-                                    let png =
-                                        crate::crawl_export::png("Dungeon crawls", &sub, &rows)?;
+                                    let png = crate::crawl_export::png(
+                                        "Dungeon crawls",
+                                        &sub,
+                                        cols,
+                                        &rows,
+                                    )?;
                                     if let Some(p) = &path {
                                         std::fs::write(p, &png).map_err(|e| e.to_string())?;
                                         return Ok(None);
@@ -387,13 +443,15 @@ impl LootView {
             });
 
         let sort = self.crawl_sort;
-        let label = CRAWL_SORTS.iter().find(|s| s.0 == sort).map_or("", |s| s.1);
+        let view = self.crawl_view;
+        let label = sort_label(sort, view);
         let w = this;
         let sort_menu = Button::new("crawl-sort")
             .label(format!("Sort: {label}"))
             .small()
             .dropdown_menu(move |mut menu, _, _| {
-                for &(s, label) in CRAWL_SORTS {
+                for &(s, _) in CRAWL_SORTS {
+                    let label = sort_label(s, view);
                     let w = w.clone();
                     menu = menu.item(PopupMenuItem::new(label).checked(sort == s).on_click(
                         move |_, _, cx| {
@@ -429,10 +487,11 @@ impl LootView {
             .as_ref()
             .map(|c| c.groups.as_slice())
             .unwrap_or(&[]);
+        let tier_ok = |d: u8| self.crawl_tier.is_none_or(|t| d == t);
+        let zone_ok = |z: &str| self.crawl_zone.as_deref().is_none_or(|w| z == w);
         let mut groups: Vec<&norrlog_api::CrawlGroup> = all
             .iter()
-            .filter(|g| self.crawl_tier.is_none_or(|t| g.difficulty == t))
-            .filter(|g| self.crawl_zone.as_ref().is_none_or(|z| &g.zone == z))
+            .filter(|g| tier_ok(g.difficulty) && zone_ok(&g.zone))
             .collect();
         // The report's order is most runs first.
         match self.crawl_sort {
@@ -441,6 +500,20 @@ impl LootView {
             CrawlSort::Fastest => groups.sort_by(|a, b| a.avg_minutes.total_cmp(&b.avg_minutes)),
             CrawlSort::PerHour => groups.sort_by(|a, b| per_hour(b).total_cmp(&per_hour(a))),
         }
+        let mut runs: Vec<&norrlog_api::CrawlRun> = self
+            .crawls
+            .as_ref()
+            .map(|c| c.every.iter().collect())
+            .unwrap_or_default();
+        runs.retain(|r| tier_ok(r.difficulty) && zone_ok(&r.zone));
+        // The report's order is newest first.
+        match self.crawl_sort {
+            CrawlSort::Runs => {}
+            CrawlSort::Motes => runs.sort_by_key(|a| std::cmp::Reverse(a.total_motes())),
+            CrawlSort::Fastest => runs.sort_by(|a, b| run_minutes(a).total_cmp(&run_minutes(b))),
+            CrawlSort::PerHour => runs.sort_by(|a, b| run_per_hour(b).total_cmp(&run_per_hour(a))),
+        }
+        let view = self.crawl_view;
         let head = {
             let runs: u32 = groups.iter().map(|g| g.runs).sum();
             if runs == 0 {
@@ -463,21 +536,48 @@ impl LootView {
                 )
             }
         };
-        let export_rows: Vec<crate::crawl_export::Row> = groups
-            .iter()
-            .map(|g| crate::crawl_export::Row {
-                zone: g.zone.clone(),
-                tier: format!("D{}", g.difficulty),
-                runs: g.runs.to_string(),
-                motes: trim_avg(g.avg_motes),
-                best: format!("{}–{}", g.best, g.worst),
-                time: run_time(g.avg_minutes),
-                per_hour: trim_avg(per_hour(g)),
-                tiers: tier_line(g),
-            })
-            .collect();
+        let (cols, export_rows): (&'static [crate::crawl_export::Col], Vec<_>) = match view {
+            CrawlView::Dungeons => (
+                crate::crawl_export::GROUPS,
+                groups
+                    .iter()
+                    .map(|g| {
+                        vec![
+                            g.zone.clone(),
+                            format!("D{}", g.difficulty),
+                            g.runs.to_string(),
+                            trim_avg(g.avg_motes),
+                            format!("{}–{}", g.best, g.worst),
+                            run_time(g.avg_minutes),
+                            trim_avg(per_hour(g)),
+                            tier_line(g),
+                        ]
+                    })
+                    .collect(),
+            ),
+            CrawlView::Runs => (
+                crate::crawl_export::RUNS,
+                runs.iter()
+                    .map(|r| {
+                        vec![
+                            r.zone.clone(),
+                            format!("D{}", r.difficulty),
+                            when(Some(r.completed)),
+                            r.level.map_or("?".into(), |l| l.to_string()),
+                            r.total_motes().to_string(),
+                            run_time(run_minutes(r)),
+                            trim_avg(run_per_hour(r)),
+                            run_tier_line(r),
+                        ]
+                    })
+                    .collect(),
+            ),
+        };
         let sub = {
             let mut parts = vec![head.clone()];
+            if view == CrawlView::Runs {
+                parts.push("every run".into());
+            }
             if let Some(t) = self.crawl_tier {
                 parts.push(format!("D{t} only"));
             }
@@ -486,15 +586,37 @@ impl LootView {
             }
             let sort = self.crawl_sort;
             if sort != CrawlSort::Runs {
-                let label = CRAWL_SORTS.iter().find(|s| s.0 == sort).map_or("", |s| s.1);
-                parts.push(format!("sorted by {}", label.to_lowercase()));
+                parts.push(format!(
+                    "sorted by {}",
+                    sort_label(sort, view).to_lowercase()
+                ));
             }
             parts.retain(|p| !p.is_empty());
             parts.join(" · ")
         };
+        let view_tab = |id: &'static str, label: &'static str, v: CrawlView| {
+            div()
+                .id(id)
+                .px_2()
+                .rounded(px(5.))
+                .cursor_pointer()
+                .text_sm()
+                .when(view == v, |d| d.bg(hex(PANEL_2)).text_color(hex(ACCENT)))
+                .when(view != v, |d| {
+                    d.text_color(hex(MUTED))
+                        .hover(|st| st.text_color(hex(TEXT)))
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.crawl_view = v;
+                    this.crawl_exported = None;
+                    cx.notify();
+                }))
+        };
+        let shown = export_rows.len();
         panel = panel.child(
             h_flex()
-                .gap_1()
+                .gap_2()
                 .child(
                     div()
                         .text_xs()
@@ -502,28 +624,63 @@ impl LootView {
                         .text_color(hex(MUTED))
                         .child("DUNGEON CRAWLS"),
                 )
+                .child(view_tab(
+                    "crawl-view-dungeons",
+                    "By dungeon",
+                    CrawlView::Dungeons,
+                ))
+                .child(view_tab("crawl-view-runs", "Every run", CrawlView::Runs))
                 .child(div().text_sm().text_color(hex(MUTED)).child(head))
                 .child(div().flex_1())
-                .when(!groups.is_empty(), |d| {
-                    d.children(self.render_crawl_export(export_rows, sub, cx))
+                .when(shown > 0, |d| {
+                    d.children(self.render_crawl_export(cols, export_rows, sub, cx))
                 }),
         );
         if !all.is_empty() {
             panel = panel.child(self.render_crawl_filters(all, cx));
         }
-        if groups.is_empty() {
+        let cell = |w: f32, s: String| div().w(px(w)).flex_none().child(s);
+        let num = |w: f32, s: String| div().w(px(w)).flex_none().flex().justify_end().child(s);
+        let line = || {
+            h_flex()
+                .gap_3()
+                .px(px(9.))
+                .py(px(5.))
+                .rounded(px(5.))
+                .bg(hex(PANEL_2))
+        };
+        let zone_cell = |z: &str, dim: bool| {
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .font_weight(FontWeight::MEDIUM)
+                .when(dim, |d| d.text_color(hex(MUTED)))
+                .child(z.to_string())
+        };
+        let tiers_cell = |t: String| {
+            div()
+                .w(px(260.))
+                .flex_none()
+                .text_sm()
+                .text_color(hex(MUTED))
+                .child(t)
+        };
+        if shown == 0 {
             panel = panel.child(div().py_2().text_color(hex(MUTED)).child(
                 if self.crawls.is_none() {
                     "Loading…"
                 } else if all.is_empty() {
                     "No dungeon crawl completed yet"
+                } else if view == CrawlView::Runs
+                    && self.crawls.as_ref().is_some_and(|c| c.every.is_empty())
+                {
+                    "This daemon does not list single runs; restart it after updating"
                 } else {
                     "No crawl matches these filters"
                 },
             ));
-        } else {
-            let cell = |w: f32, s: String| div().w(px(w)).flex_none().child(s);
-            let num = |w: f32, s: String| div().w(px(w)).flex_none().flex().justify_end().child(s);
+        } else if view == CrawlView::Dungeons {
             panel = panel.child(
                 h_flex()
                     .gap_3()
@@ -543,37 +700,47 @@ impl LootView {
             for g in groups {
                 let first = last_zone != Some(g.zone.as_str());
                 last_zone = Some(g.zone.as_str());
-                let tiers = tier_line(g);
                 panel = panel.child(
-                    h_flex()
-                        .gap_3()
-                        .px(px(9.))
-                        .py(px(5.))
-                        .rounded(px(5.))
-                        .bg(hex(PANEL_2))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .font_weight(FontWeight::MEDIUM)
-                                .when(!first, |d| d.text_color(hex(MUTED)))
-                                .child(g.zone.clone()),
-                        )
+                    line()
+                        .child(zone_cell(&g.zone, !first))
                         .child(cell(44., format!("D{}", g.difficulty)))
                         .child(num(40., g.runs.to_string()))
                         .child(num(64., trim_avg(g.avg_motes)).font_weight(FontWeight::SEMIBOLD))
                         .child(num(60., format!("{}–{}", g.best, g.worst)))
                         .child(num(64., run_time(g.avg_minutes)))
                         .child(num(60., trim_avg(per_hour(g))))
+                        .child(tiers_cell(tier_line(g))),
+                );
+            }
+        } else {
+            panel = panel.child(
+                h_flex()
+                    .gap_3()
+                    .px(px(9.))
+                    .text_xs()
+                    .text_color(hex(MUTED))
+                    .child(cell(120., "finished".into()))
+                    .child(div().flex_1().child("dungeon"))
+                    .child(cell(44., "tier".into()))
+                    .child(num(40., "level".into()))
+                    .child(num(50., "motes".into()))
+                    .child(num(64., "time".into()))
+                    .child(num(60., "motes/hr".into()))
+                    .child(div().w(px(260.)).flex_none().child("by tier")),
+            );
+            for r in runs {
+                panel = panel.child(
+                    line()
+                        .child(cell(120., when(Some(r.completed))).text_color(hex(MUTED)))
+                        .child(zone_cell(&r.zone, false))
+                        .child(cell(44., format!("D{}", r.difficulty)))
+                        .child(num(40., r.level.map_or("?".into(), |l| l.to_string())))
                         .child(
-                            div()
-                                .w(px(260.))
-                                .flex_none()
-                                .text_sm()
-                                .text_color(hex(MUTED))
-                                .child(tiers),
-                        ),
+                            num(50., r.total_motes().to_string()).font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(num(64., run_time(run_minutes(r))))
+                        .child(num(60., trim_avg(run_per_hour(r))))
+                        .child(tiers_cell(run_tier_line(r))),
                 );
             }
         }
@@ -583,8 +750,9 @@ impl LootView {
             "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
              Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
              runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
-             looted inside, and the time is from first entering to the completion line. Runs are grouped by \
-             dungeon and tier, whatever the level. Aliases' logs count too.",
+             looted inside, and the time is from first entering to the completion line. By dungeon groups runs by \
+             dungeon and tier, whatever the level; Every run lists each with the level last stated before it \
+             completed. Aliases' logs count too.",
             cx.listener(|v, _, _, cx| {
                 v.crawls_note = !v.crawls_note;
                 cx.notify();
@@ -1326,8 +1494,6 @@ fn mote_ladder(all: &[LootTally]) -> Vec<&LootTally> {
     m
 }
 
-/// A mote's tier as one word: "Major" for a Mote of Major Potential,
-/// "Plain" for the Mote of Potential.
 /// A group's motes per run by tier, as "Major 10 · Major frag. 2".
 fn tier_line(g: &norrlog_api::CrawlGroup) -> String {
     g.avg_by_tier
@@ -1337,6 +1503,8 @@ fn tier_line(g: &norrlog_api::CrawlGroup) -> String {
         .join(" · ")
 }
 
+/// A mote's tier as one word: "Major" for a Mote of Major Potential,
+/// "Plain" for the Mote of Potential.
 fn tier_word(name: &str) -> String {
     let (rest, frag) = match name.strip_prefix("Fragment of ") {
         Some(r) => (r, true),

@@ -183,10 +183,17 @@ pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::Crawl
     // One character's logs, so one level timeline: a run in a log that
     // stated no level near it takes the one another log stated last.
     norrlog_core::crawl::level_runs(&mut runs, &mut timeline);
+    let groups = norrlog_core::crawl::summarize(&runs);
+    let (count, motes) = (
+        runs.len() as u32,
+        runs.iter().map(|r| r.total_motes()).sum(),
+    );
+    runs.sort_by_key(|a| std::cmp::Reverse(a.completed));
     Json(norrlog_api::CrawlReport {
-        groups: norrlog_core::crawl::summarize(&runs),
-        runs: runs.len() as u32,
-        motes: runs.iter().map(|r| r.total_motes()).sum(),
+        groups,
+        runs: count,
+        motes,
+        every: runs,
     })
 }
 
