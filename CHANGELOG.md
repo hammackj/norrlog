@@ -1,7 +1,44 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-19)
 
+- **The Loot tab is back.** Every item seen dropping, taken or left, with
+  its drill-down (who dropped it, per kill, where, what it sold for), this
+  session's haul, coin by day and zone for the followed log, and the
+  Legends mote ladder. No merchant prices: they came from the removed
+  tradeskill record.
+- **A Quests tab for the Plane of Sky** (Legends). Held counts come from
+  the log and, where one is in the game folder, the character's
+  `/outputfile inventory` dump. Turn-ins are stored in the history again;
+  ones stored before quest tracking was removed are read back. No eqldb
+  icons, links or site record. Settings › Display turns it off.
+- **Legends aliases.** Settings › General names the other names a
+  character plays under (kept in `aliases.json` in the config folder). Each
+  alias's log is filed under the character: its fights, class levels and
+  Sky turn-ins, and its loot, coin and Sky holdings count in the Loot and
+  Quests tabs beside the followed log. The newest inventory dump of any of
+  the names tops up what is held. Logs already read are read once more on
+  the first start, so what they saw of loot and coin is kept.
+- **Dungeon crawls** (Legends). Loot › Motes lists each dungeon by tier:
+  completed runs, motes per run in all and
+  by tier, the best and worst run, and minutes per run. A run is one
+  instance from entering it to leaving after the completion line, reward
+  chest included; aliases' logs count. The first start after updating
+  reads the logs whole once more, as checkpoints from before lack it.
+- **A Lockouts tab** (Legends), the old Dashboard lockout card as a tab:
+  each raid by tier on its weekly (Tuesday 10:00) and daily (10:00)
+  lockout, Void-Touched Potential 3 a week and Void Fragment of the Beyond
+  2 a week, with what paid each and the tasks taken but not yet paid.
+  Classic raids (Void-Touched Potential) and Kunark raids (Void
+  Fragments) are shown apart, each with its reward. Veeshan's Guardians
+  and Drusella Sathir are on the grid; a raid's
+  fragment counts once a week however many of its named update the task.
+  Every log of the character counts. The week is today's, even when the
+  followed log was last played days ago.
+- **Fragments of Potential count as motes**, on the ladder after each
+  tier's Motes and in the dungeon crawl table ("Major frag.").
+- **Legends' level cap is 55** (engine). At 50 a class read as capped, so
+  a level-up past it was not put down to any class.
 - **Dungeon crawls filter and sort.** Pick a tier (D4 alone, say) or one
   dungeon, and sort by most runs, most motes a run, fastest or most motes
   an hour; a motes-an-hour column is added, and the header's totals follow
@@ -22,48 +59,6 @@
   and its fights, class levels and loot were missing. The daemon now files
   them under the character when it starts, after copying the history to
   `history.db.before-alias-fold-<time>`.
-
-## 0.6.0 (2026-12-18)
-
-- **The Loot tab is back.** Every item seen dropping, taken or left, with
-  its drill-down (who dropped it, per kill, where, what it sold for), this
-  session's haul, coin by day and zone for the followed log, and the
-  Legends mote ladder. No merchant prices: they came from the removed
-  tradeskill record.
-- **A Quests tab for the Plane of Sky** (Legends). Held counts come from
-  the log and, where one is in the game folder, the character's
-  `/outputfile inventory` dump. Turn-ins are stored in the history again;
-  ones stored before quest tracking was removed are read back. No eqldb
-  icons, links or site record. Settings › Display turns it off.
-- **Legends aliases.** Settings › General names the other names a
-  character plays under (kept in `aliases.json` in the config folder). Each
-  alias's log is filed under the character: its fights, class levels and
-  Sky turn-ins, and its loot, coin and Sky holdings count in the Loot and
-  Quests tabs beside the followed log. The newest inventory dump of any of
-  the names tops up what is held. Logs already read are read once more on
-  the first start, so what they saw of loot and coin is kept.
-
-- **Dungeon crawls** (Legends). Loot › Motes lists each dungeon by tier:
-  completed runs, motes per run in all and
-  by tier, the best and worst run, and minutes per run. A run is one
-  instance from entering it to leaving after the completion line, reward
-  chest included; aliases' logs count. The first start after updating
-  reads the logs whole once more, as checkpoints from before lack it.
-
-- **A Lockouts tab** (Legends), the old Dashboard lockout card as a tab:
-  each raid by tier on its weekly (Tuesday 10:00) and daily (10:00)
-  lockout, Void-Touched Potential 3 a week and Void Fragment of the Beyond
-  2 a week, with what paid each and the tasks taken but not yet paid.
-  Classic raids (Void-Touched Potential) and Kunark raids (Void
-  Fragments) are shown apart, each with its reward. Veeshan's Guardians
-  and Drusella Sathir are on the grid; a raid's
-  fragment counts once a week however many of its named update the task.
-  Every log of the character counts. The week is today's, even when the
-  followed log was last played days ago.
-- **Fragments of Potential count as motes**, on the ladder after each
-  tier's Motes and in the dungeon crawl table ("Major frag.").
-- **Legends' level cap is 55** (engine). At 50 a class read as capped, so
-  a level-up past it was not put down to any class.
 
 ## 0.5.2 (2026-12-14)
 
