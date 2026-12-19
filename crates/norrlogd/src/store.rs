@@ -29,6 +29,7 @@
 //! afterwards.
 
 mod alerts;
+mod fold;
 mod history;
 mod schema;
 mod sources;

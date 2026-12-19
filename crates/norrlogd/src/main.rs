@@ -377,6 +377,23 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
         eprintln!("[norrlogd] {player} is an alias of {character} on {server}");
     }
     let history = open_history(&character, &server);
+    // What an alias's log stored before it was named one is the character's.
+    if let Some(store) = &history {
+        let names = aliases::names_of(&aliases, &player, &server);
+        match store
+            .locked("history")
+            .fold_aliases(&names, history_path().as_deref())
+        {
+            Ok(0) => {}
+            Ok(n) => eprintln!(
+                "[norrlogd] filed {n} stored row(s) of {} under {character}",
+                names[1..].join(", ")
+            ),
+            Err(e) => {
+                eprintln!("[norrlogd] could not file the aliases' history under {character}: {e}")
+            }
+        }
+    }
 
     let mut engine = engine;
     if let Some(store) = &history {

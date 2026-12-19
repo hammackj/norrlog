@@ -559,3 +559,65 @@ fn stored_fights_list_once_each_with_their_logs() {
         ]
     );
 }
+
+/// What an alias's log stored before the name was made an alias moves to
+/// the character: its turn-ins, fights, levels and extras. A row the
+/// character already has stays once, and a later class level wins.
+#[test]
+fn an_alias_history_is_filed_under_its_character() {
+    use norrlog_core::skyquest::SkyTurnIn;
+    let dir = std::env::temp_dir().join(format!("norrlog-store-fold-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("history.db");
+    let turn_in = |at| SkyTurnIn {
+        quest: "Cleric Test of Courage".into(),
+        at,
+        occurrence: 0,
+    };
+    {
+        let mut s = Store::open_as(&path, "Brisa", "freeport").unwrap();
+        s.put_encounters("eqlog_Brisa_freeport.txt", &[a_fight(1000, "Cazic-Thule")])
+            .unwrap();
+        s.put_sky_turnins(&[turn_in(500), turn_in(600)]).unwrap();
+        s.put_class_level("CLR", 52, 900).unwrap();
+        s.put_log_extras("eqlog_Brisa_freeport.txt", "1", "{}")
+            .unwrap();
+    }
+    {
+        let mut s = Store::open_as(&path, "Tharn", "freeport").unwrap();
+        s.put_sky_turnins(&[turn_in(600)]).unwrap();
+        s.put_class_level("CLR", 50, 100).unwrap();
+    }
+    let mut s = Store::open_as(&path, "Tharn", "freeport").unwrap();
+    assert!(
+        s.fold_aliases(&["Tharn".into(), "brisa".into()], Some(&path))
+            .unwrap()
+            > 0
+    );
+    assert_eq!(s.sky_turnin_counts().unwrap()[0].1, 2);
+    assert_eq!(s.count().unwrap(), 1);
+    assert_eq!(
+        s.class_levels().unwrap(),
+        vec![("CLR".to_string(), 52, 900)]
+    );
+    assert_eq!(s.log_extras_except("").unwrap().len(), 1);
+    assert_eq!(
+        s.fold_aliases(&["Tharn".into(), "Brisa".into()], Some(&path))
+            .unwrap(),
+        0
+    );
+    let brisa = Store::open_as(&path, "Brisa", "freeport").unwrap();
+    assert_eq!(brisa.count().unwrap(), 0);
+    let backups = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .contains("before-alias-fold")
+        })
+        .count();
+    assert_eq!(backups, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -180,12 +180,17 @@ impl Store {
     /// remove what they can prove is a duplicate, but a deleted row cannot
     /// be read back, and this is somebody's whole history.
     pub(super) fn back_up_before_repair(&self, path: &Path) -> Result<()> {
+        self.back_up(path, "before-repair")
+    }
+
+    /// Copy the database to `path` with `.<why>-<time>` added.
+    pub(super) fn back_up(&self, path: &Path, why: &str) -> Result<()> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let name = format!(
-            "{}.before-repair-{now}",
+            "{}.{why}-{now}",
             path.file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("history.db")
@@ -194,7 +199,7 @@ impl Store {
         self.conn
             .execute("VACUUM INTO ?1", params![to.to_string_lossy()])?;
         eprintln!(
-            "[norrlogd] repairing history; a copy from before is at {}",
+            "[norrlogd] changing history ({why}); a copy from before is at {}",
             to.display()
         );
         Ok(())

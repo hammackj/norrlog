@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **An alias's history moves to its character.** What a log stored
+  before its name was made an alias stayed under that name, and a log
+  already read is not read again, so its Sky turn-ins read as never made
+  and its fights, class levels and loot were missing. The daemon now files
+  them under the character when it starts, after copying the history to
+  `history.db.before-alias-fold-<time>`.
+
 ## 0.6.0 (2026-12-18)
 
 - **The Loot tab is back.** Every item seen dropping, taken or left, with
