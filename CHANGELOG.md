@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-18)
 
 - **The Loot tab is back.** Every item seen dropping, taken or left, with
   its drill-down (who dropped it, per kill, where, what it sold for), this
