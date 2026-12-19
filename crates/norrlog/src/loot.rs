@@ -187,7 +187,7 @@ impl LootView {
         self.trim_tasks();
     }
 
-    /// Dungeon crawls by dungeon, tier and level band.
+    /// Dungeon crawls by dungeon and tier.
     fn render_crawls(&self, cx: &mut Context<Self>) -> Div {
         let mut panel = v_flex()
             .gap_2()
@@ -257,7 +257,6 @@ impl LootView {
                     .text_color(hex(MUTED))
                     .child(div().flex_1().child("dungeon"))
                     .child(cell(44., "tier".into()))
-                    .child(cell(64., "levels".into()))
                     .child(num(40., "runs".into()))
                     .child(num(64., "motes/run".into()))
                     .child(num(60., "best–low".into()))
@@ -268,11 +267,6 @@ impl LootView {
             for g in groups {
                 let first = last_zone != Some(g.zone.as_str());
                 last_zone = Some(g.zone.as_str());
-                let levels = if g.level_low == 0 {
-                    "?".to_string()
-                } else {
-                    format!("{}–{}", g.level_low, g.level_high)
-                };
                 let tiers = g
                     .avg_by_tier
                     .iter()
@@ -296,7 +290,6 @@ impl LootView {
                                 .child(g.zone.clone()),
                         )
                         .child(cell(44., format!("D{}", g.difficulty)))
-                        .child(cell(64., levels))
                         .child(num(40., g.runs.to_string()))
                         .child(num(64., trim_avg(g.avg_motes)).font_weight(FontWeight::SEMIBOLD))
                         .child(num(60., format!("{}–{}", g.best, g.worst)))
@@ -318,9 +311,8 @@ impl LootView {
             "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
              Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
              runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
-             looted inside, and the time is from first entering to the completion line. The level is the last \
-             /who or level-up before it completed, in any of the character's logs, in bands of ten; after swapping \
-             loadouts, a /who files the next runs right. Aliases' logs count too.",
+             looted inside, and the time is from first entering to the completion line. Runs are grouped by \
+             dungeon and tier, whatever the level. Aliases' logs count too.",
             cx.listener(|v, _, _, cx| {
                 v.crawls_note = !v.crawls_note;
                 cx.notify();

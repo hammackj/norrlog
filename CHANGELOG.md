@@ -32,12 +32,11 @@
   the names tops up what is held. Logs already read are read once more on
   the first start, so what they saw of loot and coin is kept.
 
-- **Dungeon crawls** (Legends). Loot › Motes lists each dungeon by tier
-  and level band (1–10, 11–20, …): completed runs, motes per run in all and
+- **Dungeon crawls** (Legends). Loot › Motes lists each dungeon by tier:
+  completed runs, motes per run in all and
   by tier, the best and worst run, and minutes per run. A run is one
   instance from entering it to leaving after the completion line, reward
-  chest included; aliases' logs count. A run's level is the last `/who`
-  or level-up before it finished, in any of the character's logs. The first start after updating
+  chest included; aliases' logs count. The first start after updating
   reads the logs whole once more, as checkpoints from before lack it.
 
 - **A Lockouts tab** (Legends), the old Dashboard lockout card as a tab:

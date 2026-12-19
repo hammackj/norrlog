@@ -45,8 +45,8 @@ overlay.
 - **Loot.** Every item seen dropping, taken or left on the corpse, with who
   dropped it and how often per kill (a floor: a corpse you never opened still
   counts), this session's haul, coin by day and zone, and in Legends the mote
-  ladder and your dungeon crawls: motes per run for each dungeon, tier and
-  ten-level band.
+  ladder and your dungeon crawls: motes and time per run for each dungeon
+  and tier.
 - **Quests (Legends).** The Plane of Sky quests: what you hold for each, what
   each island still owes, and every turn-in, kept in the history so a count
   outlives its log. An `/outputfile inventory` dump tops up what you hold.
