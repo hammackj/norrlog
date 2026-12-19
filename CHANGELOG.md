@@ -32,7 +32,9 @@
   each raid by tier on its weekly (Tuesday 10:00) and daily (10:00)
   lockout, Void-Touched Potential 3 a week and Void Fragment of the Beyond
   2 a week, with what paid each and the tasks taken but not yet paid.
-  Veeshan's Guardians and Drusella Sathir are on the grid; a raid's
+  Classic raids (Void-Touched Potential) and Kunark raids (Void
+  Fragments) are shown apart, each with its reward. Veeshan's Guardians
+  and Drusella Sathir are on the grid; a raid's
   fragment counts once a week however many of its named update the task.
   Every log of the character counts. The week is today's, even when the
   followed log was last played days ago.

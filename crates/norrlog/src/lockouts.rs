@@ -66,7 +66,30 @@ impl LockoutsView {
         }));
     }
 
-    fn render_grid(&self, d: &LockoutReport) -> Div {
+    /// One era's raids: their grid, with the column for the reward they
+    /// pay, then that reward against its cap.
+    fn render_era(&self, d: &LockoutReport, era: Era) -> Div {
+        let (label, reward_name, short, cur, color) = match era {
+            Era::Classic => (
+                "CLASSIC",
+                "Void-Touched Potential",
+                "VT",
+                &d.void_currency,
+                ACCENT,
+            ),
+            Era::Kunark => (
+                "KUNARK",
+                "Void Fragment of the Beyond",
+                "VF",
+                &d.void_fragment,
+                HEAL,
+            ),
+        };
+        let bosses: Vec<&String> = d
+            .bosses
+            .iter()
+            .filter(|b| d.kunark.contains(b) == (era == Era::Kunark))
+            .collect();
         let cells: HashMap<(&str, u8), &LockoutCell> = d
             .cells
             .iter()
@@ -75,8 +98,6 @@ impl LockoutsView {
         let diffs = 0..=d.max_difficulty;
         const BOSS_W: f32 = 210.;
         const CELL_W: f32 = 66.;
-        let v = &d.void_currency;
-        let f = &d.void_fragment;
 
         let head = h_flex()
             .gap(px(7.))
@@ -92,30 +113,18 @@ impl LockoutsView {
             }))
             .child(
                 div()
-                    .id("lock-vt-head")
+                    .id(SharedString::from(format!("lock-{short}-head")))
                     .w(px(40.))
                     .flex()
                     .justify_center()
-                    .child("VT")
-                    .tooltip(|window, cx| {
-                        Tooltip::new("Void-Touched Potential earned from this raid this week")
-                            .build(window, cx)
-                    }),
-            )
-            .child(
-                div()
-                    .id("lock-vf-head")
-                    .w(px(40.))
-                    .flex()
-                    .justify_center()
-                    .child("VF")
-                    .tooltip(|window, cx| {
-                        Tooltip::new("Void Fragment of the Beyond earned from this raid this week")
+                    .child(short)
+                    .tooltip(move |window, cx| {
+                        Tooltip::new(format!("{reward_name} earned from this raid this week"))
                             .build(window, cx)
                     }),
             );
 
-        let rows = d.bosses.iter().enumerate().map(|(bi, b)| {
+        let rows = bosses.iter().enumerate().map(|(bi, b)| {
             let tds = diffs.clone().map(|i| {
                 let c = cells.get(&(b.as_str(), i));
                 let (w, dd) = c.map_or((false, false), |c| (c.weekly_done, c.daily_done));
@@ -134,7 +143,7 @@ impl LockoutsView {
                     }
                     .into();
                 h_flex()
-                    .id(SharedString::from(format!("lock-{bi}-{i}")))
+                    .id(SharedString::from(format!("lock-{short}-{bi}-{i}")))
                     .w(px(CELL_W))
                     .justify_center()
                     .gap(px(5.))
@@ -148,22 +157,19 @@ impl LockoutsView {
                     .child(mark("D", dd, HEAL))
                     .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
             });
-            // The rewards are per raid per week, so they sit on its row.
-            let badge = |cur: &VoidCurrency, label: &'static str, name: &'static str, color| {
-                cur.this_week
-                    .iter()
-                    .find(|g| g.boss.as_deref() == Some(b.as_str()))
-                    .map(|g| {
-                        let title: SharedString =
-                            format!("{name} earned here {}", when(Some(g.at))).into();
-                        div()
-                            .id(SharedString::from(format!("lock-{label}-{bi}")))
-                            .child(tag(label, color))
-                            .tooltip(move |window, cx| {
-                                Tooltip::new(title.clone()).build(window, cx)
-                            })
-                    })
-            };
+            // The reward is per raid per week, so it sits on its row.
+            let badge = cur
+                .this_week
+                .iter()
+                .find(|g| g.boss.as_deref() == Some(b.as_str()))
+                .map(|g| {
+                    let title: SharedString =
+                        format!("{reward_name} earned here {}", when(Some(g.at))).into();
+                    div()
+                        .id(SharedString::from(format!("lock-{short}-{bi}")))
+                        .child(tag(short, color))
+                        .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+                });
             h_flex()
                 .gap(px(7.))
                 .child(
@@ -173,24 +179,50 @@ impl LockoutsView {
                         .font_weight(FontWeight::MEDIUM)
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .child(b.clone()),
+                        .child(b.to_string()),
                 )
                 .children(tds)
-                .child(h_flex().w(px(40.)).justify_center().children(badge(
-                    v,
-                    "VT",
-                    "Void-Touched Potential",
-                    ACCENT,
-                )))
-                .child(h_flex().w(px(40.)).justify_center().children(badge(
-                    f,
-                    "VF",
-                    "Void Fragment of the Beyond",
-                    HEAL,
-                )))
+                .child(h_flex().w(px(40.)).justify_center().children(badge))
         });
-        v_flex().gap(px(5.)).child(head).children(rows)
+        let weekly = bosses
+            .iter()
+            .flat_map(|b| diffs.clone().map(move |i| (b.as_str(), i)))
+            .filter(|k| cells.get(k).is_some_and(|c| c.weekly_done))
+            .count();
+        v_flex()
+            .gap_2()
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_baseline()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(hex(MUTED))
+                            .child(label),
+                    )
+                    .child(div().text_sm().text_color(hex(MUTED)).child(format!(
+                        "{} raids · weekly {weekly}/{}",
+                        bosses.len(),
+                        bosses.len() * (usize::from(d.max_difficulty) + 1)
+                    ))),
+            )
+            .child(
+                div()
+                    .id(SharedString::from(format!("lock-{short}-scroll")))
+                    .overflow_x_scroll()
+                    .child(v_flex().gap(px(5.)).child(head).children(rows)),
+            )
+            .child(reward(reward_name, cur, color))
     }
+}
+
+/// Which raids a section holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Era {
+    Classic,
+    Kunark,
 }
 
 impl Render for LockoutsView {
@@ -201,7 +233,7 @@ impl Render for LockoutsView {
             "W = this week's lockout taken (full loot; resets Tuesday 10:00) · D = today's (a single item; \
              resets 10:00). The tier comes from the zone's name. Credit follows taking part, not the killing \
              blow: the game often credits a charmed pet. Void-Touched Potential (three a week, from the \
-             Velious-era raids) is counted from its \"You have been given\" line, tied to a raid by the task \
+             classic raids) is counted from its \"You have been given\" line, tied to a raid by the task \
              that updates on the same second; Void Fragment of the Beyond (two a week, from the Kunark raids) \
              has no such line, so a raid's fragment task updating counts one, once a week however many of \
              its named it takes. Both caps are read off play, not stated by the game. Every log of the \
@@ -219,13 +251,9 @@ impl Render for LockoutsView {
                 let now = now_log();
                 card_body()
                     .child(title(Some(d)))
-                    .child(
-                        div()
-                            .id("lock-grid-scroll")
-                            .overflow_x_scroll()
-                            .child(self.render_grid(d)),
-                    )
-                    .child(rewards(d))
+                    .child(self.render_era(d, Era::Classic))
+                    .child(div().h(px(1.)).bg(hex(BORDER)))
+                    .child(self.render_era(d, Era::Kunark))
                     .child(hint(format!(
                         "Weekly reset in {} ({}) · daily in {}",
                         until(d.week_end, now),
@@ -314,21 +342,8 @@ fn period_line(d: &LockoutReport) -> String {
     )
 }
 
-/// The two void rewards: this week against the cap, what paid each, and
-/// the tasks taken but not yet paid.
-fn rewards(d: &LockoutReport) -> Div {
-    h_flex()
-        .gap_3()
-        .flex_wrap()
-        .items_start()
-        .child(reward("Void-Touched Potential", &d.void_currency, ACCENT))
-        .child(reward(
-            "Void Fragment of the Beyond",
-            &d.void_fragment,
-            HEAL,
-        ))
-}
-
+/// A void reward this week against its cap, what paid each, and the
+/// tasks taken but not yet paid.
 fn reward(name: &'static str, v: &VoidCurrency, color: u32) -> Div {
     let left = if v.remaining > 0 {
         format!("{} left", v.remaining)
