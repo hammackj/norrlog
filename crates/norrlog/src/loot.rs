@@ -318,8 +318,9 @@ impl LootView {
             "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
              Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
              runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
-             looted inside, and the time is from first entering to the completion line. The level is your level when it completed, in bands of ten: the loadout's lowest where \
-             every class's level is known, else the last /who or level-up. Aliases' logs count too.",
+             looted inside, and the time is from first entering to the completion line. The level is the last \
+             /who or level-up before it completed, in any of the character's logs, in bands of ten; after swapping \
+             loadouts, a /who files the next runs right. Aliases' logs count too.",
             cx.listener(|v, _, _, cx| {
                 v.crawls_note = !v.crawls_note;
                 cx.notify();

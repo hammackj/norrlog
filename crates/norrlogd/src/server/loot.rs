@@ -172,10 +172,17 @@ pub(super) fn log_date(day: i64) -> String {
 /// `GET /api/crawls`: dungeon crawls by dungeon, tier and level band, over
 /// the followed log and the character's other logs.
 pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::CrawlReport> {
-    let mut runs = s.engine.locked("engine").crawl_runs();
+    let (mut runs, mut timeline) = {
+        let e = s.engine.locked("engine");
+        (e.crawl_runs(), e.level_log().to_vec())
+    };
     for x in others(&s) {
         runs.extend(x.crawls.iter().cloned());
+        timeline.extend(x.levels.iter().copied());
     }
+    // One character's logs, so one level timeline: a run in a log that
+    // stated no level near it takes the one another log stated last.
+    norrlog_core::crawl::level_runs(&mut runs, &mut timeline);
     Json(norrlog_api::CrawlReport {
         groups: norrlog_core::crawl::summarize(&runs),
         runs: runs.len() as u32,

@@ -24,6 +24,9 @@ pub struct LogExtras {
     /// Dungeon crawls completed.
     #[serde(default)]
     pub crawls: Vec<norrlog_core::crawl::CrawlRun>,
+    /// Every level the log stated, with its time.
+    #[serde(default)]
+    pub levels: Vec<(i64, u32)>,
 }
 
 impl LogExtras {
@@ -38,6 +41,7 @@ impl LogExtras {
                 .collect(),
             sky: e.sky_balances(),
             crawls: e.crawl_runs(),
+            levels: e.level_log().to_vec(),
         }
     }
 }
