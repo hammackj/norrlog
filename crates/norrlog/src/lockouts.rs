@@ -1,0 +1,412 @@
+//! The Lockouts tab (Legends): each raid at each tier on its weekly and
+//! daily lockout, and the week's void rewards against their caps. From
+//! `/api/lockouts`, over every log of the character.
+
+use crate::api::Api;
+use crate::format::{now_log, when};
+use crate::parts::{hint, note};
+use crate::table::tag;
+use crate::theme::px;
+use crate::theme::*;
+use gpui::prelude::FluentBuilder;
+use gpui::*;
+use gpui_component::scroll::ScrollableElement as _;
+use gpui_component::tooltip::Tooltip;
+use gpui_component::{h_flex, v_flex};
+use norrlog_api::{LockoutCell, LockoutReport, VoidCurrency};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+/// Kills and rewards change on the scale of minutes.
+const REFRESH: Duration = Duration::from_secs(30);
+
+pub struct LockoutsView {
+    api: Option<Api>,
+    report: Option<LockoutReport>,
+    note_open: bool,
+    last_load: Option<Instant>,
+    loading: Option<Task<()>>,
+}
+
+impl LockoutsView {
+    pub fn new() -> Self {
+        LockoutsView {
+            api: None,
+            report: None,
+            note_open: false,
+            last_load: None,
+            loading: None,
+        }
+    }
+
+    pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
+        self.api = api;
+        self.last_load = None;
+        cx.notify();
+    }
+
+    pub fn on_snapshot(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if visible && self.last_load.is_none_or(|t| t.elapsed() >= REFRESH) {
+            self.load(cx);
+        }
+    }
+
+    /// A failure is silent: the last draw stays.
+    pub fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.api.clone() else { return };
+        self.last_load = Some(Instant::now());
+        self.loading = Some(cx.spawn(async move |this, cx| {
+            let got = api.get::<LockoutReport>("/api/lockouts".to_string()).await;
+            let _ = this.update(cx, |v, cx| {
+                if let Ok(r) = got {
+                    v.report = Some(r);
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    fn render_grid(&self, d: &LockoutReport) -> Div {
+        let cells: HashMap<(&str, u8), &LockoutCell> = d
+            .cells
+            .iter()
+            .map(|c| ((c.boss.as_str(), c.difficulty), c))
+            .collect();
+        let diffs = 0..=d.max_difficulty;
+        const BOSS_W: f32 = 210.;
+        const CELL_W: f32 = 66.;
+        let v = &d.void_currency;
+        let f = &d.void_fragment;
+
+        let head = h_flex()
+            .gap(px(7.))
+            .text_xs()
+            .text_color(hex(MUTED))
+            .child(div().w(px(BOSS_W)).child("Raid"))
+            .children(diffs.clone().map(|i| {
+                div()
+                    .w(px(CELL_W))
+                    .flex()
+                    .justify_center()
+                    .child(format!("D{i}"))
+            }))
+            .child(
+                div()
+                    .id("lock-vt-head")
+                    .w(px(40.))
+                    .flex()
+                    .justify_center()
+                    .child("VT")
+                    .tooltip(|window, cx| {
+                        Tooltip::new("Void-Touched Potential earned from this raid this week")
+                            .build(window, cx)
+                    }),
+            )
+            .child(
+                div()
+                    .id("lock-vf-head")
+                    .w(px(40.))
+                    .flex()
+                    .justify_center()
+                    .child("VF")
+                    .tooltip(|window, cx| {
+                        Tooltip::new("Void Fragment of the Beyond earned from this raid this week")
+                            .build(window, cx)
+                    }),
+            );
+
+        let rows = d.bosses.iter().enumerate().map(|(bi, b)| {
+            let tds = diffs.clone().map(|i| {
+                let c = cells.get(&(b.as_str(), i));
+                let (w, dd) = c.map_or((false, false), |c| (c.weekly_done, c.daily_done));
+                let title: SharedString =
+                    match c.and_then(|c| c.last_kill.map(|t| (t, c.kills_this_week))) {
+                        Some((t, n)) => format!(
+                            "last killed {}{}",
+                            when(Some(t)),
+                            if n > 0 {
+                                format!(" · {n} this week")
+                            } else {
+                                String::new()
+                            }
+                        ),
+                        None => "not killed".into(),
+                    }
+                    .into();
+                h_flex()
+                    .id(SharedString::from(format!("lock-{bi}-{i}")))
+                    .w(px(CELL_W))
+                    .justify_center()
+                    .gap(px(5.))
+                    .py(px(4.))
+                    .rounded(px(5.))
+                    .border_1()
+                    .border_color(hex(BORDER))
+                    .bg(hex(PANEL_2))
+                    .when(!w && !dd, |d| d.opacity(0.45))
+                    .child(mark("W", w, ACCENT))
+                    .child(mark("D", dd, HEAL))
+                    .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+            });
+            // The rewards are per raid per week, so they sit on its row.
+            let badge = |cur: &VoidCurrency, label: &'static str, name: &'static str, color| {
+                cur.this_week
+                    .iter()
+                    .find(|g| g.boss.as_deref() == Some(b.as_str()))
+                    .map(|g| {
+                        let title: SharedString =
+                            format!("{name} earned here {}", when(Some(g.at))).into();
+                        div()
+                            .id(SharedString::from(format!("lock-{label}-{bi}")))
+                            .child(tag(label, color))
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(title.clone()).build(window, cx)
+                            })
+                    })
+            };
+            h_flex()
+                .gap(px(7.))
+                .child(
+                    div()
+                        .w(px(BOSS_W))
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(b.clone()),
+                )
+                .children(tds)
+                .child(h_flex().w(px(40.)).justify_center().children(badge(
+                    v,
+                    "VT",
+                    "Void-Touched Potential",
+                    ACCENT,
+                )))
+                .child(h_flex().w(px(40.)).justify_center().children(badge(
+                    f,
+                    "VF",
+                    "Void Fragment of the Beyond",
+                    HEAL,
+                )))
+        });
+        v_flex().gap(px(5.)).child(head).children(rows)
+    }
+}
+
+impl Render for LockoutsView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let notes = note(
+            "lock-note",
+            self.note_open,
+            "W = this week's lockout taken (full loot; resets Tuesday 10:00) · D = today's (a single item; \
+             resets 10:00). The tier comes from the zone's name. Credit follows taking part, not the killing \
+             blow: the game often credits a charmed pet. Void-Touched Potential (three a week, from the \
+             Velious-era raids) is counted from its \"You have been given\" line, tied to a raid by the task \
+             that updates on the same second; Void Fragment of the Beyond (two a week, from the Kunark raids) \
+             has no such line, so a raid's fragment task updating counts one, once a week however many of \
+             its named it takes. Both caps are read off play, not stated by the game. Every log of the \
+             character counts, aliases' included.",
+            cx.listener(|v, _, _, cx| {
+                v.note_open = !v.note_open;
+                cx.notify();
+            }),
+        );
+        let body = match &self.report {
+            None => card_body()
+                .child(title(None))
+                .child(empty("Reading the logs for raid kills…")),
+            Some(d) => {
+                let now = now_log();
+                card_body()
+                    .child(title(Some(d)))
+                    .child(
+                        div()
+                            .id("lock-grid-scroll")
+                            .overflow_x_scroll()
+                            .child(self.render_grid(d)),
+                    )
+                    .child(rewards(d))
+                    .child(hint(format!(
+                        "Weekly reset in {} ({}) · daily in {}",
+                        until(d.week_end, now),
+                        when(Some(d.week_end)),
+                        until(d.day_end, now)
+                    )))
+            }
+        };
+        div()
+            .id("lockouts-scroll")
+            .size_full()
+            .overflow_y_scrollbar()
+            .child(v_flex().p_3().gap_3().child(body.child(notes)))
+    }
+}
+
+/// The card around everything.
+fn card_body() -> Div {
+    v_flex()
+        .gap_3()
+        .p_3()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(hex(BORDER))
+        .bg(hex(PANEL))
+}
+
+fn empty(text: &'static str) -> Div {
+    div().py_2().text_color(hex(MUTED)).child(text)
+}
+
+/// One of a cell's two lockouts.
+fn mark(letter: &'static str, on: bool, color: u32) -> Div {
+    div()
+        .size(px(20.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .text_xs()
+        .font_weight(FontWeight::BOLD)
+        .when(on, |d| d.bg(hex(color)).text_color(hex(BG)))
+        .when(!on, |d| {
+            d.border_1()
+                .border_color(hex(BORDER))
+                .text_color(hex(MUTED))
+        })
+        .child(letter)
+}
+
+/// The title and the week's counts.
+fn title(d: Option<&LockoutReport>) -> Div {
+    let t = div()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(hex(MUTED))
+        .child("WEEKLY & DAILY LOCKOUTS");
+    let Some(d) = d else {
+        return h_flex().child(t);
+    };
+    h_flex()
+        .gap_1()
+        .items_baseline()
+        .flex_wrap()
+        .child(t)
+        .child(div().text_sm().text_color(hex(MUTED)).child(period_line(d)))
+}
+
+/// ` — week of … · weekly n/N, daily n/N · k kills this week, j today`.
+fn period_line(d: &LockoutReport) -> String {
+    let week = when(Some(d.week_start));
+    format!(
+        " — week of {} · weekly {}/{}, daily {}/{} · {} kills this week, {} today{}",
+        week.get(..10).unwrap_or(&week),
+        d.weekly_cleared,
+        d.total_cells,
+        d.daily_cleared,
+        d.total_cells,
+        d.kills_this_week,
+        d.kills_today,
+        if d.current_build.is_empty() {
+            String::new()
+        } else {
+            format!(" · as {}", d.current_build)
+        }
+    )
+}
+
+/// The two void rewards: this week against the cap, what paid each, and
+/// the tasks taken but not yet paid.
+fn rewards(d: &LockoutReport) -> Div {
+    h_flex()
+        .gap_3()
+        .flex_wrap()
+        .items_start()
+        .child(reward("Void-Touched Potential", &d.void_currency, ACCENT))
+        .child(reward(
+            "Void Fragment of the Beyond",
+            &d.void_fragment,
+            HEAL,
+        ))
+}
+
+fn reward(name: &'static str, v: &VoidCurrency, color: u32) -> Div {
+    let left = if v.remaining > 0 {
+        format!("{} left", v.remaining)
+    } else {
+        "capped".into()
+    };
+    let mut col = v_flex()
+        .gap_1()
+        .min_w(px(300.))
+        .p_2()
+        .rounded(px(6.))
+        .bg(hex(PANEL_2))
+        .child(
+            h_flex()
+                .gap_2()
+                .items_baseline()
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                .child(
+                    div()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(hex(color))
+                        .child(format!("{}/{}", v.earned_this_week, v.cap)),
+                )
+                .child(div().text_sm().text_color(hex(MUTED)).child(left)),
+        );
+    for g in &v.this_week {
+        col = col.child(div().text_sm().child(format!(
+            "{} — {}",
+            when(Some(g.at)),
+            g.boss.as_deref().unwrap_or("source unknown")
+        )));
+    }
+    for o in &v.open_this_week {
+        col = col.child(div().text_sm().text_color(hex(MUTED)).child(format!(
+            "{} — taken {}, not yet paid",
+            o.boss,
+            when(Some(o.assigned))
+        )));
+    }
+    if v.this_week.is_empty() && v.open_this_week.is_empty() {
+        col = col.child(
+            div()
+                .text_sm()
+                .text_color(hex(MUTED))
+                .child("None this week"),
+        );
+    }
+    col.child(
+        div()
+            .text_xs()
+            .text_color(hex(MUTED))
+            .child(format!("{} in all", v.all_time)),
+    )
+}
+
+/// How long until `ts`, on the log's clock: "2d 4h", "3h 12m", "8m".
+fn until(ts: i64, now: i64) -> String {
+    let left = ts - now;
+    if left <= 0 {
+        return "due".into();
+    }
+    let (d, h, m) = (left / 86_400, left % 86_400 / 3600, left % 3600 / 60);
+    if d > 0 {
+        format!("{d}d {h}h")
+    } else if h > 0 {
+        format!("{h}h {m}m")
+    } else {
+        format!("{m}m")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn until_reads_in_days_hours_and_minutes() {
+        assert_eq!(super::until(100, 200), "due");
+        assert_eq!(super::until(8 * 60, 0), "8m");
+        assert_eq!(super::until(3 * 3600 + 12 * 60, 0), "3h 12m");
+        assert_eq!(super::until(2 * 86_400 + 4 * 3600 + 59, 0), "2d 4h");
+    }
+}

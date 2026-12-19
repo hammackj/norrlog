@@ -27,6 +27,9 @@ pub struct LogExtras {
     /// Every level the log stated, with its time.
     #[serde(default)]
     pub levels: Vec<(i64, u32)>,
+    /// Raid kills, void rewards and their tasks.
+    #[serde(default)]
+    pub lockouts: norrlog_core::lockout::LockoutTracker,
 }
 
 impl LogExtras {
@@ -42,6 +45,7 @@ impl LogExtras {
             sky: e.sky_balances(),
             crawls: e.crawl_runs(),
             levels: e.level_log().to_vec(),
+            lockouts: e.lockouts().clone(),
         }
     }
 }

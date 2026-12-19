@@ -51,6 +51,9 @@ overlay.
   each island still owes, and every turn-in, kept in the history so a count
   outlives its log. An `/outputfile inventory` dump tops up what you hold.
   Settings › Display turns it off.
+- **Lockouts (Legends).** Each raid at each tier on its weekly and daily
+  lockout, and the week's Void-Touched Potential and Void Fragments of the
+  Beyond against their caps, with what paid each and what is still open.
 - **Aliases (Legends).** One character playing under other names: name them
   in Settings › General, and every log of theirs counts as that character's
   (fights, class levels, Sky turn-ins and holdings, loot and coin).

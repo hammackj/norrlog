@@ -28,6 +28,19 @@
   or level-up before it finished, in any of the character's logs. The first start after updating
   reads the logs whole once more, as checkpoints from before lack it.
 
+- **A Lockouts tab** (Legends), the old Dashboard lockout card as a tab:
+  each raid by tier on its weekly (Tuesday 10:00) and daily (10:00)
+  lockout, Void-Touched Potential 3 a week and Void Fragment of the Beyond
+  2 a week, with what paid each and the tasks taken but not yet paid.
+  Veeshan's Guardians and Drusella Sathir are on the grid; a raid's
+  fragment counts once a week however many of its named update the task.
+  Every log of the character counts. The week is today's, even when the
+  followed log was last played days ago.
+- **Fragments of Potential count as motes**, on the ladder after each
+  tier's Motes and in the dungeon crawl table ("Major frag.").
+- **Legends' level cap is 55** (engine). At 50 a class read as capped, so
+  a level-up past it was not put down to any class.
+
 ## 0.5.2 (2026-12-14)
 
 - **Legends spells are categorised again** (engine). Since the December

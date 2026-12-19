@@ -21,6 +21,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("encounters", "Encounters"),
     ("loot", "Loot"),
     ("quests", "Quests"),
+    ("lockouts", "Lockouts"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
@@ -58,6 +59,7 @@ pub struct Shell {
     encounters: Entity<crate::encounters::EncountersView>,
     loot: Entity<crate::loot::LootView>,
     sky: Entity<crate::sky::SkyView>,
+    lockouts: Entity<crate::lockouts::LockoutsView>,
     classes: Entity<crate::classes::ClassesView>,
     character: Entity<crate::character::CharacterView>,
     search: Entity<crate::search::SearchView>,
@@ -118,6 +120,7 @@ impl Shell {
         let encounters = cx.new(|cx| crate::encounters::EncountersView::new(window, cx));
         let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
         let sky = cx.new(|_| crate::sky::SkyView::new());
+        let lockouts = cx.new(|_| crate::lockouts::LockoutsView::new());
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
@@ -164,6 +167,7 @@ impl Shell {
             encounters,
             loot,
             sky,
+            lockouts,
             classes,
             character,
             back: "dashboard",
@@ -248,6 +252,12 @@ impl Shell {
                 v.load(cx);
             }
         });
+        self.lockouts.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "lockouts" {
+                v.load(cx);
+            }
+        });
         self.character
             .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
         self.alerts.update(cx, |v, cx| {
@@ -294,6 +304,9 @@ impl Shell {
             .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
         let sky_open = self.tab == "quests";
         self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
+        let lockouts_open = self.tab == "lockouts";
+        self.lockouts
+            .update(cx, |v, cx| v.on_snapshot(lockouts_open, cx));
         // Every push, whichever tab is open, as renderSnapshot does.
         let classes = s
             .get("classes")
@@ -364,6 +377,7 @@ impl Shell {
         self.encounters.update(cx, |v, cx| v.set_api(None, cx));
         self.loot.update(cx, |v, cx| v.set_api(None, cx));
         self.sky.update(cx, |v, cx| v.set_api(None, cx));
+        self.lockouts.update(cx, |v, cx| v.set_api(None, cx));
         self.character.update(cx, |v, cx| v.set_api(None, cx));
         self.search.update(cx, |v, cx| v.set_api(None, cx));
         self.alerts.update(cx, |v, cx| v.set_api(None, cx));
@@ -407,6 +421,9 @@ impl Shell {
         }
         if tab == "quests" {
             self.sky.update(cx, |v, cx| v.load(cx));
+        }
+        if tab == "lockouts" {
+            self.lockouts.update(cx, |v, cx| v.load(cx));
         }
         self.alerts
             .update(cx, |v, cx| v.set_visible(tab == "alerts", cx));
@@ -748,6 +765,11 @@ impl Shell {
                 .into_any_element(),
             "quests" => self
                 .sky
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
+            "lockouts" => self
+                .lockouts
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),

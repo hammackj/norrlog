@@ -28,7 +28,7 @@ impl Store {
         let stale = present
             && self
                 .conn
-                .prepare("SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"levels\":%'")?
+                .prepare("SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"lockouts\":%'")?
                 .query_row([], |r| r.get::<_, i64>(0))?
                 > 0;
         if sources && (!present || stale) {

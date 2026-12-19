@@ -806,10 +806,10 @@ impl LootView {
             .child(note(
                 "lm-note",
                 open,
-                "Ordered by tier rather than by count, so the ladder reads in the order the game presents it. Any mote \
-                 whose tier is not one of the known six is listed last rather than dropped — an unrecognised tier \
-                 means a new one worth knowing about. The session column counts from your last logon, the same \
-                 boundary the session tab uses.",
+                "Ordered by tier rather than by count, so the ladder reads in the order the game presents it, each \
+                 tier's Fragments after its Motes. Any mote whose tier is not one of the known ten is listed last \
+                 rather than dropped — an unrecognised tier means a new one worth knowing about. The session column \
+                 counts from your last logon, the same boundary the session tab uses.",
                 cx.listener(|v, _, _, cx| {
                     v.motes_note = !v.motes_note;
                     cx.notify();
@@ -1005,18 +1005,31 @@ impl Render for LootView {
 // The rules, apart from drawing.
 
 fn is_mote(name: &str) -> bool {
-    name.to_lowercase()
+    let lower = name.trim().to_lowercase();
+    lower
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| w == "mote")
+        || is_fragment(&lower) && lower.ends_with(" potential")
 }
 
-const MOTE_TIERS: [&str; 6] = [
+/// A Fragment of a mote ("Fragment of Major Potential"), from reward chests
+/// and raid bosses.
+fn is_fragment(name: &str) -> bool {
+    name.trim().to_lowercase().starts_with("fragment of ")
+}
+
+/// "Infinitesimal" before "Infinite", which it contains.
+const MOTE_TIERS: [&str; 10] = [
     "Infinitesimal",
     "Minor",
     "Lesser",
     "Potential",
     "Greater",
     "Major",
+    "Superior",
+    "Grand",
+    "Infinite",
+    "Ascendant",
 ];
 
 /// Where a mote sits on the ladder. "Mote of Potential" carries no adjective
@@ -1029,7 +1042,8 @@ fn mote_tier(name: &str) -> usize {
     {
         return i;
     }
-    if name.trim().eq_ignore_ascii_case("mote of potential") {
+    let plain = name.trim().to_lowercase();
+    if plain == "mote of potential" || plain == "fragment of potential" {
         3
     } else {
         MOTE_TIERS.len()
@@ -1038,9 +1052,11 @@ fn mote_tier(name: &str) -> usize {
 
 fn mote_ladder(all: &[LootTally]) -> Vec<&LootTally> {
     let mut m: Vec<&LootTally> = all.iter().filter(|i| is_mote(&i.item)).collect();
+    // A tier's fragments after its motes.
     m.sort_by(|a, b| {
         mote_tier(&a.item)
             .cmp(&mote_tier(&b.item))
+            .then_with(|| is_fragment(&a.item).cmp(&is_fragment(&b.item)))
             .then_with(|| a.item.cmp(&b.item))
     });
     m
@@ -1049,14 +1065,19 @@ fn mote_ladder(all: &[LootTally]) -> Vec<&LootTally> {
 /// A mote's tier as one word: "Major" for a Mote of Major Potential,
 /// "Plain" for the Mote of Potential.
 fn tier_word(name: &str) -> String {
-    let inner = name
-        .strip_prefix("Mote of ")
-        .and_then(|r| r.strip_suffix("Potential"))
-        .map(str::trim);
-    match inner {
-        Some("") => "Plain".into(),
-        Some(w) => w.to_string(),
-        None => name.to_string(),
+    let (rest, frag) = match name.strip_prefix("Fragment of ") {
+        Some(r) => (r, true),
+        None => (name.strip_prefix("Mote of ").unwrap_or(""), false),
+    };
+    let word = match rest.strip_suffix("Potential").map(str::trim) {
+        Some("") => "Plain",
+        Some(w) => w,
+        None => return name.to_string(),
+    };
+    if frag {
+        format!("{word} frag.")
+    } else {
+        word.to_string()
     }
 }
 
@@ -1388,6 +1409,9 @@ mod tests {
     #[test]
     fn a_mote_is_the_word_not_the_letters() {
         assert!(is_mote("Mote of Greater Potential"));
+        assert!(is_mote("Fragment of Major Potential"));
+        assert!(!is_mote("Pearlescent Fragment"));
+        assert!(!is_mote("Fragment of the Void"));
         assert!(is_mote("mote"));
         assert!(!is_mote("Remote Control"));
         assert!(
@@ -1418,6 +1442,9 @@ mod tests {
             ]
         );
         assert_eq!(mote_tier("Mote of Potential"), 3);
+        assert_eq!(mote_tier("Fragment of Potential"), 3);
+        assert!(mote_tier("Mote of Infinite Potential") > mote_tier("Mote of Grand Potential"));
+        assert_eq!(mote_tier("Mote of Infinitesimal Potential"), 0);
     }
 
     #[test]
@@ -1545,6 +1572,8 @@ mod tests {
         assert_eq!(tier_word("Mote of Major Potential"), "Major");
         assert_eq!(tier_word("Mote of Potential"), "Plain");
         assert_eq!(tier_word("Odd Mote"), "Odd Mote");
+        assert_eq!(tier_word("Fragment of Major Potential"), "Major frag.");
+        assert_eq!(tier_word("Fragment of Potential"), "Plain frag.");
         assert_eq!(trim_avg(3.0), "3");
         assert_eq!(trim_avg(2.25), "2.2");
         assert_eq!(trim_avg(0.83), "0.8");

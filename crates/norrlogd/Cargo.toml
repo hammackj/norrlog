@@ -20,6 +20,7 @@ norrlog-client = { path = "../norrlog-client" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 anyhow = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 time = { workspace = true }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "fs", "time", "sync", "signal", "process"] }
 axum = { version = "0.8.9", features = ["ws"] }

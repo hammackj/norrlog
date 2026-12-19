@@ -4191,7 +4191,7 @@ dependencies = [
 [[package]]
 name = "norrlog-api"
 version = "0.5.2"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#340a40a10ab67257f594861641570db6bc0491b1"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e01c68ee17defe8031992f925b2f567162ed835d"
 dependencies = [
  "libc",
  "norrlog-core",
@@ -4216,7 +4216,7 @@ dependencies = [
 [[package]]
 name = "norrlog-core"
 version = "0.5.2"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#340a40a10ab67257f594861641570db6bc0491b1"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e01c68ee17defe8031992f925b2f567162ed835d"
 dependencies = [
  "anyhow",
  "regex",
@@ -4227,7 +4227,7 @@ dependencies = [
 [[package]]
 name = "norrlog-engine"
 version = "0.5.2"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#340a40a10ab67257f594861641570db6bc0491b1"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e01c68ee17defe8031992f925b2f567162ed835d"
 dependencies = [
  "anyhow",
  "norrlog-api",
@@ -4242,6 +4242,7 @@ version = "0.5.2"
 dependencies = [
  "anyhow",
  "axum",
+ "chrono",
  "embed-resource",
  "flate2",
  "futures-util",

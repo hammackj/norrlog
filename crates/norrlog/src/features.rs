@@ -19,7 +19,7 @@ pub fn set_game(slug: &str) {
 /// Whether the followed game has `name` (`sky`, `motes`).
 pub fn has(name: &str) -> bool {
     match name {
-        "sky" | "motes" => LEGENDS.load(Ordering::Relaxed),
+        "sky" | "motes" | "lockouts" => LEGENDS.load(Ordering::Relaxed),
         _ => true,
     }
 }
@@ -44,7 +44,11 @@ pub fn sky_tracked() -> bool {
 
 /// The feature a tab needs, if any: the Quests tab is the Plane of Sky's.
 pub fn tab_shown(tab: &str) -> bool {
-    tab != "quests" || sky_tracked()
+    match tab {
+        "quests" => sky_tracked(),
+        "lockouts" => has("lockouts"),
+        _ => true,
+    }
 }
 
 #[cfg(test)]
@@ -60,6 +64,7 @@ mod tests {
         super::set_sky_wanted(true);
         super::set_game("everquest");
         assert!(!super::has("sky") && !super::has("motes"));
+        assert!(!super::tab_shown("lockouts"));
         assert!(!super::tab_shown("quests") && super::tab_shown("loot"));
         super::set_game("everquest-legends");
     }

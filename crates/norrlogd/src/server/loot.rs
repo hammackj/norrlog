@@ -189,3 +189,18 @@ pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::Crawl
         motes: runs.iter().map(|r| r.total_motes()).sum(),
     })
 }
+
+/// `GET /api/lockouts`: the raid grid by tier and the week's void rewards,
+/// over the followed log and the character's other logs.
+pub(super) async fn lockouts(State(s): State<AppState>) -> Json<norrlog_api::LockoutReport> {
+    let others = others(&s);
+    let trackers: Vec<&norrlog_core::lockout::LockoutTracker> =
+        others.iter().map(|x| &x.lockouts).collect();
+    let e = s.engine.locked("engine");
+    // The weeks and days are of now, not of the followed log's last line,
+    // which can be days old when another log is the one being played. Log
+    // times are the player's clock read as UTC, and the game runs on this
+    // machine, so its local clock is the log's.
+    let wall = chrono::Local::now().naive_local().and_utc().timestamp();
+    Json(e.lockout_report(e.now().max(wall), &trackers))
+}

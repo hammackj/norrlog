@@ -44,9 +44,9 @@ use std::path::{Path, PathBuf};
 
 /// Bumped when the file's layout changes, or the engine gains state a
 /// checkpoint without it would quietly lack (3: loot, coin, the Sky quests
-/// and dungeon crawls; 4: the levels the log stated); a file of another
-/// format is ignored.
-const FORMAT: u32 = 4;
+/// and dungeon crawls; 4: the levels the log stated; 5: raid lockouts); a
+/// file of another format is ignored.
+const FORMAT: u32 = 5;
 
 /// The config files whose contents the engine acts on as it reads.
 const CONFIG_INPUTS: &[&str] = &[

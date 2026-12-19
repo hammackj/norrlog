@@ -29,6 +29,7 @@ mod features;
 #[allow(dead_code)]
 mod format;
 mod gina;
+mod lockouts;
 mod loot;
 mod meter_export;
 mod overlay;
