@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Settings is a tab again**, the last in the bar, instead of File ›
+  Settings…; the File menu is gone (closing the window quits). Its
+  sections are subtabs drawn as the Loot tab's are.
 - **An alias's history moves to its character.** What a log stored
   before its name was made an alias stayed under that name, and a log
   already read is not read again, so its Sky turn-ins read as never made

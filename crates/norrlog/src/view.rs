@@ -7,7 +7,6 @@ use crate::daemon::Msg;
 use crate::state::{Rect, State};
 use crate::theme::px;
 use crate::theme::*;
-use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::v_flex;
@@ -25,6 +24,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
+    ("settings", "Settings"),
 ];
 
 enum Link {
@@ -69,9 +69,6 @@ pub struct Shell {
     /// A newer release, when there is one; see `update`.
     update: Entity<crate::update::UpdateBar>,
     tab: &'static str,
-    /// The tab Settings closes back to; Settings opens from the File menu,
-    /// not the nav.
-    back: &'static str,
     snapshot: Option<Arc<Value>>,
     /// The daemon, once attached, for an overlay opened later.
     api: Option<crate::api::Api>,
@@ -170,7 +167,6 @@ impl Shell {
             lockouts,
             classes,
             character,
-            back: "dashboard",
             search,
             alerts,
             settings,
@@ -407,9 +403,6 @@ impl Shell {
     }
 
     fn select(&mut self, tab: &'static str, cx: &mut Context<Self>) {
-        if tab == "settings" && self.tab != "settings" {
-            self.back = self.tab;
-        }
         self.tab = tab;
         // As the renderer does: opening a tab fetches it afresh.
         if tab == "encounters" {
@@ -576,7 +569,6 @@ impl Shell {
             .bg(hex(PANEL))
             .border_b_1()
             .border_color(hex(BORDER))
-            .child(self.render_file_menu(cx))
             .child(
                 div()
                     .flex()
@@ -600,66 +592,6 @@ impl Shell {
                     ),
             )
             .child(pills)
-    }
-
-    /// File: Settings and Quit. GPUI's native menu bar is macOS-only, so
-    /// this is drawn in the header on every platform.
-    fn render_file_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_component::Sizable as _;
-        use gpui_component::button::{Button, ButtonVariants as _};
-        use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
-        let this = cx.entity().downgrade();
-        Button::new("file-menu")
-            .label("File")
-            .small()
-            .ghost()
-            .dropdown_menu(move |menu, _, _| {
-                let w = this.clone();
-                menu.item(PopupMenuItem::new("Settings…").on_click(move |_, _, cx| {
-                    let _ = w.update(cx, |v, cx| v.select("settings", cx));
-                }))
-                .separator()
-                .item(PopupMenuItem::new("Quit").on_click(|_, _, cx| cx.quit()))
-            })
-    }
-
-    /// Settings, with a way back to the tab it was opened from.
-    fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
-        use gpui_component::button::{Button, ButtonVariants as _};
-        use gpui_component::{Sizable as _, h_flex};
-        v_flex()
-            .size_full()
-            .gap_3()
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .text_lg()
-                            .font_weight(FontWeight::BOLD)
-                            .child("Settings"),
-                    )
-                    .child(div().flex_1())
-                    // Nothing to go back to before a log is chosen.
-                    .when(!matches!(self.link, Link::Unset), |d| {
-                        d.child(
-                            Button::new("settings-close")
-                                .label("Close")
-                                .small()
-                                .ghost()
-                                .on_click(cx.listener(|v, _, _, cx| v.select(v.back, cx))),
-                        )
-                    }),
-            )
-            .child(
-                div().flex_1().min_h_0().child(
-                    self.settings
-                        .clone()
-                        .cached(StyleRefinement::default().size_full()),
-                ),
-            )
-            .into_any_element()
     }
 
     fn render_nav(&self, cx: &mut Context<Self>) -> Div {
@@ -694,7 +626,7 @@ impl Shell {
         nav
     }
 
-    fn render_body(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_body(&self) -> AnyElement {
         // Settings stays reachable without a daemon: a wrong path or port is
         // the likeliest reason there is none.
         if let Link::Lost(why) = &self.link
@@ -788,7 +720,11 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
-            "settings" => self.render_settings(cx),
+            "settings" => self
+                .settings
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
             id => {
                 let (_, label) = TABS.iter().find(|t| t.0 == id).copied().unwrap_or(TABS[0]);
                 notice(
@@ -832,7 +768,7 @@ impl Render for Shell {
                         .flex_1()
                         .min_h_0()
                         .p_4()
-                        .child(self.render_body(cx))
+                        .child(self.render_body())
                         .into_any_element()
                 } else {
                     div()
@@ -841,7 +777,7 @@ impl Render for Shell {
                         .min_h_0()
                         .overflow_y_scrollbar()
                         .p_4()
-                        .child(self.render_body(cx))
+                        .child(self.render_body())
                         .into_any_element()
                 },
             )

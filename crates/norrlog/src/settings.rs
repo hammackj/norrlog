@@ -880,14 +880,23 @@ impl Render for SettingsView {
             ));
         }
         let section = self.section;
+        // Subtabs, drawn as the Loot tab's are.
         let mut picks = h_flex().gap_2().flex_wrap();
         for &(id, label) in SECTIONS {
+            let on = section == id;
             picks = picks.child(
-                Button::new(SharedString::from(format!("settings-{id}")))
-                    .label(label)
-                    .small()
-                    .when(section == id, |b| b.primary())
-                    .when(section != id, |b| b.ghost())
+                div()
+                    .id(SharedString::from(format!("settings-{id}")))
+                    .px_3()
+                    .py_1()
+                    .rounded(px(5.))
+                    .cursor_pointer()
+                    .when(on, |d| d.bg(hex(PANEL_2)).text_color(hex(ACCENT)))
+                    .when(!on, |d| {
+                        d.text_color(hex(MUTED))
+                            .hover(|st| st.text_color(hex(TEXT)))
+                    })
+                    .child(label)
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.section = id;
                         cx.notify();
