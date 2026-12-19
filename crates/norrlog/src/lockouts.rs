@@ -238,10 +238,11 @@ impl Render for LockoutsView {
              has no such line, so a raid's fragment task updating counts one, once a week however many of \
              its named it takes. Both caps are read off play, not stated by the game. Every log of the \
              character counts, aliases' included. Reincarnation tokens: five dungeon crawls a week in Guk, \
-             Sol B, Permafrost, Kedge Keep, Fear, Hate or the Hole (any tier), and five raids a week of each \
-             era, a raid at a tier counted once. The log writes no line for these tasks or the token, so the \
-             count is Norrlog's own, from completed crawls and raid kills; what is held comes from the newest \
-             /outputfile inventory dump.",
+             Sol B, Permafrost, Kedge Keep, Fear, Hate, the Hole or Nektropos Castle (any tier), and five raids \
+             a week of each era, a raid at a tier counted once. The first crawl of the week assigns the \
+             Dungeon Crawler's Reincarnation Token task, and its updates come two to a crawl, so the count is \
+             Norrlog's own, from completed crawls and raid kills; the task's lines show when it was taken and \
+             last updated. The tokens held come from the newest /outputfile inventory dump.",
             cx.listener(|v, _, _, cx| {
                 v.note_open = !v.note_open;
                 cx.notify();
@@ -408,10 +409,20 @@ fn reward(name: &'static str, v: &VoidCurrency, color: u32) -> Div {
 /// The week's way to each reincarnation token, side by side, and the
 /// tokens held.
 fn reincarnations(d: &LockoutReport) -> Div {
-    let held = match d.reincarnation_tokens {
-        Some(n) => format!("{n} held, by the newest inventory dump"),
-        None => "none held that Norrlog can see: /outputfile inventory in game writes what is held"
-            .into(),
+    // Classic and Kunark raids pay the same token: name it once.
+    let mut held: Vec<String> = Vec::new();
+    for r in &d.reincarnation {
+        if let Some(n) = r.held {
+            let line = format!("{n} {}", r.token);
+            if !held.contains(&line) {
+                held.push(line);
+            }
+        }
+    }
+    let held = if held.is_empty() {
+        "/outputfile inventory in game shows the tokens held".to_string()
+    } else {
+        format!("held by the newest inventory dump: {}", held.join(", "))
     };
     v_flex()
         .gap_2()
@@ -470,6 +481,28 @@ fn reincarnation(r: &Reincarnation) -> Div {
                         .child(format!("{}/{}", r.done.min(r.goal), r.goal)),
                 )
                 .child(div().text_sm().text_color(hex(MUTED)).child(left)),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(hex(MUTED))
+                .child(format!("pays a {}", r.token)),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(hex(MUTED))
+                .child(match (r.task_taken, r.task_updated) {
+                    (None, None) => "task not seen this week".to_string(),
+                    (taken, updated) => [
+                        taken.map(|t| format!("task taken {}", when(Some(t)))),
+                        updated.map(|t| format!("updated {}", when(Some(t)))),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                }),
         );
     for st in &r.steps {
         col = col.child(div().text_sm().child(format!(

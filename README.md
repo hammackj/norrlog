@@ -55,7 +55,7 @@ overlay.
   lockout, and the week's Void-Touched Potential and Void Fragments of the
   Beyond against their caps, with what paid each and what is still open,
   and the week's way to the reincarnation tokens: five crawls in the classic
-  dungeons, five classic raids, five Kunark raids.
+  dungeons and Nektropos Castle, five classic raids, five Kunark raids.
 - **Aliases (Legends).** One character playing under other names: name them
   in Settings › General, and every log of theirs counts as that character's
   (fights, class levels, Sky turn-ins and holdings, loot and coin).

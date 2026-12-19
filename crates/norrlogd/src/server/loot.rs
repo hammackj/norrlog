@@ -215,16 +215,17 @@ pub(super) async fn lockouts(State(s): State<AppState>) -> Json<norrlog_api::Loc
     for x in &others {
         runs.extend(x.crawls.iter().cloned());
     }
-    report.reincarnation.insert(
-        0,
-        norrlog_core::crawl::reincarnation(&runs, report.week_start),
-    );
-    report.reincarnation_tokens = super::sky::held_by_character(&s).and_then(|held| {
-        held.get(&norrlog_core::items::match_key(
-            norrlog_core::lockout::REINCARNATION_TOKEN,
-        ))
-        .copied()
-        .or(Some(0))
-    });
+    let steps = norrlog_core::crawl::reincarnation_steps(&runs, report.week_start);
+    let held = super::sky::held_by_character(&s);
+    for r in &mut report.reincarnation {
+        if r.kind == "dungeon" {
+            r.set_steps(steps.clone());
+        }
+        r.held = held.as_ref().map(|h| {
+            h.get(&norrlog_core::items::match_key(&r.token))
+                .copied()
+                .unwrap_or(0)
+        });
+    }
     Json(report)
 }
