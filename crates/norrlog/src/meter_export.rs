@@ -124,14 +124,14 @@ pub(crate) fn text(heading: &str, duration: i64, meter: &[MeterRow]) -> String {
     out
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
 
-fn css(c: u32) -> String {
+pub(crate) fn css(c: u32) -> String {
     format!("#{c:06x}")
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn svg(heading: &str, duration: i64, meter: &[MeterRow], font: &str) 
 
 /// The system's fonts, loaded once: a few hundred files, too slow to read
 /// on every click.
-fn fonts() -> &'static (Arc<resvg::usvg::fontdb::Database>, String) {
+pub(crate) fn fonts() -> &'static (Arc<resvg::usvg::fontdb::Database>, String) {
     static FONTS: OnceLock<(Arc<resvg::usvg::fontdb::Database>, String)> = OnceLock::new();
     FONTS.get_or_init(|| {
         let mut db = resvg::usvg::fontdb::Database::new();
@@ -304,21 +304,26 @@ fn fonts() -> &'static (Arc<resvg::usvg::fontdb::Database>, String) {
 /// The meter as a PNG at twice its size, so it stays sharp when a chat
 /// client scales it.
 pub(crate) fn png(heading: &str, duration: i64, meter: &[MeterRow]) -> Result<Vec<u8>, String> {
+    svg_png(&svg(heading, duration, meter, &fonts().1))
+}
+
+/// Any SVG drawn here as a PNG at twice its size, in the system font
+/// [`fonts`] picked.
+pub(crate) fn svg_png(svg: &str) -> Result<Vec<u8>, String> {
     let (db, family) = fonts();
-    let svg = svg(heading, duration, meter, family);
     let opt = resvg::usvg::Options {
         fontdb: db.clone(),
         font_family: family.clone(),
         ..Default::default()
     };
-    let tree = resvg::usvg::Tree::from_str(&svg, &opt).map_err(|e| e.to_string())?;
+    let tree = resvg::usvg::Tree::from_str(svg, &opt).map_err(|e| e.to_string())?;
     let size = tree.size().to_int_size();
     let scale = 2.;
     let mut pixmap = resvg::tiny_skia::Pixmap::new(
         (size.width() as f32 * scale) as u32,
         (size.height() as f32 * scale) as u32,
     )
-    .ok_or("the meter is too large to draw")?;
+    .ok_or("the picture is too large to draw")?;
     resvg::render(
         &tree,
         resvg::tiny_skia::Transform::from_scale(scale, scale),

@@ -94,6 +94,9 @@ pub struct LootView {
     crawl_tier: Option<u8>,
     crawl_zone: Option<String>,
     crawl_sort: CrawlSort,
+    /// What the last Copy image or Save image did: "image" or "saved", or
+    /// why it failed.
+    crawl_exported: Option<Result<&'static str, String>>,
     detail: Option<LootDetail>,
     search: Entity<InputState>,
     /// From the snapshot, for the mote rate.
@@ -130,6 +133,7 @@ impl LootView {
             crawl_tier: None,
             crawl_zone: None,
             crawl_sort: CrawlSort::Runs,
+            crawl_exported: None,
             detail: None,
             search,
             played_seconds: 0,
@@ -220,6 +224,104 @@ impl LootView {
     }
 
     /// Dungeon crawls by dungeon and tier.
+    /// Copy image and Save image… for the crawl table as filtered, and
+    /// what the last of them did.
+    fn render_crawl_export(
+        &self,
+        rows: Vec<crate::crawl_export::Row>,
+        sub: String,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        use gpui_component::button::{Button, ButtonVariants as _};
+        let done = |what: &str| matches!(&self.crawl_exported, Some(Ok(w)) if *w == what);
+        let mut out = Vec::new();
+        if let Some(Err(e)) = &self.crawl_exported {
+            out.push(
+                div()
+                    .text_xs()
+                    .text_color(hex(ENEMY))
+                    .child(e.clone())
+                    .into_any_element(),
+            );
+        }
+        for (id, label, save) in [
+            ("crawl-copy-image", "Copy image", false),
+            ("crawl-save-image", "Save image…", true),
+        ] {
+            let (rows, sub) = (rows.clone(), sub.clone());
+            let shown = if done(if save { "saved" } else { "image" }) {
+                if save { "Saved" } else { "Copied" }
+            } else {
+                label
+            };
+            out.push(
+                Button::new(id)
+                    .label(shown)
+                    .small()
+                    .ghost()
+                    .tooltip(if save {
+                        "Save the table, as filtered, as a PNG"
+                    } else {
+                        "Copy the table, as filtered, as a picture to paste into chat"
+                    })
+                    .on_click(cx.listener(move |_, _, window, cx| {
+                        let (rows, sub) = (rows.clone(), sub.clone());
+                        let path = save.then(|| {
+                            let dir = std::env::var_os("HOME")
+                                .or_else(|| std::env::var_os("USERPROFILE"))
+                                .map(std::path::PathBuf::from)
+                                .unwrap_or_else(|| ".".into());
+                            cx.prompt_for_new_path(&dir, Some("dungeon-crawls.png"))
+                        });
+                        // Detached: a save dialog can stay open as long as
+                        // the user likes, and a dropped task would cancel it.
+                        cx.spawn_in(window, async move |this, cx| {
+                            let path = match path {
+                                Some(rx) => match rx.await {
+                                    Ok(Ok(Some(p))) => Some(p),
+                                    _ => return,
+                                },
+                                None => None,
+                            };
+                            let made = cx
+                                .background_spawn(async move {
+                                    let png =
+                                        crate::crawl_export::png("Dungeon crawls", &sub, &rows)?;
+                                    if let Some(p) = &path {
+                                        std::fs::write(p, &png).map_err(|e| e.to_string())?;
+                                        return Ok(None);
+                                    }
+                                    // The system's tool where GPUI cannot
+                                    // hold a picture; else GPUI's clipboard.
+                                    match crate::meter_export::copy_png_natively(&png) {
+                                        Some(done) => done.map(|()| None),
+                                        None => Ok(Some(png)),
+                                    }
+                                })
+                                .await;
+                            let _ = this.update(cx, |v, cx| {
+                                v.crawl_exported = Some(match made {
+                                    Ok(_) if save => Ok("saved"),
+                                    Ok(Some(png)) => {
+                                        cx.write_to_clipboard(ClipboardItem::new_image(
+                                            &Image::from_bytes(ImageFormat::Png, png),
+                                        ));
+                                        Ok("image")
+                                    }
+                                    Ok(None) => Ok("image"),
+                                    Err(e) => Err(e),
+                                });
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
     /// Tier, dungeon and order for the crawl table.
     fn render_crawl_filters(&self, all: &[norrlog_api::CrawlGroup], cx: &mut Context<Self>) -> Div {
         use gpui_component::button::Button;
@@ -248,6 +350,7 @@ impl LootView {
                         move |_, _, cx| {
                             let _ = w.update(cx, |v, cx| {
                                 v.crawl_tier = t;
+                                v.crawl_exported = None;
                                 cx.notify();
                             });
                         },
@@ -274,6 +377,7 @@ impl LootView {
                             let z = z.clone();
                             let _ = w.update(cx, |v, cx| {
                                 v.crawl_zone = z;
+                                v.crawl_exported = None;
                                 cx.notify();
                             });
                         },
@@ -295,6 +399,7 @@ impl LootView {
                         move |_, _, cx| {
                             let _ = w.update(cx, |v, cx| {
                                 v.crawl_sort = s;
+                                v.crawl_exported = None;
                                 cx.notify();
                             });
                         },
@@ -358,6 +463,35 @@ impl LootView {
                 )
             }
         };
+        let export_rows: Vec<crate::crawl_export::Row> = groups
+            .iter()
+            .map(|g| crate::crawl_export::Row {
+                zone: g.zone.clone(),
+                tier: format!("D{}", g.difficulty),
+                runs: g.runs.to_string(),
+                motes: trim_avg(g.avg_motes),
+                best: format!("{}–{}", g.best, g.worst),
+                time: run_time(g.avg_minutes),
+                per_hour: trim_avg(per_hour(g)),
+                tiers: tier_line(g),
+            })
+            .collect();
+        let sub = {
+            let mut parts = vec![head.clone()];
+            if let Some(t) = self.crawl_tier {
+                parts.push(format!("D{t} only"));
+            }
+            if let Some(z) = &self.crawl_zone {
+                parts.push(z.clone());
+            }
+            let sort = self.crawl_sort;
+            if sort != CrawlSort::Runs {
+                let label = CRAWL_SORTS.iter().find(|s| s.0 == sort).map_or("", |s| s.1);
+                parts.push(format!("sorted by {}", label.to_lowercase()));
+            }
+            parts.retain(|p| !p.is_empty());
+            parts.join(" · ")
+        };
         panel = panel.child(
             h_flex()
                 .gap_1()
@@ -368,7 +502,11 @@ impl LootView {
                         .text_color(hex(MUTED))
                         .child("DUNGEON CRAWLS"),
                 )
-                .child(div().text_sm().text_color(hex(MUTED)).child(head)),
+                .child(div().text_sm().text_color(hex(MUTED)).child(head))
+                .child(div().flex_1())
+                .when(!groups.is_empty(), |d| {
+                    d.children(self.render_crawl_export(export_rows, sub, cx))
+                }),
         );
         if !all.is_empty() {
             panel = panel.child(self.render_crawl_filters(all, cx));
@@ -405,12 +543,7 @@ impl LootView {
             for g in groups {
                 let first = last_zone != Some(g.zone.as_str());
                 last_zone = Some(g.zone.as_str());
-                let tiers = g
-                    .avg_by_tier
-                    .iter()
-                    .map(|(m, a)| format!("{} {}", tier_word(m), trim_avg(*a)))
-                    .collect::<Vec<_>>()
-                    .join(" · ");
+                let tiers = tier_line(g);
                 panel = panel.child(
                     h_flex()
                         .gap_3()
@@ -1195,6 +1328,15 @@ fn mote_ladder(all: &[LootTally]) -> Vec<&LootTally> {
 
 /// A mote's tier as one word: "Major" for a Mote of Major Potential,
 /// "Plain" for the Mote of Potential.
+/// A group's motes per run by tier, as "Major 10 · Major frag. 2".
+fn tier_line(g: &norrlog_api::CrawlGroup) -> String {
+    g.avg_by_tier
+        .iter()
+        .map(|(m, a)| format!("{} {}", tier_word(m), trim_avg(*a)))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 fn tier_word(name: &str) -> String {
     let (rest, frag) = match name.strip_prefix("Fragment of ") {
         Some(r) => (r, true),

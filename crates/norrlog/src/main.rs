@@ -24,6 +24,7 @@ mod dashboard;
 mod encounters;
 mod fight;
 // The shared toolkit the tab ports draw on; ahead of its users for now.
+mod crawl_export;
 mod eqlogparser;
 mod features;
 #[allow(dead_code)]
