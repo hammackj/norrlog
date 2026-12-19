@@ -154,6 +154,9 @@ pub struct LootView {
     sessions: u64,
     session_note: bool,
     motes_note: bool,
+    /// The Motes tab: the same view, held on Motes with no subtabs, for
+    /// Legends. The Loot tab's own has no Motes subtab.
+    motes_only: bool,
     last_load: Option<Instant>,
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
@@ -191,10 +194,19 @@ impl LootView {
             sessions: 0,
             session_note: false,
             motes_note: false,
+            motes_only: false,
             last_load: None,
             _tasks: Vec::new(),
             _subs: subs,
         }
+    }
+
+    /// The Motes tab's view: the mote ladder and the dungeon crawls.
+    pub fn new_motes(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut v = Self::new(window, cx);
+        v.sub = Sub::Motes;
+        v.motes_only = true;
+        v
     }
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
@@ -791,9 +803,11 @@ impl LootView {
     /// returning to Loot with This session showing refreshes that rather
     /// than All, which the renderer reloads whatever is open.
     pub fn load_open(&mut self, cx: &mut Context<Self>) {
-        if self.sub == Sub::Motes && !crate::features::has("motes") {
-            self.sub = Sub::All;
-        }
+        self.sub = match (self.motes_only, self.sub) {
+            (true, _) => Sub::Motes,
+            (false, Sub::Motes) => Sub::All,
+            (false, s) => s,
+        };
         match self.sub {
             Sub::All => self.load_all(cx),
             Sub::Session => self.load_session(cx),
@@ -856,14 +870,14 @@ impl LootView {
                 .child(label)
                 .on_click(cx.listener(move |v, _, _, cx| v.select(s, cx)))
         };
+        if self.motes_only {
+            return h_flex().gap_2().child(muted(count));
+        }
         h_flex()
             .gap_2()
             .child(tab("loot-all", "All loot", Sub::All))
             .child(tab("loot-session", "This session", Sub::Session))
             .child(tab("loot-coin", "Coin", Sub::Coin))
-            .when(crate::features::has("motes"), |d| {
-                d.child(tab("loot-motes", "Motes", Sub::Motes))
-            })
             .when(sub == Sub::All, |d| {
                 d.child(div().w(px(220.)).child(Input::new(&self.search).small()))
             })

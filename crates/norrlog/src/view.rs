@@ -19,6 +19,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("dashboard", "Dashboard"),
     ("encounters", "Encounters"),
     ("loot", "Loot"),
+    ("motes", "Motes"),
     ("quests", "Quests"),
     ("lockouts", "Lockouts"),
     ("search", "Search"),
@@ -58,6 +59,7 @@ pub struct Shell {
     rt: tokio::runtime::Handle,
     encounters: Entity<crate::encounters::EncountersView>,
     loot: Entity<crate::loot::LootView>,
+    motes: Entity<crate::loot::LootView>,
     sky: Entity<crate::sky::SkyView>,
     lockouts: Entity<crate::lockouts::LockoutsView>,
     classes: Entity<crate::classes::ClassesView>,
@@ -116,6 +118,7 @@ impl Shell {
             .unwrap_or("dashboard");
         let encounters = cx.new(|cx| crate::encounters::EncountersView::new(window, cx));
         let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
+        let motes = cx.new(|cx| crate::loot::LootView::new_motes(window, cx));
         let sky = cx.new(|_| crate::sky::SkyView::new());
         let lockouts = cx.new(|_| crate::lockouts::LockoutsView::new());
         let classes = cx.new(|_| crate::classes::ClassesView::new());
@@ -163,6 +166,7 @@ impl Shell {
             rt,
             encounters,
             loot,
+            motes,
             sky,
             lockouts,
             classes,
@@ -242,6 +246,12 @@ impl Shell {
                 v.load_open(cx);
             }
         });
+        self.motes.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "motes" {
+                v.load_open(cx);
+            }
+        });
         self.sky.update(cx, |v, cx| {
             v.set_api(Some(api.clone()), cx);
             if open == "quests" {
@@ -298,6 +308,9 @@ impl Shell {
         let loot_open = self.tab == "loot";
         self.loot
             .update(cx, |v, cx| v.on_snapshot(loot_open, played, sessions, cx));
+        let motes_open = self.tab == "motes";
+        self.motes
+            .update(cx, |v, cx| v.on_snapshot(motes_open, played, sessions, cx));
         let sky_open = self.tab == "quests";
         self.sky.update(cx, |v, cx| v.on_snapshot(sky_open, cx));
         let lockouts_open = self.tab == "lockouts";
@@ -411,6 +424,9 @@ impl Shell {
         // All, whichever subtab is showing.
         if tab == "loot" {
             self.loot.update(cx, |v, cx| v.load_open(cx));
+        }
+        if tab == "motes" {
+            self.motes.update(cx, |v, cx| v.load_open(cx));
         }
         if tab == "quests" {
             self.sky.update(cx, |v, cx| v.load(cx));
@@ -695,6 +711,11 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
+            "motes" => self
+                .motes
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
             "quests" => self
                 .sky
                 .clone()
@@ -753,6 +774,7 @@ impl Render for Shell {
                     self.tab,
                     "encounters"
                         | "loot"
+                        | "motes"
                         | "quests"
                         | "character"
                         | "search"

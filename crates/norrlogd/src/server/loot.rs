@@ -209,5 +209,22 @@ pub(super) async fn lockouts(State(s): State<AppState>) -> Json<norrlog_api::Loc
     // times are the player's clock read as UTC, and the game runs on this
     // machine, so its local clock is the log's.
     let wall = chrono::Local::now().naive_local().and_utc().timestamp();
-    Json(e.lockout_report(e.now().max(wall), &trackers))
+    let mut report = e.lockout_report(e.now().max(wall), &trackers);
+    let mut runs = e.crawl_runs();
+    drop(e);
+    for x in &others {
+        runs.extend(x.crawls.iter().cloned());
+    }
+    report.reincarnation.insert(
+        0,
+        norrlog_core::crawl::reincarnation(&runs, report.week_start),
+    );
+    report.reincarnation_tokens = super::sky::held_by_character(&s).and_then(|held| {
+        held.get(&norrlog_core::items::match_key(
+            norrlog_core::lockout::REINCARNATION_TOKEN,
+        ))
+        .copied()
+        .or(Some(0))
+    });
+    Json(report)
 }

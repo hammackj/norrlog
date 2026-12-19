@@ -44,16 +44,18 @@ overlay.
   someone using GINA.
 - **Loot.** Every item seen dropping, taken or left on the corpse, with who
   dropped it and how often per kill (a floor: a corpse you never opened still
-  counts), this session's haul, coin by day and zone, and in Legends the mote
-  ladder and your dungeon crawls: motes and time per run for each dungeon
-  and tier.
+  counts), this session's haul, and coin by day and zone.
+- **Motes (Legends).** The mote ladder and your dungeon crawls: motes and
+  time per run for each dungeon and tier, and every run on its own.
 - **Quests (Legends).** The Plane of Sky quests: what you hold for each, what
   each island still owes, and every turn-in, kept in the history so a count
   outlives its log. An `/outputfile inventory` dump tops up what you hold.
   Settings › Display turns it off.
 - **Lockouts (Legends).** Each raid at each tier on its weekly and daily
   lockout, and the week's Void-Touched Potential and Void Fragments of the
-  Beyond against their caps, with what paid each and what is still open.
+  Beyond against their caps, with what paid each and what is still open,
+  and the week's way to the reincarnation tokens: five crawls in the classic
+  dungeons, five classic raids, five Kunark raids.
 - **Aliases (Legends).** One character playing under other names: name them
   in Settings › General, and every log of theirs counts as that character's
   (fights, class levels, Sky turn-ins and holdings, loot and coin).

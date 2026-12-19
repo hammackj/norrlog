@@ -13,7 +13,7 @@ use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{h_flex, v_flex};
-use norrlog_api::{LockoutCell, LockoutReport, VoidCurrency};
+use norrlog_api::{LockoutCell, LockoutReport, Reincarnation, VoidCurrency};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -237,7 +237,11 @@ impl Render for LockoutsView {
              that updates on the same second; Void Fragment of the Beyond (two a week, from the Kunark raids) \
              has no such line, so a raid's fragment task updating counts one, once a week however many of \
              its named it takes. Both caps are read off play, not stated by the game. Every log of the \
-             character counts, aliases' included.",
+             character counts, aliases' included. Reincarnation tokens: five dungeon crawls a week in Guk, \
+             Sol B, Permafrost, Kedge Keep, Fear, Hate or the Hole (any tier), and five raids a week of each \
+             era, a raid at a tier counted once. The log writes no line for these tasks or the token, so the \
+             count is Norrlog's own, from completed crawls and raid kills; what is held comes from the newest \
+             /outputfile inventory dump.",
             cx.listener(|v, _, _, cx| {
                 v.note_open = !v.note_open;
                 cx.notify();
@@ -254,6 +258,8 @@ impl Render for LockoutsView {
                     .child(self.render_era(d, Era::Classic))
                     .child(div().h(px(1.)).bg(hex(BORDER)))
                     .child(self.render_era(d, Era::Kunark))
+                    .child(div().h(px(1.)).bg(hex(BORDER)))
+                    .child(reincarnations(d))
                     .child(hint(format!(
                         "Weekly reset in {} ({}) · daily in {}",
                         until(d.week_end, now),
@@ -397,6 +403,91 @@ fn reward(name: &'static str, v: &VoidCurrency, color: u32) -> Div {
             .text_color(hex(MUTED))
             .child(format!("{} in all", v.all_time)),
     )
+}
+
+/// The week's way to each reincarnation token, side by side, and the
+/// tokens held.
+fn reincarnations(d: &LockoutReport) -> Div {
+    let held = match d.reincarnation_tokens {
+        Some(n) => format!("{n} held, by the newest inventory dump"),
+        None => "none held that Norrlog can see: /outputfile inventory in game writes what is held"
+            .into(),
+    };
+    v_flex()
+        .gap_2()
+        .child(
+            h_flex()
+                .gap_2()
+                .items_baseline()
+                .flex_wrap()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(hex(MUTED))
+                        .child("REINCARNATION TOKENS"),
+                )
+                .child(div().text_sm().text_color(hex(MUTED)).child(held)),
+        )
+        .child(
+            h_flex()
+                .gap_3()
+                .flex_wrap()
+                .items_start()
+                .children(d.reincarnation.iter().map(reincarnation)),
+        )
+}
+
+/// One kind's completions this week against its goal, and what counted.
+fn reincarnation(r: &Reincarnation) -> Div {
+    let (name, color) = match r.kind.as_str() {
+        "dungeon" => ("Dungeon crawls", GOLD),
+        "classic" => ("Classic raids", ACCENT),
+        "kunark" => ("Kunark raids", HEAL),
+        _ => ("Other", MUTED),
+    };
+    let earned = r.done >= r.goal;
+    let left = if earned {
+        "earned".to_string()
+    } else {
+        format!("{} to go", r.goal - r.done)
+    };
+    let mut col = v_flex()
+        .gap_1()
+        .min_w(px(260.))
+        .p_2()
+        .rounded(px(6.))
+        .bg(hex(PANEL_2))
+        .child(
+            h_flex()
+                .gap_2()
+                .items_baseline()
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                .child(
+                    div()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(hex(color))
+                        .child(format!("{}/{}", r.done.min(r.goal), r.goal)),
+                )
+                .child(div().text_sm().text_color(hex(MUTED)).child(left)),
+        );
+    for st in &r.steps {
+        col = col.child(div().text_sm().child(format!(
+            "{} — {} D{}",
+            when(Some(st.at)),
+            st.what,
+            st.difficulty
+        )));
+    }
+    if r.steps.is_empty() {
+        col = col.child(
+            div()
+                .text_sm()
+                .text_color(hex(MUTED))
+                .child("None this week"),
+        );
+    }
+    col
 }
 
 /// How long until `ts`, on the log's clock: "2d 4h", "3h 12m", "8m".

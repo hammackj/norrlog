@@ -4191,7 +4191,7 @@ dependencies = [
 [[package]]
 name = "norrlog-api"
 version = "0.6.0"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#12e610b23538c67162c4354ec7bab12a14c8c17d"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#4c2be16c55964695ab20c17412a53ec8bf1eff96"
 dependencies = [
  "libc",
  "norrlog-core",
@@ -4216,7 +4216,7 @@ dependencies = [
 [[package]]
 name = "norrlog-core"
 version = "0.6.0"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#12e610b23538c67162c4354ec7bab12a14c8c17d"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#4c2be16c55964695ab20c17412a53ec8bf1eff96"
 dependencies = [
  "anyhow",
  "regex",
@@ -4227,7 +4227,7 @@ dependencies = [
 [[package]]
 name = "norrlog-engine"
 version = "0.6.0"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#12e610b23538c67162c4354ec7bab12a14c8c17d"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#4c2be16c55964695ab20c17412a53ec8bf1eff96"
 dependencies = [
  "anyhow",
  "norrlog-api",

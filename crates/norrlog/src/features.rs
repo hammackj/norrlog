@@ -47,6 +47,7 @@ pub fn tab_shown(tab: &str) -> bool {
     match tab {
         "quests" => sky_tracked(),
         "lockouts" => has("lockouts"),
+        "motes" => has("motes"),
         _ => true,
     }
 }

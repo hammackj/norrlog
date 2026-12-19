@@ -75,6 +75,18 @@ pub(super) async fn sky(State(s): State<AppState>) -> Json<norrlog_api::SkyReply
     Json(norrlog_api::SkyReply { report, inventory })
 }
 
+/// What the newest inventory dump of any of the followed character's names
+/// holds, by [`norrlog_core::items::match_key`]; nothing where there is no
+/// dump.
+pub(super) fn held_by_character(s: &AppState) -> Option<HashMap<String, u32>> {
+    let (player, server) = s
+        .log_path
+        .to_str()
+        .and_then(norrlog_core::Parser::identity_from_filename)?;
+    let names = crate::aliases::names_of(&crate::aliases::load(), &player, &server);
+    inventory_dump(&s.log_path, &names, &server).map(|(_, held)| held)
+}
+
 /// The newest inventory dump of any of `names` on `server`, and what it
 /// holds, by [`norrlog_core::items::match_key`]. The client writes one per
 /// name into the game folder, the one above `Logs`, as

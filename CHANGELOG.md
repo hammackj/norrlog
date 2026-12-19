@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Reincarnation tokens on the Lockouts tab** (Legends). This week's count
+  toward each Void-Touched Reincarnation Token: five dungeon crawls in Guk,
+  Sol B, Permafrost, Kedge Keep, Fear, Hate or the Hole (any tier), five
+  classic raids and five Kunark raids, a raid at a tier counted once a
+  week, with what counted. The log writes no line for these tasks or the
+  token, so the count is Norrlog's own; the tokens held come from the
+  newest `/outputfile inventory` dump.
+- **Motes is a tab of its own** (Legends only), the mote ladder and the
+  dungeon crawls, out of Loot.
+
 ## 0.6.0 (2026-12-19)
 
 - **The Loot tab is back.** Every item seen dropping, taken or left, with
