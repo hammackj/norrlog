@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Dungeon crawls filter and sort.** Pick a tier (D4 alone, say) or one
+  dungeon, and sort by most runs, most motes a run, fastest or most motes
+  an hour; a motes-an-hour column is added, and the header's totals follow
+  the filters.
 - **Settings is a tab again**, the last in the bar, instead of File ›
   Settings…; the File menu is gone (closing the window quits). Its
   sections are subtabs drawn as the Loot tab's are.
