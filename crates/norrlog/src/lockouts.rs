@@ -239,7 +239,7 @@ impl Render for LockoutsView {
              its named it takes. Both caps are read off play, not stated by the game. Every log of the \
              character counts, aliases' included. Reincarnation tokens: five dungeon crawls a week in Guk, \
              Sol B, Permafrost, Kedge Keep, Fear, Hate, the Hole or Nektropos Castle (any tier), and five raids \
-             a week of each era, a raid at a tier counted once. The first crawl of the week assigns the \
+             a week of each era, each a different raid (a raid counts once a week, whatever its tier). The first crawl of the week assigns the \
              Dungeon Crawler's Reincarnation Token task, and its updates come two to a crawl, so the count is \
              Norrlog's own, from completed crawls and raid kills; the task's lines show when it was taken and \
              last updated. The tokens held come from the newest /outputfile inventory dump.",

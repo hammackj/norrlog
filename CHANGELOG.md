@@ -6,8 +6,8 @@
   toward each token: five dungeon crawls in Guk, Sol B, Permafrost, Kedge
   Keep, Fear, Hate, the Hole or Nektropos Castle (any tier) for a Dungeon
   Crawler's Reincarnation Token, and five classic raids or five Kunark
-  raids for a Void-Touched Reincarnation Token, a raid at a tier counted
-  once a week, with what counted, when the task was taken and last
+  raids for a Void-Touched Reincarnation Token, five different raids (a
+  raid counts once a week, whatever its tier), with what counted, when the task was taken and last
   updated, and the tokens held by the newest `/outputfile inventory` dump.
 - **Motes is a tab of its own** (Legends only), the mote ladder and the
   dungeon crawls, out of Loot.
