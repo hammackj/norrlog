@@ -29,10 +29,15 @@ use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Sizable, h_flex, v_flex};
 use norrlog_api::{DaemonLog, Game, LogFile, LogsReply, LogsStatusReply};
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const LOG_POLL: Duration = Duration::from_millis(1500);
+
+/// How often the character's other logs are looked at for growth. Logging
+/// in writes at once, so a few seconds is soon enough.
+const ALIAS_WATCH: Duration = Duration::from_secs(5);
 /// The pane keeps this many characters, as the renderer's does.
 const LOG_KEEP: usize = 4000;
 
@@ -116,6 +121,13 @@ pub struct SettingsView {
     aliases: Option<AliasesReply>,
     alias_inputs: Option<(Entity<InputState>, Entity<InputState>)>,
     aliases_note: Option<String>,
+    /// Each of the character's logs' size at the last look, for which one
+    /// grows.
+    alias_sizes: HashMap<PathBuf, u64>,
+    _alias_watch: Option<Task<()>>,
+    /// Paths switched to without a window at hand, for the fields at the
+    /// next draw.
+    stale_paths: Option<crate::config::Paths>,
 }
 
 /// `GET /api/aliases`.
@@ -136,7 +148,8 @@ struct AliasesReply {
 const ALIAS_HINT: &str = "In EverQuest Legends one character can play under other names, each writing its \
     own log. Name them here and every log of theirs counts as this character's: fights, class levels, Plane \
     of Sky turn-ins and holdings, loot and coin. Saving restarts the daemon; logs read before are filed again \
-    as the daemon reads them.";
+    as the daemon reads them. Only one name is played at a time: with the box ticked, logging in as another \
+    of them (which writes to its log at once) switches the daemon to that log within a few seconds.";
 
 /// Check now, under Updates: the shell's update bar answers.
 pub struct CheckUpdates;
@@ -215,6 +228,9 @@ impl SettingsView {
             aliases: None,
             alias_inputs: None,
             aliases_note: None,
+            alias_sizes: HashMap::new(),
+            _alias_watch: None,
+            stale_paths: None,
         }
     }
 
@@ -251,6 +267,17 @@ impl SettingsView {
         self.aliases = None;
         self.alias_inputs = None;
         self.load_aliases(cx);
+        self.alias_sizes.clear();
+        self._alias_watch = self.api.as_ref().map(|_| {
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(ALIAS_WATCH).await;
+                    if this.update(cx, |v, cx| v.watch_aliases(cx)).is_err() {
+                        break;
+                    }
+                }
+            })
+        });
         self._poll = self.api.as_ref().map(|_| {
             cx.spawn(async move |this, cx| {
                 loop {
@@ -553,6 +580,58 @@ impl SettingsView {
         // again — the same as changing which log is being followed.
         if let Err(e) = self.apply(patch, changed) {
             self.say(e, 6, cx);
+        }
+        cx.notify();
+    }
+
+    /// Follow whichever of the character's logs is being written: one that
+    /// grew since the last look while the followed one did not. Only one
+    /// grows at a time, as one name is played at a time, and logging in
+    /// writes at once.
+    fn watch_aliases(&mut self, cx: &mut Context<Self>) {
+        if !ParserConfig::load().follow_alias_logs.unwrap_or(true) {
+            self.alias_sizes.clear();
+            return;
+        }
+        let (Some(api), Some(a)) = (&self.api, &self.aliases) else {
+            return;
+        };
+        if a.aliases.is_empty() {
+            return;
+        }
+        let followed = PathBuf::from(&api.source.log);
+        let Some(dir) = followed.parent() else { return };
+        let logs = alias_logs(dir, &a.character, &a.aliases, &a.server);
+        let mut grown: Option<(u64, PathBuf)> = None;
+        let mut followed_grew = false;
+        for (path, len) in logs {
+            let before = self.alias_sizes.insert(path.clone(), len);
+            let Some(before) = before else { continue };
+            if len <= before {
+                continue;
+            }
+            if path == followed {
+                followed_grew = true;
+            } else if grown.as_ref().is_none_or(|(g, _)| len - before > *g) {
+                grown = Some((len - before, path));
+            }
+        }
+        let Some((_, path)) = grown.filter(|_| !followed_grew) else {
+            return;
+        };
+        let cfg = ParserConfig::load();
+        let (next, patch) = match cfg.follow_log(&path) {
+            Ok(x) => x,
+            Err(e) => return self.say(e, 8, cx),
+        };
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.stale_paths = Some(next);
+        match self.apply(patch, true) {
+            Ok(_) => self.say(format!("{name} is being written: following it"), 8, cx),
+            Err(e) => self.say(e, 8, cx),
         }
         cx.notify();
     }
@@ -872,6 +951,15 @@ pub const SECTIONS: &[(&str, &str)] = &[
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(next) = self.stale_paths.take() {
+            for (input, value) in [
+                (&self.inputs.log_file, next.log_file),
+                (&self.inputs.logs_dir, next.logs_dir),
+                (&self.inputs.game_dir, next.game_dir),
+            ] {
+                input.update(cx, |s, cx| s.set_value(value, window, cx));
+            }
+        }
         if let (Some(a), None) = (&self.aliases, &self.alias_inputs) {
             let (who, names) = (a.character.clone(), a.aliases.join(", "));
             self.alias_inputs = Some((
@@ -1102,6 +1190,14 @@ impl SettingsView {
                             .primary()
                             .on_click(cx.listener(|v, _, _, cx| v.save_aliases(cx))),
                     ),
+            )
+            .child(
+                Checkbox::new("follow-alias-logs")
+                    .label("Follow whichever of these names' logs is being written")
+                    .checked(ParserConfig::load().follow_alias_logs.unwrap_or(true))
+                    .on_click(cx.listener(|v, on: &bool, _, cx| {
+                        v.save_display("followAliasLogs", serde_json::json!(*on), cx);
+                    })),
             )
             .child(hint(ALIAS_HINT));
         if a.restart_needed {
@@ -1618,6 +1714,32 @@ impl SettingsView {
     }
 }
 
+/// The logs of `character` and its `aliases` on `server` in `dir`, with
+/// their sizes, matched on the name whatever its case: the client writes
+/// `eqlog_<Name>_<server>.txt`, and an alias may be typed in lower case.
+fn alias_logs(
+    dir: &Path,
+    character: &str,
+    aliases: &[String],
+    server: &str,
+) -> Vec<(PathBuf, u64)> {
+    let names: Vec<String> = std::iter::once(character)
+        .chain(aliases.iter().map(String::as_str))
+        .map(|n| format!("eqlog_{n}_{server}.txt").to_lowercase())
+        .collect();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|e| names.contains(&e.file_name().to_string_lossy().to_lowercase()))
+        .filter_map(|e| {
+            let md = e.metadata().ok().filter(|m| m.is_file())?;
+            Some((e.path(), md.len()))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that brings in `gpui::test`, which shadows `#[test]`.
@@ -1698,5 +1820,39 @@ mod mark_tests {
             ]
         );
         assert!(mark_rows(None, None).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod alias_tests {
+    // Not `super::*`: that brings in gpui's own `test` attribute.
+    use super::alias_logs;
+
+    #[test]
+    fn a_character_s_logs_are_found_whatever_the_case_of_the_names() {
+        let dir = std::env::temp_dir().join(format!("norrlog-alias-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (f, body) in [
+            ("eqlog_Tharn_halas.txt", "abc"),
+            ("eqlog_Brisa_halas.txt", "abcdef"),
+            ("eqlog_Brisa_freeport.txt", "x"),
+            ("eqlog_Mirela_halas.txt", "x"),
+        ] {
+            std::fs::write(dir.join(f), body).unwrap();
+        }
+        let mut got: Vec<(String, u64)> = alias_logs(&dir, "Tharn", &["brisa".into()], "halas")
+            .into_iter()
+            .map(|(p, n)| (p.file_name().unwrap().to_string_lossy().into_owned(), n))
+            .collect();
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                ("eqlog_Brisa_halas.txt".to_string(), 6),
+                ("eqlog_Tharn_halas.txt".to_string(), 3)
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

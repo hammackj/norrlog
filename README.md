@@ -58,7 +58,9 @@ overlay.
   dungeons and Nektropos Castle, five classic raids, five Kunark raids.
 - **Aliases (Legends).** One character playing under other names: name them
   in Settings › General, and every log of theirs counts as that character's
-  (fights, class levels, Sky turn-ins and holdings, loot and coin).
+  (fights, class levels, Sky turn-ins and holdings, loot and coin). Norrlog
+  follows whichever of the names is being played, switching when another's
+  log starts being written.
 - **Log search.** Any line in the log, newest first, as plain text or a
   regular expression, read from the file as it is now.
 

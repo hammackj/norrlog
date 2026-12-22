@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Follow whichever alias is being played** (Legends). Settings ›
+  General › Aliases has a box, on by default: when another of the
+  character's names writes to its log (logging in does at once) while the
+  followed one is quiet, Norrlog switches the daemon to that log within a
+  few seconds, as choosing it under Log file would.
 - **Reincarnation tokens on the Lockouts tab** (Legends). This week's count
   toward each token: five dungeon crawls in Guk, Sol B, Permafrost, Kedge
   Keep, Fear, Hate, the Hole or Nektropos Castle (any tier) for a Dungeon
