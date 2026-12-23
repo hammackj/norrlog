@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 (2026-12-23)
 
 - **Your level after a race change** (Legends). Changing to a race you have
   not levelled puts you back to its level, and the log says nothing; the
