@@ -19,7 +19,7 @@ pub fn set_game(slug: &str) {
 /// Whether the followed game has `name` (`sky`, `motes`).
 pub fn has(name: &str) -> bool {
     match name {
-        "sky" | "motes" | "lockouts" => LEGENDS.load(Ordering::Relaxed),
+        "sky" | "motes" | "crawls" | "lockouts" => LEGENDS.load(Ordering::Relaxed),
         _ => true,
     }
 }
@@ -48,6 +48,7 @@ pub fn tab_shown(tab: &str) -> bool {
         "quests" => sky_tracked(),
         "lockouts" => has("lockouts"),
         "motes" => has("motes"),
+        "crawls" => has("crawls"),
         _ => true,
     }
 }
@@ -65,7 +66,7 @@ mod tests {
         super::set_sky_wanted(true);
         super::set_game("everquest");
         assert!(!super::has("sky") && !super::has("motes"));
-        assert!(!super::tab_shown("lockouts"));
+        assert!(!super::tab_shown("lockouts") && !super::tab_shown("crawls"));
         assert!(!super::tab_shown("quests") && super::tab_shown("loot"));
         super::set_game("everquest-legends");
     }

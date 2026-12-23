@@ -45,8 +45,12 @@ overlay.
 - **Loot.** Every item seen dropping, taken or left on the corpse, with who
   dropped it and how often per kill (a floor: a corpse you never opened still
   counts), this session's haul, and coin by day and zone.
-- **Motes (Legends).** The mote ladder and your dungeon crawls: motes and
-  time per run for each dungeon and tier, and every run on its own.
+- **Motes (Legends).** The mote ladder: every tier and fragment, this
+  session and in all.
+- **Dungeon Crawls (Legends).** Every completed crawl, with a tab for all and
+  one for each tier, D0 to D4: runs, motes, average and fastest run, motes an
+  hour and the best run, the motes they gave by tier, and the table by
+  dungeon or run by run.
 - **Quests (Legends).** The Plane of Sky quests: what you hold for each, what
   each island still owes, and every turn-in, kept in the history so a count
   outlives its log. An `/outputfile inventory` dump tops up what you hold.

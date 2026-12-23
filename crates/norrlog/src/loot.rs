@@ -1,4 +1,5 @@
-//! Loot: everything picked up, this session's haul, and the mote ladder,
+//! Loot: everything picked up, this session's haul and coin, and (as
+//! their own tabs, for Legends) the mote ladder and the dungeon crawls,
 //! with a drill-down per item.
 //!
 //! Like the renderer, the three lists are separate fetches with separate
@@ -48,6 +49,8 @@ enum Sub {
     Session,
     Coin,
     Motes,
+    /// The Dungeon Crawls tab's only page.
+    Crawls,
 }
 
 /// How the dungeon crawl table is ordered.
@@ -154,9 +157,9 @@ pub struct LootView {
     sessions: u64,
     session_note: bool,
     motes_note: bool,
-    /// The Motes tab: the same view, held on Motes with no subtabs, for
-    /// Legends. The Loot tab's own has no Motes subtab.
-    motes_only: bool,
+    /// The Motes and Dungeon Crawls tabs: the same view, held on one page
+    /// with no loot subtabs, for Legends. The Loot tab's own has neither.
+    only: Option<Sub>,
     last_load: Option<Instant>,
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
@@ -194,7 +197,7 @@ impl LootView {
             sessions: 0,
             session_note: false,
             motes_note: false,
-            motes_only: false,
+            only: None,
             last_load: None,
             _tasks: Vec::new(),
             _subs: subs,
@@ -205,7 +208,15 @@ impl LootView {
     pub fn new_motes(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut v = Self::new(window, cx);
         v.sub = Sub::Motes;
-        v.motes_only = true;
+        v.only = Some(Sub::Motes);
+        v
+    }
+
+    /// The Dungeon Crawls tab's view: every completed crawl, by tier.
+    pub fn new_crawls(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut v = Self::new(window, cx);
+        v.sub = Sub::Crawls;
+        v.only = Some(Sub::Crawls);
         v
     }
 
@@ -271,6 +282,7 @@ impl LootView {
 
     fn load_crawls(&mut self, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
+        self.last_load = Some(Instant::now());
         self._tasks.push(cx.spawn(async move |this, cx| {
             let Ok(c) = api
                 .get::<norrlog_api::CrawlReport>("/api/crawls".into())
@@ -390,42 +402,193 @@ impl LootView {
         out
     }
 
-    /// Tier, dungeon and order for the crawl table.
+    /// All and a tab for each tier, D0 to D4 and any other seen, each with
+    /// its run count.
+    fn render_tier_tabs(&self, count: String, cx: &mut Context<Self>) -> Div {
+        let every: &[norrlog_api::CrawlRun] = self
+            .crawls
+            .as_ref()
+            .map(|c| c.every.as_slice())
+            .unwrap_or(&[]);
+        let picked = self.crawl_tier;
+        let tab = |t: Option<u8>| {
+            let n = every
+                .iter()
+                .filter(|r| t.is_none_or(|t| r.difficulty == t))
+                .count();
+            let label = t.map_or("All".to_string(), |t| format!("D{t}"));
+            let on = picked == t;
+            h_flex()
+                .id(SharedString::from(format!("crawl-tier-{label}")))
+                .gap_1()
+                .px_3()
+                .py_1()
+                .rounded(px(5.))
+                .cursor_pointer()
+                .when(on, |d| d.bg(hex(PANEL_2)).text_color(hex(ACCENT)))
+                .when(!on, |d| {
+                    d.text_color(hex(MUTED))
+                        .hover(|st| st.text_color(hex(TEXT)))
+                })
+                .child(label)
+                .child(div().text_xs().text_color(hex(MUTED)).child(n.to_string()))
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.crawl_tier = t;
+                    v.crawl_exported = None;
+                    cx.notify();
+                }))
+        };
+        h_flex()
+            .gap_2()
+            .flex_wrap()
+            .children(crawl_tiers(every).into_iter().map(tab))
+            .child(muted(count))
+    }
+
+    /// The Dungeon Crawls tab: what the chosen tier's runs add up to, the
+    /// motes they gave by tier, then the table.
+    fn render_crawl_page(&self, cx: &mut Context<Self>) -> (String, Div) {
+        let every: &[norrlog_api::CrawlRun] = self
+            .crawls
+            .as_ref()
+            .map(|c| c.every.as_slice())
+            .unwrap_or(&[]);
+        let runs: Vec<&norrlog_api::CrawlRun> = every
+            .iter()
+            .filter(|r| self.crawl_tier.is_none_or(|t| r.difficulty == t))
+            .filter(|r| self.crawl_zone.as_deref().is_none_or(|z| r.zone == z))
+            .collect();
+        let t = crawl_totals(&runs);
+        let count = format!("{} run{}", t.runs, if t.runs == 1 { "" } else { "s" });
+        let crawls = self.render_crawls(cx);
+        if t.runs == 0 {
+            return (count, v_flex().gap_3().child(crawls));
+        }
+        let n = f64::from(t.runs);
+        let best_note = t
+            .best
+            .as_ref()
+            .map(|(_, zone, tier, at)| format!("{zone} D{tier} · {}", when(Some(*at))));
+        let stats = h_flex()
+            .gap_3()
+            .flex_wrap()
+            .child(stat(
+                "Runs",
+                t.runs.to_string(),
+                Some(format!(
+                    "{} dungeon{}",
+                    t.dungeons,
+                    if t.dungeons == 1 { "" } else { "s" }
+                )),
+            ))
+            .child(stat(
+                "Motes",
+                t.motes.to_string(),
+                Some(format!("{} a run", trim_avg(t.motes as f64 / n))),
+            ))
+            .child(stat(
+                "Average run",
+                run_time(t.minutes / n),
+                t.fastest.map(|m| format!("fastest {}", run_time(m))),
+            ))
+            .child(stat(
+                "Motes an hour",
+                if t.minutes > 0.0 {
+                    trim_avg(t.motes as f64 * 60.0 / t.minutes)
+                } else {
+                    "—".into()
+                },
+                Some(format!("over {} in crawls", run_time(t.minutes))),
+            ))
+            .child(stat(
+                "Best run",
+                t.best
+                    .as_ref()
+                    .map_or("—".to_string(), |b| format!("{} motes", b.0)),
+                best_note,
+            ));
+        let max = t.by_mote.iter().map(|m| m.1).max().unwrap_or(1).max(1) as f32;
+        let rows = t.by_mote.iter().map(|(name, total)| {
+            h_flex()
+                .relative()
+                .justify_between()
+                .gap_3()
+                .px(px(9.))
+                .py(px(5.))
+                .rounded(px(5.))
+                .bg(hex(PANEL_2))
+                .overflow_hidden()
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left_0()
+                        .w(relative(*total as f32 / max))
+                        .bg(wash(YOU, 0.22)),
+                )
+                .child(div().font_weight(FontWeight::MEDIUM).child(name.clone()))
+                .child(
+                    h_flex()
+                        .gap(px(19.))
+                        .flex_none()
+                        .child(
+                            div()
+                                .min_w(px(70.))
+                                .flex()
+                                .justify_end()
+                                .child(trim_avg(*total as f64 / n)),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(50.))
+                                .flex()
+                                .justify_end()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(total.to_string()),
+                        ),
+                )
+        });
+        let ladder = v_flex()
+            .gap_2()
+            .p_3()
+            .rounded(px(8.))
+            .border_1()
+            .border_color(hex(BORDER))
+            .bg(hex(PANEL))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .pr(px(9.))
+                    .text_xs()
+                    .text_color(hex(MUTED))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("MOTES FROM THESE RUNS"),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(19.))
+                            .child(div().min_w(px(70.)).flex().justify_end().child("a run"))
+                            .child(div().min_w(px(50.)).flex().justify_end().child("in all")),
+                    ),
+            )
+            .child(v_flex().gap_1().children(rows));
+        (
+            count,
+            v_flex().gap_3().child(stats).child(ladder).child(crawls),
+        )
+    }
+
+    /// Dungeon and order for the crawl table; the tabs above pick the tier.
     fn render_crawl_filters(&self, all: &[norrlog_api::CrawlGroup], cx: &mut Context<Self>) -> Div {
         use gpui_component::button::Button;
         use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
         let this = cx.entity().downgrade();
-        let mut tiers: Vec<u8> = all.iter().map(|g| g.difficulty).collect();
-        tiers.sort_unstable_by(|a, b| b.cmp(a));
-        tiers.dedup();
         let mut zones: Vec<String> = all.iter().map(|g| g.zone.clone()).collect();
         zones.sort();
         zones.dedup();
-
-        let tier = self.crawl_tier;
-        let w = this.clone();
-        let tier_menu = Button::new("crawl-tier")
-            .label(format!(
-                "Tier: {}",
-                tier.map_or("all".to_string(), |t| format!("D{t}"))
-            ))
-            .small()
-            .dropdown_menu(move |mut menu, _, _| {
-                for t in std::iter::once(None).chain(tiers.iter().copied().map(Some)) {
-                    let w = w.clone();
-                    let label = t.map_or("All tiers".to_string(), |t| format!("D{t}"));
-                    menu = menu.item(PopupMenuItem::new(label).checked(tier == t).on_click(
-                        move |_, _, cx| {
-                            let _ = w.update(cx, |v, cx| {
-                                v.crawl_tier = t;
-                                v.crawl_exported = None;
-                                cx.notify();
-                            });
-                        },
-                    ));
-                }
-                menu
-            });
 
         let zone = self.crawl_zone.clone();
         let w = this.clone();
@@ -481,7 +644,6 @@ impl LootView {
         h_flex()
             .gap_2()
             .flex_wrap()
-            .child(tier_menu)
             .child(zone_menu)
             .child(sort_menu)
     }
@@ -803,10 +965,10 @@ impl LootView {
     /// returning to Loot with This session showing refreshes that rather
     /// than All, which the renderer reloads whatever is open.
     pub fn load_open(&mut self, cx: &mut Context<Self>) {
-        self.sub = match (self.motes_only, self.sub) {
-            (true, _) => Sub::Motes,
-            (false, Sub::Motes) => Sub::All,
-            (false, s) => s,
+        self.sub = match (self.only, self.sub) {
+            (Some(only), _) => only,
+            (None, Sub::Motes | Sub::Crawls) => Sub::All,
+            (None, s) => s,
         };
         match self.sub {
             Sub::All => self.load_all(cx),
@@ -815,8 +977,8 @@ impl LootView {
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
-                self.load_crawls(cx);
             }
+            Sub::Crawls => self.load_crawls(cx),
         }
     }
 
@@ -828,8 +990,8 @@ impl LootView {
             Sub::Motes => {
                 self.load_session(cx);
                 self.load_all(cx);
-                self.load_crawls(cx);
             }
+            Sub::Crawls => self.load_crawls(cx),
             Sub::All => {}
         }
         cx.notify();
@@ -870,7 +1032,10 @@ impl LootView {
                 .child(label)
                 .on_click(cx.listener(move |v, _, _, cx| v.select(s, cx)))
         };
-        if self.motes_only {
+        if self.only == Some(Sub::Crawls) {
+            return self.render_tier_tabs(count, cx);
+        }
+        if self.only.is_some() {
             return h_flex().gap_2().child(muted(count));
         }
         h_flex()
@@ -1261,8 +1426,7 @@ impl LootView {
                     cx.notify();
                 }),
             ));
-        let crawls = self.render_crawls(cx);
-        (count, v_flex().gap_3().child(panel).child(crawls))
+        (count, panel)
     }
 
     fn render_detail(&self, d: &LootDetail, cx: &mut Context<Self>) -> Div {
@@ -1423,6 +1587,7 @@ impl Render for LootView {
                 Sub::Session => self.render_session(cx),
                 Sub::Coin => self.render_coin(),
                 Sub::Motes => self.render_motes(cx),
+                Sub::Crawls => self.render_crawl_page(cx),
             };
             v_flex()
                 .gap_3()
@@ -1449,6 +1614,69 @@ impl Render for LootView {
 
 // ---------------------------------------------------------------------------
 // The rules, apart from drawing.
+
+/// The tier tabs: All, D0 to D4, and any other tier a run was done at.
+fn crawl_tiers(runs: &[norrlog_api::CrawlRun]) -> Vec<Option<u8>> {
+    let mut tiers: Vec<u8> = (0..=4).chain(runs.iter().map(|r| r.difficulty)).collect();
+    tiers.sort_unstable();
+    tiers.dedup();
+    std::iter::once(None)
+        .chain(tiers.into_iter().map(Some))
+        .collect()
+}
+
+/// What a set of crawl runs adds up to.
+#[derive(Debug, Default, PartialEq)]
+struct CrawlTotals {
+    runs: u32,
+    dungeons: usize,
+    motes: u64,
+    minutes: f64,
+    fastest: Option<f64>,
+    /// The run with the most motes: its motes, dungeon, tier and when it
+    /// completed. The newer wins a tie.
+    best: Option<(u64, String, u8, i64)>,
+    /// Motes by name, up the ladder, each tier's fragments after its motes.
+    by_mote: Vec<(String, u64)>,
+}
+
+fn crawl_totals(runs: &[&norrlog_api::CrawlRun]) -> CrawlTotals {
+    let mut t = CrawlTotals::default();
+    let mut zones = std::collections::HashSet::new();
+    let mut by_mote: std::collections::HashMap<&str, u64> = std::collections::HashMap::new();
+    for r in runs {
+        t.runs += 1;
+        zones.insert(r.zone.as_str());
+        let motes = r.total_motes();
+        t.motes += motes;
+        let m = run_minutes(r);
+        t.minutes += m;
+        t.fastest = Some(t.fastest.map_or(m, |f| f.min(m)));
+        let better = t
+            .best
+            .as_ref()
+            .is_none_or(|b| (motes, r.completed) > (b.0, b.3));
+        if better {
+            t.best = Some((motes, r.zone.clone(), r.difficulty, r.completed));
+        }
+        for (name, n) in &r.motes {
+            *by_mote.entry(name.as_str()).or_default() += n;
+        }
+    }
+    t.dungeons = zones.len();
+    let mut by_mote: Vec<(String, u64)> = by_mote
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+    by_mote.sort_by(|a, b| {
+        mote_tier(&a.0)
+            .cmp(&mote_tier(&b.0))
+            .then_with(|| is_fragment(&a.0).cmp(&is_fragment(&b.0)))
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    t.by_mote = by_mote;
+    t
+}
 
 fn is_mote(name: &str) -> bool {
     let lower = name.trim().to_lowercase();
@@ -1830,8 +2058,9 @@ fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Di
 #[cfg(test)]
 mod tests {
     use super::{
-        fates, first, is_mote, left_badge, matches, mote_ladder, mote_tier, motes_first,
-        motes_summary, plat, run_time, seen_line, tier_word, trim_avg, worth,
+        crawl_tiers, crawl_totals, fates, first, is_mote, left_badge, matches, mote_ladder,
+        mote_tier, motes_first, motes_summary, plat, run_time, seen_line, tier_word, trim_avg,
+        worth,
     };
     use norrlog_api::{LootDetail, LootTally};
 
@@ -2035,5 +2264,62 @@ mod tests {
         assert_eq!(run_time(39.6), "40m");
         assert_eq!(run_time(93.2), "1h 33m");
         assert_eq!(run_time(120.0), "2h 00m");
+    }
+
+    fn run(
+        zone: &str,
+        d: u8,
+        mins: i64,
+        done: i64,
+        motes: &[(&str, u64)],
+    ) -> norrlog_api::CrawlRun {
+        norrlog_api::CrawlRun {
+            zone: zone.into(),
+            label: zone.into(),
+            difficulty: d,
+            modifier: None,
+            started: done - mins * 60,
+            completed: done,
+            level: None,
+            motes: motes.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        }
+    }
+
+    #[test]
+    fn crawl_tabs_are_all_then_d0_to_d4_and_any_other_tier() {
+        assert_eq!(
+            crawl_tiers(&[run("Guk", 6, 30, 100, &[])]),
+            vec![None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(6)]
+        );
+        assert_eq!(crawl_tiers(&[]).len(), 6);
+    }
+
+    #[test]
+    fn crawl_totals_add_up_runs_motes_and_time() {
+        let a = run(
+            "Guk",
+            4,
+            30,
+            1000,
+            &[
+                ("Mote of Major Potential", 10),
+                ("Fragment of Major Potential", 2),
+            ],
+        );
+        let b = run("Guk", 4, 50, 2000, &[("Mote of Minor Potential", 12)]);
+        let c = run("Kedge Keep", 4, 40, 3000, &[("Mote of Major Potential", 4)]);
+        let t = crawl_totals(&[&a, &b, &c]);
+        assert_eq!((t.runs, t.dungeons, t.motes), (3, 2, 28));
+        assert_eq!(t.minutes, 120.0);
+        assert_eq!(t.fastest, Some(30.0));
+        // 12 and 12: the newer wins.
+        assert_eq!(t.best, Some((12, "Guk".into(), 4, 2000)));
+        let names: Vec<&str> = t.by_mote.iter().map(|m| m.0.as_str()).collect();
+        assert_eq!(
+            names[1..],
+            ["Mote of Major Potential", "Fragment of Major Potential"]
+        );
+        assert_eq!(t.by_mote[1].1, 14);
+        assert_eq!(crawl_totals(&[]), super::CrawlTotals::default());
     }
 }

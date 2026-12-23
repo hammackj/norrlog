@@ -14,8 +14,13 @@
   raids for a Void-Touched Reincarnation Token, five different raids (a
   raid counts once a week, whatever its tier), with what counted, when the task was taken and last
   updated, and the tokens held by the newest `/outputfile inventory` dump.
-- **Motes is a tab of its own** (Legends only), the mote ladder and the
-  dungeon crawls, out of Loot.
+- **Motes is a tab of its own** (Legends only), the mote ladder, out of
+  Loot.
+- **Dungeon Crawls is a tab of its own** (Legends only), with a tab for all
+  tiers and one each for D0 to D4 (and any other tier run), each with its
+  run count. Each shows the runs, motes, average and fastest run, motes an
+  hour and the best run, the motes those runs gave by tier, and the table
+  by dungeon or every run, filtered by dungeon and sorted as before.
 
 ## 0.6.0 (2026-12-19)
 
