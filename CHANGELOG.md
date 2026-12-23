@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Aliases are picked, not typed** (Legends). Settings › General ›
+  Aliases lists every character with a log on the followed server, with
+  when each was last written and which is followed: tick the names that are
+  one character, make one the main, and Save. A name with no log yet can
+  still be added by hand.
 - **Follow whichever alias is being played** (Legends). Settings ›
   General › Aliases has a box, on by default: when another of the
   character's names writes to its log (logging in does at once) while the

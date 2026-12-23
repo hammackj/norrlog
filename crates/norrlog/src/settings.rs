@@ -27,7 +27,7 @@ use gpui_component::checkbox::Checkbox;
 use gpui_component::input::{Input, InputState};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::scroll::ScrollableElement as _;
-use gpui_component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_component::{ActiveTheme, Disableable as _, Sizable, h_flex, v_flex};
 use norrlog_api::{DaemonLog, Game, LogFile, LogsReply, LogsStatusReply};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -119,7 +119,11 @@ pub struct SettingsView {
     /// The followed character's aliases as the daemon has them, and the
     /// fields editing them (made at the first draw after they arrive).
     aliases: Option<AliasesReply>,
-    alias_inputs: Option<(Entity<InputState>, Entity<InputState>)>,
+    /// The Aliases card's choices before Save.
+    alias_edit: Option<AliasEdit>,
+    /// Every character with a log on the followed server, newest written
+    /// first, refreshed with each look for a growing log.
+    alias_candidates: Vec<(String, Option<std::time::SystemTime>)>,
     aliases_note: Option<String>,
     /// Each of the character's logs' size at the last look, for which one
     /// grows.
@@ -226,7 +230,8 @@ impl SettingsView {
             _poll: None,
             overlay: cx.new(|cx| crate::overlay_settings::OverlayControls::new(window, cx)),
             aliases: None,
-            alias_inputs: None,
+            alias_edit: None,
+            alias_candidates: Vec::new(),
             aliases_note: None,
             alias_sizes: HashMap::new(),
             _alias_watch: None,
@@ -265,7 +270,7 @@ impl SettingsView {
         }
         self.api = api;
         self.aliases = None;
-        self.alias_inputs = None;
+        self.alias_edit = None;
         self.load_aliases(cx);
         self.alias_sizes.clear();
         self._alias_watch = self.api.as_ref().map(|_| {
@@ -589,6 +594,8 @@ impl SettingsView {
     /// grows at a time, as one name is played at a time, and logging in
     /// writes at once.
     fn watch_aliases(&mut self, cx: &mut Context<Self>) {
+        self.refresh_candidates();
+        cx.notify();
         if !ParserConfig::load().follow_alias_logs.unwrap_or(true) {
             self.alias_sizes.clear();
             return;
@@ -960,12 +967,15 @@ impl Render for SettingsView {
                 input.update(cx, |s, cx| s.set_value(value, window, cx));
             }
         }
-        if let (Some(a), None) = (&self.aliases, &self.alias_inputs) {
-            let (who, names) = (a.character.clone(), a.aliases.join(", "));
-            self.alias_inputs = Some((
-                input(window, cx, "Tharn", &who),
-                input(window, cx, "Brisa, Oskel", &names),
-            ));
+        if let (Some(a), None) = (&self.aliases, &self.alias_edit) {
+            self.alias_edit = Some(AliasEdit {
+                main: a.character.clone(),
+                names: std::iter::once(a.character.clone())
+                    .chain(a.aliases.iter().cloned())
+                    .collect(),
+                add: input(window, cx, "Brisa", ""),
+                changed: false,
+            });
         }
         let section = self.section;
         // Subtabs, drawn as the Loot tab's are.
@@ -1112,24 +1122,23 @@ impl SettingsView {
             let got = api.get::<AliasesReply>("/api/aliases".into()).await;
             let _ = this.update(cx, |v, cx| {
                 v.aliases = got.ok();
-                v.alias_inputs = None;
+                v.alias_edit = None;
+                v.refresh_candidates();
                 cx.notify();
             });
         }));
     }
 
     fn save_aliases(&mut self, cx: &mut Context<Self>) {
-        let (Some(api), Some((who, names))) = (self.api.clone(), self.alias_inputs.clone()) else {
+        let (Some(api), Some(edit)) = (self.api.clone(), self.alias_edit.as_ref()) else {
             return;
         };
-        let character = who.read(cx).value().trim().to_string();
-        let aliases: Vec<String> = names
-            .read(cx)
-            .value()
-            .split([',', ' '])
-            .map(str::trim)
-            .filter(|n| !n.is_empty())
-            .map(str::to_string)
+        let character = edit.main.clone();
+        let aliases: Vec<String> = edit
+            .names
+            .iter()
+            .filter(|n| !n.eq_ignore_ascii_case(&character))
+            .cloned()
             .collect();
         let body = serde_json::json!({ "character": character, "aliases": aliases });
         let post = api.post_json("/api/aliases".into(), body);
@@ -1151,13 +1160,69 @@ impl SettingsView {
         }));
     }
 
-    /// The followed character's aliases. Legends only.
+    /// Every character with a log on the followed server, from the
+    /// followed log's folder.
+    fn refresh_candidates(&mut self) {
+        let (Some(api), Some(a)) = (&self.api, &self.aliases) else {
+            return;
+        };
+        let followed = PathBuf::from(&api.source.log);
+        let Some(dir) = followed.parent() else { return };
+        self.alias_candidates = server_logs(dir, &a.server);
+    }
+
+    /// Tick or untick `name` as one of the character's names.
+    fn alias_toggle(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
+        let Some(e) = self.alias_edit.as_mut() else {
+            return;
+        };
+        let has = e.names.iter().any(|n| n.eq_ignore_ascii_case(name));
+        if on && !has {
+            e.names.push(name.to_string());
+        } else if !on && !e.main.eq_ignore_ascii_case(name) {
+            e.names.retain(|n| !n.eq_ignore_ascii_case(name));
+        }
+        e.changed = true;
+        cx.notify();
+    }
+
+    fn alias_make_main(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(e) = self.alias_edit.as_mut() else {
+            return;
+        };
+        if !e.names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            e.names.push(name.to_string());
+        }
+        e.main = name.to_string();
+        e.changed = true;
+        cx.notify();
+    }
+
+    /// A name typed in, for one with no log in the folder yet.
+    fn alias_add(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = self.alias_edit.as_ref() else {
+            return;
+        };
+        let typed = e.add.read(cx).value().trim().to_string();
+        let names: Vec<String> = typed
+            .split([',', ' '])
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(str::to_string)
+            .collect();
+        for n in names {
+            self.alias_toggle(&n, true, cx);
+        }
+    }
+
+    /// The followed character's names, picked from the logs on its server.
+    /// Legends only.
     fn render_aliases(&self, cx: &mut Context<Self>) -> Option<Div> {
         if !crate::features::has("sky") || self.api.is_none() {
             return None;
         }
         let mut c = card("Aliases");
-        let (Some(a), Some((who, names))) = (&self.aliases, &self.alias_inputs) else {
+        let (Some(a), Some(edit)) = (&self.aliases, &self.alias_edit) else {
             return Some(c.child(hint("Asking the daemon…")));
         };
         let following = if a.player.eq_ignore_ascii_case(&a.character) {
@@ -1168,26 +1233,100 @@ impl SettingsView {
                 a.player, a.server, a.character
             )
         };
+        let rows = alias_rows(&edit.main, &edit.names, &self.alias_candidates);
+        let now = std::time::SystemTime::now();
+        let mut list = v_flex().gap_1();
+        for (name, written) in rows {
+            let ticked = edit.names.iter().any(|n| n.eq_ignore_ascii_case(&name));
+            let main = edit.main.eq_ignore_ascii_case(&name);
+            let played = a.player.eq_ignore_ascii_case(&name);
+            let when = match written {
+                Some(t) => format!(
+                    "written {}",
+                    ago(now.duration_since(t).unwrap_or_default().as_secs())
+                ),
+                None => format!("no log on {} here", a.server),
+            };
+            let (n1, n2) = (name.clone(), name.clone());
+            list = list.child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .px(px(9.))
+                    .py(px(4.))
+                    .rounded(px(5.))
+                    .bg(hex(PANEL_2))
+                    .child(
+                        Checkbox::new(SharedString::from(format!("alias-{name}")))
+                            .checked(ticked)
+                            .disabled(main)
+                            .on_click(
+                                cx.listener(move |v, on: &bool, _, cx| {
+                                    v.alias_toggle(&n1, *on, cx)
+                                }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w(px(150.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .when(!ticked, |d| d.text_color(hex(MUTED)))
+                            .child(name.clone()),
+                    )
+                    .child(div().w(px(90.)).child(if main {
+                        div()
+                            .text_xs()
+                            .text_color(hex(ACCENT))
+                            .child("MAIN")
+                            .into_any_element()
+                    } else {
+                        Button::new(SharedString::from(format!("alias-main-{name}")))
+                            .label("Make main")
+                            .xsmall()
+                            .ghost()
+                            .on_click(cx.listener(move |v, _, _, cx| v.alias_make_main(&n2, cx)))
+                            .into_any_element()
+                    }))
+                    .child(div().flex_1().text_sm().text_color(hex(MUTED)).child(when))
+                    .when(played, |d| {
+                        d.child(div().text_xs().text_color(hex(HEAL)).child("FOLLOWING"))
+                    }),
+            );
+        }
+        let group: Vec<&str> = std::iter::once(edit.main.as_str())
+            .chain(
+                edit.names
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|n| !n.eq_ignore_ascii_case(&edit.main)),
+            )
+            .collect();
         c = c
             .child(hint(following))
+            .child(hint(format!(
+                "Tick every name that is this character, and make one the main: all of them are filed under it. Now: {}.",
+                group.join(", ")
+            )))
+            .child(list)
             .child(
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(div().w(px(110.)).child("Character"))
-                    .child(div().w(px(180.)).child(Input::new(who).small())),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(div().w(px(110.)).child("Also plays as"))
-                    .child(div().flex_1().child(Input::new(names).small()))
+                    .child(div().w(px(190.)).child("A name with no log yet"))
+                    .child(div().w(px(180.)).child(Input::new(&edit.add).small()))
+                    .child(
+                        Button::new("add-alias")
+                            .label("Add")
+                            .small()
+                            .on_click(cx.listener(|v, _, _, cx| v.alias_add(cx))),
+                    )
+                    .child(div().flex_1())
                     .child(
                         Button::new("save-aliases")
-                            .label("Save")
+                            .label(if edit.changed { "Save" } else { "Saved" })
                             .small()
                             .primary()
+                            .disabled(!edit.changed)
                             .on_click(cx.listener(|v, _, _, cx| v.save_aliases(cx))),
                     ),
             )
@@ -1714,6 +1853,76 @@ impl SettingsView {
     }
 }
 
+/// The Aliases card's choices before Save.
+struct AliasEdit {
+    main: String,
+    /// Every name of the character, the main among them.
+    names: Vec<String>,
+    add: Entity<InputState>,
+    changed: bool,
+}
+
+/// Every character with a log on `server` in `dir`, as the client spells
+/// the name, with when the log was last written; newest first.
+fn server_logs(dir: &Path, server: &str) -> Vec<(String, Option<std::time::SystemTime>)> {
+    let tail = format!("_{server}.txt").to_lowercase();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(String, Option<std::time::SystemTime>)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let file = e.file_name().to_string_lossy().into_owned();
+            let lower = file.to_lowercase();
+            if !lower.starts_with("eqlog_") || !lower.ends_with(&tail) {
+                return None;
+            }
+            let name = &file[6..file.len() - tail.len()];
+            if name.is_empty() || name.contains('_') {
+                return None;
+            }
+            let md = e.metadata().ok().filter(|m| m.is_file())?;
+            Some((name.to_string(), md.modified().ok()))
+        })
+        .collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
+/// The Aliases card's rows: the main, then every character with a log,
+/// newest written first, then any ticked name with no log. Ticking a name
+/// leaves the rows where they are.
+fn alias_rows(
+    main: &str,
+    names: &[String],
+    logs: &[(String, Option<std::time::SystemTime>)],
+) -> Vec<(String, Option<std::time::SystemTime>)> {
+    let logged = |n: &str| logs.iter().find(|l| l.0.eq_ignore_ascii_case(n));
+    let mut out = vec![logged(main).cloned().unwrap_or((main.to_string(), None))];
+    out.extend(
+        logs.iter()
+            .filter(|l| !l.0.eq_ignore_ascii_case(main))
+            .cloned(),
+    );
+    out.extend(
+        names
+            .iter()
+            .filter(|n| !n.eq_ignore_ascii_case(main) && logged(n).is_none())
+            .map(|n| (n.clone(), None)),
+    );
+    out
+}
+
+/// "just now", "4m ago", "3h ago", "2d ago".
+fn ago(secs: u64) -> String {
+    match secs {
+        0..60 => "just now".into(),
+        60..3600 => format!("{}m ago", secs / 60),
+        3600..86400 => format!("{}h ago", secs / 3600),
+        _ => format!("{}d ago", secs / 86400),
+    }
+}
+
 /// The logs of `character` and its `aliases` on `server` in `dir`, with
 /// their sizes, matched on the name whatever its case: the client writes
 /// `eqlog_<Name>_<server>.txt`, and an alias may be typed in lower case.
@@ -1826,7 +2035,7 @@ mod mark_tests {
 #[cfg(test)]
 mod alias_tests {
     // Not `super::*`: that brings in gpui's own `test` attribute.
-    use super::alias_logs;
+    use super::{ago, alias_logs, alias_rows, server_logs};
 
     #[test]
     fn a_character_s_logs_are_found_whatever_the_case_of_the_names() {
@@ -1852,6 +2061,50 @@ mod alias_tests {
                 ("eqlog_Brisa_halas.txt".to_string(), 6),
                 ("eqlog_Tharn_halas.txt".to_string(), 3)
             ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_character_on_the_server_is_offered_and_the_group_comes_first() {
+        let dir = std::env::temp_dir().join(format!("norrlog-server-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in [
+            "eqlog_Tharn_halas.txt",
+            "eqlog_Brisa_halas.txt",
+            "eqlog_Brisa_freeport.txt",
+            "eqlog_Mirela_halas.txt",
+            "Tharn_halas-Inventory.txt",
+        ] {
+            std::fs::write(dir.join(f), "x").unwrap();
+        }
+        let mut names: Vec<String> = server_logs(&dir, "halas")
+            .into_iter()
+            .map(|l| l.0)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Brisa", "Mirela", "Tharn"]);
+        let logs = server_logs(&dir, "halas");
+        let rows: Vec<String> = alias_rows(
+            "Oskel",
+            &["Oskel".into(), "tharn".into(), "Lune".into()],
+            &logs,
+        )
+        .into_iter()
+        .map(|r| r.0)
+        .collect();
+        // The main with no log first, every log, then a ticked name with none.
+        assert_eq!(rows.len(), 5);
+        assert_eq!((rows[0].as_str(), rows[4].as_str()), ("Oskel", "Lune"));
+        assert_eq!(
+            (ago(5), ago(300), ago(7200), ago(200_000)),
+            (
+                "just now".into(),
+                "5m ago".into(),
+                "2h ago".into(),
+                "2d ago".into()
+            )
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
