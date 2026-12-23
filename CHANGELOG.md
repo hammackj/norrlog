@@ -6,6 +6,10 @@
   not levelled puts you back to its level, and the log says nothing; the
   next `/who` does. The level shown now follows that `/who` down (the
   classes keep theirs), and your dings raise it until the race catches up.
+- **Classes level together** (Legends). A ding your classes are tied for
+  is all of theirs, so a new character's three classes follow its dings
+  rather than leaving them uncredited. Your level is the lowest of the
+  three, and of the race.
 - **Aliases are picked, not typed** (Legends). Settings › General ›
   Aliases lists every character with a log on the followed server, with
   when each was last written and which is followed: tick the names that are
