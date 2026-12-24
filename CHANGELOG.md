@@ -7,7 +7,7 @@
   at (1–4 up to 50–54, then 55), in waterfall order. Each cell shows motes
   an hour, motes a run or runs; the best of each range is starred and the
   rest are shaded against it. Rows can be hidden, and Copy image shares the
-  grid.
+  grid. The idea was taken from a Discord screenshot.
 
 ## 0.6.1 (2026-12-23)
 
