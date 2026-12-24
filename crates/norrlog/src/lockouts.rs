@@ -64,25 +64,17 @@ impl LockoutsView {
         }));
     }
 
-    /// One era's raids: their grid, with the column for the reward they
-    /// pay, then that reward against its cap.
+    /// One era's raids: their grid, with a column for each reward they
+    /// pay, then the era's own reward against its cap. Kunark raids pay
+    /// Void-Touched Potential as well as their fragment, so theirs has both.
     fn render_era(&self, d: &LockoutReport, era: Era) -> Div {
-        let (label, reward_name, short, cur, color) = match era {
-            Era::Classic => (
-                "CLASSIC",
-                "Void-Touched Potential",
-                "VT",
-                &d.void_currency,
-                ACCENT,
-            ),
-            Era::Kunark => (
-                "KUNARK",
-                "Void Fragment of the Beyond",
-                "VF",
-                &d.void_fragment,
-                HEAL,
-            ),
+        let vt = ("Void-Touched Potential", "VT", &d.void_currency, ACCENT);
+        let vf = ("Void Fragment of the Beyond", "VF", &d.void_fragment, HEAL);
+        let (label, rewards) = match era {
+            Era::Classic => ("CLASSIC", vec![vt]),
+            Era::Kunark => ("KUNARK", vec![vt, vf]),
         };
+        let (reward_name, short, cur, color) = *rewards.last().unwrap_or(&vt);
         let bosses: Vec<&String> = d
             .bosses
             .iter()
@@ -109,18 +101,18 @@ impl LockoutsView {
                     .justify_center()
                     .child(format!("D{i}"))
             }))
-            .child(
+            .children(rewards.iter().map(|&(name, short, _, _)| {
                 div()
-                    .id(SharedString::from(format!("lock-{short}-head")))
+                    .id(SharedString::from(format!("lock-{label}-{short}-head")))
                     .w(px(40.))
                     .flex()
                     .justify_center()
                     .child(short)
                     .tooltip(move |window, cx| {
-                        Tooltip::new(format!("{reward_name} earned from this raid this week"))
+                        Tooltip::new(format!("{name} earned from this raid this week"))
                             .build(window, cx)
-                    }),
-            );
+                    })
+            }));
 
         let rows = bosses.iter().enumerate().map(|(bi, b)| {
             let tds = diffs.clone().map(|i| {
@@ -155,19 +147,24 @@ impl LockoutsView {
                     .child(mark("D", dd, HEAL))
                     .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
             });
-            // The reward is per raid per week, so it sits on its row.
-            let badge = cur
-                .this_week
-                .iter()
-                .find(|g| g.boss.as_deref() == Some(b.as_str()))
-                .map(|g| {
-                    let title: SharedString =
-                        format!("{reward_name} earned here {}", when(Some(g.at))).into();
-                    div()
-                        .id(SharedString::from(format!("lock-{short}-{bi}")))
-                        .child(tag(short, color))
-                        .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-                });
+            // A reward is per raid per week, so it sits on its row.
+            let badges = rewards.iter().map(|&(name, short, cur, color)| {
+                let badge = cur
+                    .this_week
+                    .iter()
+                    .find(|g| g.boss.as_deref() == Some(b.as_str()))
+                    .map(|g| {
+                        let title: SharedString =
+                            format!("{name} earned here {}", when(Some(g.at))).into();
+                        div()
+                            .id(SharedString::from(format!("lock-{label}-{short}-{bi}")))
+                            .child(tag(short, color))
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(title.clone()).build(window, cx)
+                            })
+                    });
+                h_flex().w(px(40.)).justify_center().children(badge)
+            });
             h_flex()
                 .gap(px(7.))
                 .child(
@@ -180,7 +177,7 @@ impl LockoutsView {
                         .child(b.to_string()),
                 )
                 .children(tds)
-                .child(h_flex().w(px(40.)).justify_center().children(badge))
+                .children(badges)
         });
         let weekly = bosses
             .iter()

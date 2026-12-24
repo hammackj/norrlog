@@ -7,7 +7,8 @@
 - **Kunark raids count toward Void-Touched Potential** (Legends). Every raid
   pays it, three a week under one cap, but a Kunark raid writes no line for
   it, only its fragment task's update. That update now counts one, while the
-  week is under three.
+  week is under three. On Lockouts the Kunark rows have a VT
+  column beside VF, lit for each raid that paid it this week.
 - **Dungeon crawls by level** (Legends). The Dungeon Crawls tab's By level
   view puts each dungeon and tier against the level range you completed it
   at (1–4 up to 50–54, then 55), in waterfall order. Each cell shows motes
