@@ -4,7 +4,7 @@
 
 use crate::api::Api;
 use crate::format::{now_log, when};
-use crate::parts::{hint, note};
+use crate::parts::hint;
 use crate::table::tag;
 use crate::theme::px;
 use crate::theme::*;
@@ -23,7 +23,6 @@ const REFRESH: Duration = Duration::from_secs(30);
 pub struct LockoutsView {
     api: Option<Api>,
     report: Option<LockoutReport>,
-    note_open: bool,
     last_load: Option<Instant>,
     loading: Option<Task<()>>,
 }
@@ -33,7 +32,6 @@ impl LockoutsView {
         LockoutsView {
             api: None,
             report: None,
-            note_open: false,
             last_load: None,
             loading: None,
         }
@@ -226,28 +224,7 @@ enum Era {
 }
 
 impl Render for LockoutsView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let notes = note(
-            "lock-note",
-            self.note_open,
-            "W = this week's lockout taken (full loot; resets Tuesday 10:00) · D = today's (a single item; \
-             resets 10:00). The tier comes from the zone's name. Credit follows taking part, not the killing \
-             blow: the game often credits a charmed pet. Void-Touched Potential (three a week, from the \
-             classic raids) is counted from its \"You have been given\" line, tied to a raid by the task \
-             that updates on the same second; Void Fragment of the Beyond (two a week, from the Kunark raids) \
-             has no such line, so a raid's fragment task updating counts one, once a week however many of \
-             its named it takes. Both caps are read off play, not stated by the game. Every log of the \
-             character counts, aliases' included. Reincarnation tokens: five dungeon crawls a week in Guk, \
-             Sol B, Permafrost, Kedge Keep, Fear, Hate, the Hole or Nektropos Castle (any tier), and five raids \
-             a week of each era, each a different raid (a raid counts once a week, whatever its tier). The first crawl of the week assigns the \
-             Dungeon Crawler's Reincarnation Token task, and its updates come two to a crawl, so the count is \
-             Norrlog's own, from completed crawls and raid kills; the task's lines show when it was taken and \
-             last updated. The tokens held come from the newest /outputfile inventory dump.",
-            cx.listener(|v, _, _, cx| {
-                v.note_open = !v.note_open;
-                cx.notify();
-            }),
-        );
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.report {
             None => card_body()
                 .child(title(None))
@@ -273,7 +250,7 @@ impl Render for LockoutsView {
             .id("lockouts-scroll")
             .size_full()
             .overflow_y_scrollbar()
-            .child(v_flex().p_3().gap_3().child(body.child(notes)))
+            .child(v_flex().p_3().gap_3().child(body))
     }
 }
 
