@@ -91,30 +91,6 @@ pub fn empty(text: impl Into<SharedString>) -> Div {
     div().py_2().text_color(hex(MUTED)).child(text.into())
 }
 
-/// A collapsed `<details class="note"><summary>Notes</summary>`.
-pub fn note(
-    id: impl Into<ElementId>,
-    open: bool,
-    text: impl Into<SharedString>,
-    toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Div {
-    let text = text.into();
-    v_flex()
-        .gap_1()
-        .child(
-            h_flex()
-                .id(id)
-                .gap_1()
-                .cursor_pointer()
-                .text_sm()
-                .text_color(hex(MUTED))
-                .child(if open { "▾" } else { "▸" })
-                .child("Notes")
-                .on_click(toggle),
-        )
-        .when(open, |d| d.child(hint(text)))
-}
-
 /// A `.rows .row`: a name on the left, figures on the right, and `fill`
 /// behind it `share` of the way across. The fills app.css gives each kind of
 /// row are [`ROW`] and [`ROW_YOU`], through [`fill`].

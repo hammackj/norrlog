@@ -12,7 +12,7 @@
 
 use crate::api::Api;
 use crate::format::when_short;
-use crate::parts::{ROW, ROW_YOU, bar_row, card_suffixed, dim, empty, fill, hint, note, split};
+use crate::parts::{ROW, ROW_YOU, bar_row, card_suffixed, dim, empty, fill, hint, split};
 use crate::table::tag;
 use crate::theme::px;
 use crate::theme::*;
@@ -267,7 +267,6 @@ pub struct AlertsView {
     feed: VecDeque<LogLine>,
     feed_live: bool,
     voices: Option<bool>,
-    notes: [bool; 2],
     tasks: Vec<Task<()>>,
     /// The last trigger import (GINA or EQLogParser): what it brought in, and what did not come over
     /// whole. Shown until dismissed.
@@ -356,7 +355,6 @@ impl AlertsView {
             feed: VecDeque::new(),
             feed_live: true,
             voices: None,
-            notes: [false; 2],
             tasks: vec![voices],
             imported: None,
             importing: None,
@@ -929,15 +927,6 @@ fn list_status(persisted: bool, note: Option<String>) -> String {
     }
 }
 
-const RULES_NOTE: &str = "Sounds play in this window, so the app has to be running — but it does not have to be in \
-    front. Alerts stay silent while the log is being read at startup; only what happens after that makes a noise. \
-    A pattern can name what it catches, as (?<who>.+?), and the name and the words to say can quote it as {who}; \
-    {C} is you. Import triggers brings them in from a GINA package (.gtp), GINA's own XML or an EQLogParser \
-    export (.tgf.gz), tokens and countdowns included, and lists anything that did not come over whole. Export GINA writes your alerts as a \
-    package someone using GINA can import, and lists what GINA has no room for.";
-const FEED_NOTE: &str = "The last few hundred lines, newest first. Click one to build an alert from it — the text is \
-    filled in for you, and you trim it down to the part that matters. Where a typed happening covers the same \
-    ground, prefer it: \"a charm broke\" survives wording the client varies, a substring does not.";
 const NO_VOICES: &str = "No speech voices are installed, so a spoken alert chimes instead of speaking. On \
     Linux, install speech-dispatcher and a voice such as espeak-ng.";
 
@@ -1023,15 +1012,6 @@ impl Render for AlertsView {
         let fired = (!self.fires.is_empty()).then(|| format!("— {}", self.fires.len()));
         let left = card_suffixed("Alerts", count)
             .child(self.render_rules(cx))
-            .child(note(
-                "al-note",
-                self.notes[0],
-                RULES_NOTE,
-                cx.listener(|v, _, _, cx| {
-                    v.notes[0] = !v.notes[0];
-                    cx.notify();
-                }),
-            ))
             .child(
                 h_flex()
                     .mt_2()
@@ -1065,17 +1045,7 @@ impl Render for AlertsView {
         let right = card_suffixed("Alert", label).child(self.render_form(cx));
         let feed_state = (!self.feed_live)
             .then(|| "— still reading the log; lines appear once it is following live".to_string());
-        let feed = card_suffixed("Log", feed_state)
-            .child(self.render_feed(cx))
-            .child(note(
-                "al-feed-note",
-                self.notes[1],
-                FEED_NOTE,
-                cx.listener(|v, _, _, cx| {
-                    v.notes[1] = !v.notes[1];
-                    cx.notify();
-                }),
-            ));
+        let feed = card_suffixed("Log", feed_state).child(self.render_feed(cx));
         div()
             .id("alerts-scroll")
             .size_full()

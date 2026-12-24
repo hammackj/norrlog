@@ -10,7 +10,7 @@
 
 use crate::api::{Api, query};
 use crate::format::when;
-use crate::parts::{card, hint, note};
+use crate::parts::{card, hint};
 use crate::table::{self, Col, col, muted};
 use crate::theme::px;
 use crate::theme::*;
@@ -146,7 +146,6 @@ pub struct LootView {
     coin: Option<norrlog_api::CoinReport>,
     /// `/api/crawls`, for the Motes subtab.
     crawls: Option<norrlog_api::CrawlReport>,
-    crawls_note: bool,
     /// The crawl table's filters and order. In memory only.
     crawl_tier: Option<u8>,
     crawl_zone: Option<String>,
@@ -163,8 +162,6 @@ pub struct LootView {
     /// From the snapshot, for the mote rate.
     played_seconds: i64,
     sessions: u64,
-    session_note: bool,
-    motes_note: bool,
     /// The Motes and Dungeon Crawls tabs: the same view, held on one page
     /// with no loot subtabs, for Legends. The Loot tab's own has neither.
     only: Option<Sub>,
@@ -193,7 +190,6 @@ impl LootView {
             session_coin: 0,
             coin: None,
             crawls: None,
-            crawls_note: false,
             crawl_tier: None,
             crawl_zone: None,
             crawl_sort: CrawlSort::Runs,
@@ -205,8 +201,6 @@ impl LootView {
             search,
             played_seconds: 0,
             sessions: 0,
-            session_note: false,
-            motes_note: false,
             only: None,
             last_load: None,
             _tasks: Vec::new(),
@@ -1146,22 +1140,7 @@ impl LootView {
                 );
             }
         }
-        panel.child(note(
-            "lc-note",
-            self.crawls_note,
-            "A run is one instance, from the first time you enter it to leaving after \"You have completed the \
-             Dungeon Crawl\": the reward chest counts, and leaving and coming back is the same run. Only completed \
-             runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
-             looted inside, and the time is from first entering to the completion line. By dungeon groups runs by \
-             dungeon and tier, whatever the level; Every run lists each with the level last stated before it \
-             completed. By level puts each dungeon and tier against the level you were when it completed, five \
-             levels to a column; the star is the best of a column, and × hides a row until you show them again. \
-             Aliases' logs count too.",
-            cx.listener(|v, _, _, cx| {
-                v.crawls_note = !v.crawls_note;
-                cx.notify();
-            }),
-        ))
+        panel
     }
 
     fn trim_tasks(&mut self) {
@@ -1366,31 +1345,17 @@ impl LootView {
             self.session_coin as f64 / 1000.,
             sold as f64 / 1000.
         );
-        let open = self.session_note;
-        let panel = v_flex()
-            .gap_3()
-            .child(
-                v_flex()
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(hex(BORDER))
-                    .bg(hex(PANEL))
-                    .overflow_hidden()
-                    .child(div().px_3().py_2().text_color(hex(MUTED)).child(summary))
-                    .child(table::head(COLS))
-                    .children(body),
-            )
-            .child(note(
-                "ls-note",
-                open,
-                "A session runs from the last gap of 30 minutes or more in the log. That is taken from the log's own \
-                 clock rather than how long the app has been open, so restarting mid-session keeps the same session \
-                 and starting up after an evening off does not inherit yesterday's haul.",
-                cx.listener(|v, _, _, cx| {
-                    v.session_note = !v.session_note;
-                    cx.notify();
-                }),
-            ));
+        let panel = v_flex().gap_3().child(
+            v_flex()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(hex(BORDER))
+                .bg(hex(PANEL))
+                .overflow_hidden()
+                .child(div().px_3().py_2().text_color(hex(MUTED)).child(summary))
+                .child(table::head(COLS))
+                .children(body),
+        );
         (count, panel)
     }
 
@@ -1619,7 +1584,6 @@ impl LootView {
                 })
                 .collect()
         };
-        let open = self.motes_note;
         let panel = v_flex()
             .gap_2()
             .p_3()
@@ -1630,7 +1594,13 @@ impl LootView {
             .child(
                 h_flex()
                     .gap_1()
-                    .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(hex(MUTED)).child("MOTES OF POTENTIAL"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(hex(MUTED))
+                            .child("MOTES OF POTENTIAL"),
+                    )
                     .child(div().text_sm().text_color(hex(MUTED)).child(summary)),
             )
             .child(
@@ -1640,22 +1610,16 @@ impl LootView {
                     .pr(px(9.))
                     .text_xs()
                     .text_color(hex(MUTED))
-                    .child(div().min_w(px(70.)).flex().justify_end().child("this session"))
+                    .child(
+                        div()
+                            .min_w(px(70.))
+                            .flex()
+                            .justify_end()
+                            .child("this session"),
+                    )
                     .child(div().min_w(px(50.)).flex().justify_end().child("this log")),
             )
-            .child(v_flex().gap_1().children(rows))
-            .child(note(
-                "lm-note",
-                open,
-                "Ordered by tier rather than by count, so the ladder reads in the order the game presents it, each \
-                 tier's Fragments after its Motes. Any mote whose tier is not one of the known ten is listed last \
-                 rather than dropped — an unrecognised tier means a new one worth knowing about. The session column \
-                 counts from your last logon, the same boundary the session tab uses.",
-                cx.listener(|v, _, _, cx| {
-                    v.motes_note = !v.motes_note;
-                    cx.notify();
-                }),
-            ));
+            .child(v_flex().gap_1().children(rows));
         (count, panel)
     }
 

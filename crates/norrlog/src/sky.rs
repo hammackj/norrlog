@@ -6,7 +6,7 @@
 
 use crate::api::Api;
 use crate::format::when_short;
-use crate::parts::{ROW, ROW_YOU, band, bar_row, card, dim, empty, figure, fill, hint, note};
+use crate::parts::{ROW, ROW_YOU, band, bar_row, card, dim, empty, figure, fill, hint};
 use crate::table::tag;
 use crate::theme::px;
 use crate::theme::*;
@@ -54,7 +54,6 @@ pub struct SkyView {
     island: Option<String>,
     /// Quests whose giver text is open, by name: kept across redraws.
     open_quests: HashSet<String>,
-    note_open: bool,
     last_load: Option<Instant>,
     loading: Option<Task<()>>,
 }
@@ -68,7 +67,6 @@ impl SkyView {
             status: Status::All,
             island: None,
             open_quests: HashSet::new(),
-            note_open: false,
             last_load: None,
             loading: None,
         }
@@ -137,14 +135,6 @@ const OFF_HINT: &str = "Turned off in Settings, under Quests. Nothing is asked o
     it is off. The daemon still reads the lines, so turning it back on shows everything, including what happened \
     while it was off.";
 
-const NOTE: &str = "Held counts are what this log saw you loot and keep (a depot or hoard counts), less what it \
-    saw you hand in. Where an /outputfile inventory dump of this character sits in the game folder, an item it \
-    lists counts too, as the larger of the two: the dump knows what you looted before the log began, the log what \
-    you handed in after the dump was written. Write a fresh dump in game to bring it up to date.\n\nTurn-ins are \
-    kept in the history, so a quest's count outlives the log it was read from; one finished before any log was \
-    read still reads as never turned in. Trigger phrases are matched only as a whole line you said, since words \
-    like skill and force are far too common to match inside ordinary chat. The quest table is hand-transcribed.";
-
 impl Render for SkyView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !crate::features::sky_wanted() {
@@ -198,16 +188,7 @@ impl Render for SkyView {
                         .enumerate()
                         .map(|(i, q)| self.render_quest(i, q, cx)),
                 )
-            })
-            .child(note(
-                "sky-note",
-                self.note_open,
-                NOTE,
-                cx.listener(|v, _, _, cx| {
-                    v.note_open = !v.note_open;
-                    cx.notify();
-                }),
-            ));
+            });
         div()
             .id("sky-scroll")
             .size_full()

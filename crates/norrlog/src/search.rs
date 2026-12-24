@@ -8,7 +8,7 @@
 
 use crate::api::{Api, Followed, Source, query};
 use crate::format::grouped;
-use crate::parts::{card_suffixed, empty, hint, note};
+use crate::parts::{card_suffixed, empty, hint};
 use crate::theme::px;
 use crate::theme::*;
 use gpui::prelude::FluentBuilder;
@@ -90,7 +90,6 @@ pub struct SearchView {
     case: bool,
     results: Results,
     busy: bool,
-    note_open: bool,
     _subs: Vec<Subscription>,
     task: Option<Task<()>>,
 }
@@ -116,7 +115,6 @@ impl SearchView {
             case: false,
             results: Results::default(),
             busy: false,
-            note_open: false,
             _subs: subs,
             task: None,
         }
@@ -181,10 +179,6 @@ impl SearchView {
         }));
     }
 }
-
-const NOTE: &str = "The followed log, read from disk as it is now, so a line written a second ago is already \
-    searchable. Plain text matches anywhere in the line, the timestamp included, without regard to case. \
-    With \"Regular expression\" on, ^ and $ are the start and end of a line. Nothing here is saved.";
 
 /// `Fri Nov 13 13:36:13 2026` as `Nov 13 13:36:13`, with the year only when
 /// it is not `this_year`. Anything else is shown as written.
@@ -347,15 +341,6 @@ impl Render for SearchView {
                     card_suffixed("Search the log", summary)
                         .child(bar)
                         .child(body)
-                        .child(note(
-                            "search-note",
-                            self.note_open,
-                            NOTE,
-                            cx.listener(|v, _, _, cx| {
-                                v.note_open = !v.note_open;
-                                cx.notify();
-                            }),
-                        ))
                         .when(self.api.is_none(), |d| {
                             d.child(hint("Waiting for the daemon"))
                         }),
