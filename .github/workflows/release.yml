@@ -98,14 +98,21 @@ jobs:
   # needs Apple's Metal shader compiler, and Windows wants MSVC for the
   # bundled SQLite. Both experimental: CI-built, not yet run on real
   # hardware. The packaging follows Bard's (github.com/hammackj/bard).
+  #
+  # The Mac build is universal (Apple Silicon and Intel in one app), made on
+  # an Intel runner: the arm64 runners are often short of capacity and leave
+  # the job queued until GitHub cancels it, while Xcode on Intel builds for
+  # arm64 as readily as for itself.
   macos:
     name: macOS disk image
     needs: audit
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
 
@@ -113,7 +120,16 @@ jobs:
         run: cargo install --locked --features cli cargo-about@0.9.3
 
       - name: Build
-        run: cargo build --release --locked -p norrlog -p norrlogd
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p norrlog -p norrlogd --target "$t"
+          done
+          mkdir -p target/universal
+          for b in norrlog norrlogd; do
+            lipo -create -output "target/universal/$b" \
+              "target/aarch64-apple-darwin/release/$b" "target/x86_64-apple-darwin/release/$b"
+            lipo -verify_arch arm64 x86_64 "target/universal/$b"
+          done
 
       - name: Bundle Norrlog.app
         run: |
@@ -121,7 +137,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           app=dist/Norrlog.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          install -m 755 target/release/norrlog target/release/norrlogd "$app/Contents/MacOS/"
+          install -m 755 target/universal/norrlog target/universal/norrlogd "$app/Contents/MacOS/"
 
           iconset="$RUNNER_TEMP/norrlog.iconset"
           mkdir -p "$iconset"
@@ -139,7 +155,7 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
 
           # Not notarised: an ad-hoc signature only, which Apple Silicon
-          # needs to run the binaries at all.
+          # needs to run the binaries at all (both halves are signed).
           codesign --force --deep --sign - "$app"
           codesign --verify --verbose "$app"
 
@@ -150,7 +166,7 @@ jobs:
           cp -R dist/Norrlog.app "$stage/"
           ln -s /Applications "$stage/Applications"
           install -m 755 packaging/macos/uninstall.command "$stage/Uninstall Norrlog.command"
-          name="norrlog-$VERSION-aarch64-macos"
+          name="norrlog-$VERSION-universal-macos"
           hdiutil create -volname "Norrlog $VERSION" -srcfolder "$stage" \
             -fs HFS+ -format UDZO -ov "dist/$name.dmg"
           hdiutil verify "dist/$name.dmg"
@@ -165,7 +181,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Norrlog-macos-aarch64
+          name: Norrlog-macos-universal
           path: dist/*
 
       - name: Attach to the release

@@ -99,7 +99,7 @@ Download the file for your system from the
 |---|---|
 | Linux (x86_64) | `Norrlog-<version>-x86_64.AppImage`: make it executable and run it |
 | Windows (x86_64) | `norrlog-<version>-x86_64-windows-setup.exe`, or the portable `.zip` |
-| macOS (Apple Silicon) | `norrlog-<version>-aarch64-macos.dmg` |
+| macOS (Apple Silicon and Intel) | `norrlog-<version>-universal-macos.dmg` |
 
 Every file has a `.sha256` checksum and a `.minisig` signature beside it.
 Installed copies check the signature themselves when they update (see
@@ -146,7 +146,7 @@ asks before opening it the first time:
 
 - **Windows:** SmartScreen says "Windows protected your PC". Choose **More
   info**, then **Run anyway**.
-- **macOS (Apple Silicon):** macOS says it cannot check Norrlog for malicious
+- **macOS:** macOS says it cannot check Norrlog for malicious
   software. Open **System Settings → Privacy & Security**, scroll down, and
   choose **Open Anyway** beside Norrlog. Or run
   `xattr -dr com.apple.quarantine /Applications/Norrlog.app` once.

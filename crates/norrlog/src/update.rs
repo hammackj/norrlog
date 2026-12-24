@@ -100,7 +100,11 @@ impl Install {
         match self {
             Install::AppImage(_) => name.ends_with(".AppImage") && name.contains(arch),
             Install::Windows => name.ends_with("-windows-setup.exe") && name.contains(arch),
-            Install::MacApp(_) => name.ends_with(".dmg") && name.contains(arch),
+            // One universal disk image for both kinds of Mac since 0.6.2;
+            // the per-arch name is still taken for older releases.
+            Install::MacApp(_) => {
+                name.ends_with(".dmg") && (name.contains(arch) || name.contains("-universal-"))
+            }
             Install::Source => false,
         }
     }
@@ -621,6 +625,15 @@ mod tests {
             "norrlog-0.2.0-x86_64-windows.zip",
             "norrlog-0.2.0-aarch64-macos.dmg",
         ]);
+        let mac = release(&[
+            "norrlog-0.2.0-universal-macos.dmg",
+            "norrlog-0.2.0-universal-macos.dmg.minisig",
+            "Norrlog-0.2.0-x86_64.AppImage",
+        ]);
+        assert_eq!(
+            pick(&Install::MacApp("/A.app".into()), &mac).map(|a| a.name.as_str()),
+            Some("norrlog-0.2.0-universal-macos.dmg")
+        );
         let app = Install::AppImage("/x".into());
         if std::env::consts::ARCH == "x86_64" {
             assert_eq!(
