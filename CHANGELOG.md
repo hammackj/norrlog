@@ -15,6 +15,10 @@
   column beside VF, lit for each raid that paid it this week.
 - **No more Notes sections.** The collapsed Notes under the tabs' panels
   are gone.
+- **One Mac download for Apple Silicon and Intel.** The macOS disk image
+  is now universal (`norrlog-<version>-universal-macos.dmg`) and is built on
+  GitHub's Intel Mac runners, since the Apple Silicon ones kept cancelling
+  the build for lack of capacity. The updater takes it on either kind of Mac.
 
 ## 0.6.1 (2026-12-23)
 
