@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Dungeon crawls by level** (Legends). The Dungeon Crawls tab's By level
+  view puts each dungeon and tier against the level range you completed it
+  at (1–4 up to 50–54, then 55), in waterfall order. Each cell shows motes
+  an hour, motes a run or runs; the best of each range is starred and the
+  rest are shaded against it. Rows can be hidden, and Copy image shares the
+  grid.
+
 ## 0.6.1 (2026-12-23)
 
 - **Your level after a race change** (Legends). Changing to a race you have

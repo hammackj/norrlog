@@ -76,6 +76,8 @@ enum CrawlView {
     Dungeons,
     /// Every run on its own.
     Runs,
+    /// Dungeon and tier against level range.
+    Levels,
 }
 
 /// A sort's name in `view`: most runs means newest first for single runs.
@@ -127,6 +129,9 @@ fn per_hour(g: &norrlog_api::CrawlGroup) -> f64 {
     }
 }
 
+/// Draws what the crawl panel shows as a PNG, off the UI thread.
+type CrawlPicture = std::sync::Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>;
+
 pub struct LootView {
     api: Option<Api>,
     /// The All table's place, for the scroll bar drawn beside it.
@@ -147,6 +152,9 @@ pub struct LootView {
     crawl_zone: Option<String>,
     crawl_sort: CrawlSort,
     crawl_view: CrawlView,
+    /// What the By level grid's cells show, and the rows hidden from it.
+    crawl_metric: CrawlMetric,
+    crawl_hidden: std::collections::BTreeSet<String>,
     /// What the last Copy image or Save image did: "image" or "saved", or
     /// why it failed.
     crawl_exported: Option<Result<&'static str, String>>,
@@ -190,6 +198,8 @@ impl LootView {
             crawl_zone: None,
             crawl_sort: CrawlSort::Runs,
             crawl_view: CrawlView::Dungeons,
+            crawl_metric: CrawlMetric::PerHour,
+            crawl_hidden: Default::default(),
             crawl_exported: None,
             detail: None,
             search,
@@ -301,13 +311,7 @@ impl LootView {
     /// Dungeon crawls by dungeon and tier.
     /// Copy image and Save image… for the crawl table as filtered, and
     /// what the last of them did.
-    fn render_crawl_export(
-        &self,
-        cols: &'static [crate::crawl_export::Col],
-        rows: Vec<crate::crawl_export::Row>,
-        sub: String,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    fn render_crawl_export(&self, make: CrawlPicture, cx: &mut Context<Self>) -> Vec<AnyElement> {
         use gpui_component::button::{Button, ButtonVariants as _};
         let done = |what: &str| matches!(&self.crawl_exported, Some(Ok(w)) if *w == what);
         let mut out = Vec::new();
@@ -324,7 +328,7 @@ impl LootView {
             ("crawl-copy-image", "Copy image", false),
             ("crawl-save-image", "Save image…", true),
         ] {
-            let (rows, sub) = (rows.clone(), sub.clone());
+            let make = make.clone();
             let shown = if done(if save { "saved" } else { "image" }) {
                 if save { "Saved" } else { "Copied" }
             } else {
@@ -341,7 +345,7 @@ impl LootView {
                         "Copy the table, as filtered, as a picture to paste into chat"
                     })
                     .on_click(cx.listener(move |_, _, window, cx| {
-                        let (rows, sub) = (rows.clone(), sub.clone());
+                        let make = make.clone();
                         let path = save.then(|| {
                             let dir = std::env::var_os("HOME")
                                 .or_else(|| std::env::var_os("USERPROFILE"))
@@ -361,12 +365,7 @@ impl LootView {
                             };
                             let made = cx
                                 .background_spawn(async move {
-                                    let png = crate::crawl_export::png(
-                                        "Dungeon crawls",
-                                        &sub,
-                                        cols,
-                                        &rows,
-                                    )?;
+                                    let png = make()?;
                                     if let Some(p) = &path {
                                         std::fs::write(p, &png).map_err(|e| e.to_string())?;
                                         return Ok(None);
@@ -641,11 +640,151 @@ impl LootView {
                 menu
             });
 
+        let metric = self.crawl_metric;
+        let w = cx.entity().downgrade();
+        let metric_menu = Button::new("crawl-metric")
+            .label(format!(
+                "Show: {}",
+                CRAWL_METRICS
+                    .iter()
+                    .find(|m| m.0 == metric)
+                    .map_or("", |m| m.1)
+            ))
+            .small()
+            .dropdown_menu(move |mut menu, _, _| {
+                for &(m, label) in CRAWL_METRICS {
+                    let w = w.clone();
+                    menu = menu.item(PopupMenuItem::new(label).checked(metric == m).on_click(
+                        move |_, _, cx| {
+                            let _ = w.update(cx, |v, cx| {
+                                v.crawl_metric = m;
+                                v.crawl_exported = None;
+                                cx.notify();
+                            });
+                        },
+                    ));
+                }
+                menu
+            });
         h_flex()
             .gap_2()
             .flex_wrap()
             .child(zone_menu)
-            .child(sort_menu)
+            .when(view == CrawlView::Levels, |d| d.child(metric_menu))
+            .when(view != CrawlView::Levels, |d| d.child(sort_menu))
+    }
+
+    /// The By level grid: a row per dungeon and tier, a column per level
+    /// range, each cell washed in the app's cyan by how near it comes to its column's best.
+    fn render_level_grid(
+        &self,
+        rows: &[crate::crawl_export::GridRow],
+        cx: &mut Context<Self>,
+    ) -> Div {
+        const NAME: f32 = 290.;
+        const CELL: f32 = 58.;
+        let band_head = LEVEL_BANDS.iter().map(|b| {
+            div()
+                .flex_1()
+                .min_w(px(CELL))
+                .flex()
+                .justify_center()
+                .child(*b)
+        });
+        let head = h_flex()
+            .gap(px(3.))
+            .px(px(4.))
+            .text_xs()
+            .text_color(hex(MUTED))
+            .child(div().w(px(NAME)).flex_none().child("dungeon · level"))
+            .children(band_head)
+            .child(div().w(px(18.)).flex_none());
+        let lines = rows.iter().enumerate().map(|(i, r)| {
+            let starred = r.cells.iter().flatten().any(|c| c.best);
+            let label = r.name.clone();
+            let cells = r.cells.iter().enumerate().map(|(b, c)| {
+                let cell = div()
+                    .id(SharedString::from(format!("lvl-{i}-{b}")))
+                    .flex_1()
+                    .min_w(px(CELL))
+                    .h(px(26.))
+                    .rounded(px(4.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_sm();
+                match c {
+                    None => cell.bg(hex(PANEL_2)),
+                    Some(c) => {
+                        let tip = c.tip.clone();
+                        let cell = cell.tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        });
+                        if c.best {
+                            cell.bg(hex(YOU))
+                                .text_color(hex(BG))
+                                .font_weight(FontWeight::BOLD)
+                                .child(format!("★ {}", c.text))
+                        } else {
+                            cell.bg(wash(YOU, 0.10 + 0.45 * c.ratio))
+                                .text_color(hex(TEXT))
+                                .child(c.text.clone())
+                        }
+                    }
+                }
+            });
+            h_flex()
+                .gap(px(3.))
+                .px(px(4.))
+                .child(
+                    h_flex()
+                        .w(px(NAME))
+                        .flex_none()
+                        .gap_2()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .flex_none()
+                                .px(px(4.))
+                                .rounded(px(3.))
+                                .bg(hex(RAISED))
+                                .text_xs()
+                                .text_color(hex(MUTED))
+                                .child(r.tier.clone()),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .font_weight(FontWeight::MEDIUM)
+                                .when(starred, |d| d.text_color(hex(ACCENT)))
+                                .child(r.name.clone()),
+                        ),
+                )
+                .children(cells)
+                .child(
+                    div()
+                        .id(SharedString::from(format!("lvl-hide-{i}")))
+                        .w(px(18.))
+                        .flex_none()
+                        .flex()
+                        .justify_center()
+                        .cursor_pointer()
+                        .text_color(hex(MUTED))
+                        .hover(|st| st.text_color(hex(TEXT)))
+                        .child("×")
+                        .tooltip(|window, cx| {
+                            gpui_component::tooltip::Tooltip::new("Hide this row").build(window, cx)
+                        })
+                        .on_click(cx.listener(move |v, _, _, cx| {
+                            v.crawl_hidden.insert(label.clone());
+                            v.crawl_exported = None;
+                            cx.notify();
+                        })),
+                )
+        });
+        v_flex().gap(px(3.)).child(head).children(lines)
     }
 
     fn render_crawls(&self, cx: &mut Context<Self>) -> Div {
@@ -710,8 +849,20 @@ impl LootView {
                 )
             }
         };
-        let (cols, export_rows): (&'static [crate::crawl_export::Col], Vec<_>) = match view {
-            CrawlView::Dungeons => (
+        let metric = self.crawl_metric;
+        let (grid, unknown) = if view == CrawlView::Levels {
+            level_grid(&runs, metric)
+        } else {
+            (Vec::new(), 0)
+        };
+        let grid_shown: Vec<&LevelRow> = grid
+            .iter()
+            .filter(|r| !self.crawl_hidden.contains(&r.label))
+            .collect();
+        let grid_rows = grid_cells(&grid_shown, metric);
+        let table: Option<(&'static [crate::crawl_export::Col], Vec<_>)> = match view {
+            CrawlView::Levels => None,
+            CrawlView::Dungeons => Some((
                 crate::crawl_export::GROUPS,
                 groups
                     .iter()
@@ -728,8 +879,8 @@ impl LootView {
                         ]
                     })
                     .collect(),
-            ),
-            CrawlView::Runs => (
+            )),
+            CrawlView::Runs => Some((
                 crate::crawl_export::RUNS,
                 runs.iter()
                     .map(|r| {
@@ -745,12 +896,21 @@ impl LootView {
                         ]
                     })
                     .collect(),
-            ),
+            )),
         };
         let sub = {
             let mut parts = vec![head.clone()];
             if view == CrawlView::Runs {
                 parts.push("every run".into());
+            }
+            if view == CrawlView::Levels {
+                parts.push(
+                    CRAWL_METRICS
+                        .iter()
+                        .find(|m| m.0 == metric)
+                        .map_or("", |m| m.1)
+                        .to_lowercase(),
+                );
             }
             if let Some(t) = self.crawl_tier {
                 parts.push(format!("D{t} only"));
@@ -759,7 +919,7 @@ impl LootView {
                 parts.push(z.clone());
             }
             let sort = self.crawl_sort;
-            if sort != CrawlSort::Runs {
+            if sort != CrawlSort::Runs && view != CrawlView::Levels {
                 parts.push(format!(
                     "sorted by {}",
                     sort_label(sort, view).to_lowercase()
@@ -787,7 +947,31 @@ impl LootView {
                     cx.notify();
                 }))
         };
-        let shown = export_rows.len();
+        let (shown, make): (usize, CrawlPicture) = match table {
+            Some((cols, rows)) => {
+                let sub = sub.clone();
+                (
+                    rows.len(),
+                    std::sync::Arc::new(move || {
+                        crate::crawl_export::png("Dungeon crawls", &sub, cols, &rows)
+                    }),
+                )
+            }
+            None => {
+                let (sub, rows) = (sub.clone(), grid_rows.clone());
+                (
+                    rows.len(),
+                    std::sync::Arc::new(move || {
+                        crate::crawl_export::grid_png(
+                            "Dungeon crawls by level",
+                            &sub,
+                            &LEVEL_BANDS,
+                            &rows,
+                        )
+                    }),
+                )
+            }
+        };
         panel = panel.child(
             h_flex()
                 .gap_2()
@@ -803,11 +987,12 @@ impl LootView {
                     "By dungeon",
                     CrawlView::Dungeons,
                 ))
+                .child(view_tab("crawl-view-levels", "By level", CrawlView::Levels))
                 .child(view_tab("crawl-view-runs", "Every run", CrawlView::Runs))
                 .child(div().text_sm().text_color(hex(MUTED)).child(head))
                 .child(div().flex_1())
                 .when(shown > 0, |d| {
-                    d.children(self.render_crawl_export(cols, export_rows, sub, cx))
+                    d.children(self.render_crawl_export(make, cx))
                 }),
         );
         if !all.is_empty() {
@@ -846,14 +1031,20 @@ impl LootView {
                     "Loading…"
                 } else if all.is_empty() {
                     "No dungeon crawl completed yet"
-                } else if view == CrawlView::Runs
+                } else if view != CrawlView::Dungeons
                     && self.crawls.as_ref().is_some_and(|c| c.every.is_empty())
                 {
                     "This daemon does not list single runs; restart it after updating"
+                } else if view == CrawlView::Levels && !grid.is_empty() {
+                    "Every row is hidden"
+                } else if view == CrawlView::Levels && unknown > 0 {
+                    "No run here has a level stated: a /who before the next crawl gives one"
                 } else {
                     "No crawl matches these filters"
                 },
             ));
+        } else if view == CrawlView::Levels {
+            panel = panel.child(self.render_level_grid(&grid_rows, cx));
         } else if view == CrawlView::Dungeons {
             panel = panel.child(
                 h_flex()
@@ -918,6 +1109,43 @@ impl LootView {
                 );
             }
         }
+        if view == CrawlView::Levels {
+            let hidden = grid.len() - grid_shown.len();
+            let mut bits = Vec::new();
+            if unknown > 0 {
+                bits.push(format!(
+                    "{unknown} run{} with no level stated left out",
+                    if unknown == 1 { "" } else { "s" }
+                ));
+            }
+            if !bits.is_empty() || hidden > 0 {
+                panel = panel.child(
+                    h_flex()
+                        .gap_2()
+                        .text_xs()
+                        .text_color(hex(MUTED))
+                        .children(bits)
+                        .when(hidden > 0, |d| {
+                            d.child(
+                                div()
+                                    .id("crawl-unhide")
+                                    .cursor_pointer()
+                                    .text_color(hex(LINK))
+                                    .hover(|st| st.text_color(hex(LINK_HOVER)))
+                                    .child(format!(
+                                        "{hidden} row{} hidden · show all",
+                                        if hidden == 1 { "" } else { "s" }
+                                    ))
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.crawl_hidden.clear();
+                                        v.crawl_exported = None;
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
+                );
+            }
+        }
         panel.child(note(
             "lc-note",
             self.crawls_note,
@@ -926,7 +1154,9 @@ impl LootView {
              runs are counted; the log cannot tell an abandoned crawl from an instance made to farm. Motes are those \
              looted inside, and the time is from first entering to the completion line. By dungeon groups runs by \
              dungeon and tier, whatever the level; Every run lists each with the level last stated before it \
-             completed. Aliases' logs count too.",
+             completed. By level puts each dungeon and tier against the level you were when it completed, five \
+             levels to a column; the star is the best of a column, and × hides a row until you show them again. \
+             Aliases' logs count too.",
             cx.listener(|v, _, _, cx| {
                 v.crawls_note = !v.crawls_note;
                 cx.notify();
@@ -1678,6 +1908,166 @@ fn crawl_totals(runs: &[&norrlog_api::CrawlRun]) -> CrawlTotals {
     t
 }
 
+/// The level ranges of the By level grid, five levels each up to the
+/// cap, which has its own column.
+const LEVEL_BANDS: [&str; 12] = [
+    "1–4", "5–9", "10–14", "15–19", "20–24", "25–29", "30–34", "35–39", "40–44", "45–49", "50–54",
+    "55",
+];
+
+/// The column a level falls in: anything from 55 up is at the cap.
+fn level_band(level: u32) -> usize {
+    if level >= 55 {
+        11
+    } else {
+        (level / 5) as usize
+    }
+}
+
+/// What a By level cell shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CrawlMetric {
+    PerHour,
+    PerRun,
+    Runs,
+}
+
+const CRAWL_METRICS: &[(CrawlMetric, &str)] = &[
+    (CrawlMetric::PerHour, "Motes an hour"),
+    (CrawlMetric::PerRun, "Motes a run"),
+    (CrawlMetric::Runs, "Runs"),
+];
+
+/// The runs of one dungeon and tier at one level range.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct BandCell {
+    runs: u32,
+    motes: u64,
+    minutes: f64,
+}
+
+impl BandCell {
+    fn value(&self, m: CrawlMetric) -> f64 {
+        match m {
+            CrawlMetric::Runs => f64::from(self.runs),
+            CrawlMetric::PerRun => self.motes as f64 / f64::from(self.runs.max(1)),
+            CrawlMetric::PerHour if self.minutes > 0.0 => self.motes as f64 * 60.0 / self.minutes,
+            CrawlMetric::PerHour => 0.0,
+        }
+    }
+}
+
+/// One row of the By level grid: a dungeon at one tier, as the client
+/// names it ("Befallen 4 (Refined)"), with a cell per level range.
+#[derive(Debug, PartialEq)]
+struct LevelRow {
+    label: String,
+    difficulty: u8,
+    cells: [Option<BandCell>; 12],
+}
+
+impl LevelRow {
+    fn first_band(&self) -> usize {
+        self.cells.iter().position(Option::is_some).unwrap_or(12)
+    }
+}
+
+/// The runs by dungeon and tier against level range, in waterfall order:
+/// by the lowest range a row was run at, the best of a range first. Runs
+/// with no level stated are left out and counted.
+fn level_grid(runs: &[&norrlog_api::CrawlRun], metric: CrawlMetric) -> (Vec<LevelRow>, usize) {
+    let mut rows: Vec<LevelRow> = Vec::new();
+    let mut unknown = 0;
+    for r in runs {
+        let Some(level) = r.level else {
+            unknown += 1;
+            continue;
+        };
+        let at = match rows
+            .iter()
+            .position(|x| x.label == r.label && x.difficulty == r.difficulty)
+        {
+            Some(i) => i,
+            None => {
+                rows.push(LevelRow {
+                    label: r.label.clone(),
+                    difficulty: r.difficulty,
+                    cells: [None; 12],
+                });
+                rows.len() - 1
+            }
+        };
+        let c = rows[at].cells[level_band(level)].get_or_insert_default();
+        c.runs += 1;
+        c.motes += r.total_motes();
+        c.minutes += run_minutes(r);
+    }
+    rows.sort_by(|a, b| {
+        let (fa, fb) = (a.first_band(), b.first_band());
+        let v = |r: &LevelRow, f: usize| r.cells[f].map_or(0.0, |c| c.value(metric));
+        fa.cmp(&fb)
+            .then_with(|| v(b, fb).total_cmp(&v(a, fa)))
+            .then_with(|| a.label.cmp(&b.label))
+    });
+    (rows, unknown)
+}
+
+/// The best value in each level range of the rows shown, for the star.
+fn band_best(rows: &[&LevelRow], metric: CrawlMetric) -> [f64; 12] {
+    let mut best = [0.0f64; 12];
+    for r in rows {
+        for (b, c) in best.iter_mut().zip(&r.cells) {
+            if let Some(c) = c {
+                *b = b.max(c.value(metric));
+            }
+        }
+    }
+    best
+}
+
+/// The grid's rows as drawn, in the app and in the picture: each cell's
+/// number, its share of its column's best, the star, and a tooltip.
+fn grid_cells(rows: &[&LevelRow], metric: CrawlMetric) -> Vec<crate::crawl_export::GridRow> {
+    let best = band_best(rows, metric);
+    rows.iter()
+        .map(|r| crate::crawl_export::GridRow {
+            name: r.label.clone(),
+            tier: format!("D{}", r.difficulty),
+            cells: r
+                .cells
+                .iter()
+                .zip(best)
+                .map(|(c, best)| {
+                    c.map(|c| {
+                        let v = c.value(metric);
+                        crate::crawl_export::GridCell {
+                            text: metric_text(v, metric),
+                            ratio: if best > 0.0 { (v / best) as f32 } else { 0.0 },
+                            best: best > 0.0 && v >= best,
+                            tip: format!(
+                                "{} run{} · {} motes · {} a run · {}/hr",
+                                c.runs,
+                                if c.runs == 1 { "" } else { "s" },
+                                c.motes,
+                                run_time(c.minutes / f64::from(c.runs.max(1))),
+                                trim_avg(c.value(CrawlMetric::PerHour)),
+                            ),
+                        }
+                    })
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// A cell's number as shown: whole runs, one decimal for motes.
+fn metric_text(v: f64, m: CrawlMetric) -> String {
+    match m {
+        CrawlMetric::Runs => format!("{v:.0}"),
+        _ => format!("{v:.1}"),
+    }
+}
+
 fn is_mote(name: &str) -> bool {
     let lower = name.trim().to_lowercase();
     lower
@@ -2058,9 +2448,9 @@ fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Di
 #[cfg(test)]
 mod tests {
     use super::{
-        crawl_tiers, crawl_totals, fates, first, is_mote, left_badge, matches, mote_ladder,
-        mote_tier, motes_first, motes_summary, plat, run_time, seen_line, tier_word, trim_avg,
-        worth,
+        CrawlMetric, band_best, crawl_tiers, crawl_totals, fates, first, is_mote, left_badge,
+        level_band, level_grid, matches, mote_ladder, mote_tier, motes_first, motes_summary, plat,
+        run_time, seen_line, tier_word, trim_avg, worth,
     };
     use norrlog_api::{LootDetail, LootTally};
 
@@ -2321,5 +2711,48 @@ mod tests {
         );
         assert_eq!(t.by_mote[1].1, 14);
         assert_eq!(crawl_totals(&[]), super::CrawlTotals::default());
+    }
+
+    #[test]
+    fn levels_fall_in_fives_with_the_cap_on_its_own() {
+        assert_eq!(level_band(1), 0);
+        assert_eq!(level_band(4), 0);
+        assert_eq!(level_band(5), 1);
+        assert_eq!(level_band(54), 10);
+        assert_eq!(level_band(55), 11);
+        assert_eq!(level_band(60), 11);
+    }
+
+    #[test]
+    fn the_level_grid_is_a_waterfall_with_the_best_of_each_range() {
+        let at = |zone: &str, level: u32, mins: i64, motes: u64| {
+            let mut r = run(zone, 4, mins, 10_000, &[("Mote of Minor Potential", motes)]);
+            r.level = Some(level);
+            r
+        };
+        let runs = [
+            at("Guk 4", 22, 60, 30),
+            at("Guk 4", 23, 30, 30),
+            at("Sebilis 4", 3, 60, 10),
+            at("Befallen 4", 12, 60, 50),
+            at("Expedition 4", 2, 60, 40),
+            run("Hole 4", 4, 30, 100, &[]),
+        ];
+        let refs: Vec<&norrlog_api::CrawlRun> = runs.iter().collect();
+        let (rows, unknown) = level_grid(&refs, CrawlMetric::PerHour);
+        assert_eq!(unknown, 1);
+        let order: Vec<&str> = rows.iter().map(|r| r.label.as_str()).collect();
+        // Lowest range first; within 1–4 the better rate first.
+        assert_eq!(order, ["Expedition 4", "Sebilis 4", "Befallen 4", "Guk 4"]);
+        let guk = rows[3].cells[4].unwrap();
+        assert_eq!((guk.runs, guk.motes, guk.minutes), (2, 60, 90.0));
+        assert_eq!(guk.value(CrawlMetric::PerHour), 40.0);
+        assert_eq!(guk.value(CrawlMetric::PerRun), 30.0);
+        let shown: Vec<&super::LevelRow> = rows.iter().collect();
+        let best = band_best(&shown, CrawlMetric::PerHour);
+        assert_eq!(
+            (best[0], best[2], best[4], best[11]),
+            (40.0, 50.0, 40.0, 0.0)
+        );
     }
 }

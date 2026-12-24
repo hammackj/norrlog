@@ -1,10 +1,10 @@
 //! The dungeon crawl tables as a picture to share: the rows the Motes
 //! subtab shows, filtered and sorted as they are there, drawn as SVG and
 //! rasterised like the fight meter's (see `meter_export`). Two layouts:
-//! by dungeon and tier, and every run.
+//! by dungeon and tier, and every run; and the By level grid.
 
 use crate::meter_export::{css, esc, fonts, svg_png};
-use crate::theme::{ACCENT, BG, BORDER, MUTED, PANEL, TEXT};
+use crate::theme::{ACCENT, BG, BORDER, MUTED, PANEL, PANEL_2, RAISED, TEXT, YOU};
 use std::fmt::Write as _;
 
 /// One column: its heading, where its text sits, whether it is
@@ -124,6 +124,149 @@ pub(crate) fn png(heading: &str, sub: &str, cols: &[Col], rows: &[Row]) -> Resul
     svg_png(&svg(heading, sub, cols, rows, &fonts().1))
 }
 
+/// One cell of the By level grid.
+#[derive(Clone, Debug)]
+pub(crate) struct GridCell {
+    pub text: String,
+    /// Its value over its column's best, 0 to 1.
+    pub ratio: f32,
+    /// The best of its column.
+    pub best: bool,
+    pub tip: String,
+}
+
+/// One row of the By level grid: the dungeon as the client names it, its
+/// tier, and a cell per level range.
+#[derive(Clone, Debug)]
+pub(crate) struct GridRow {
+    pub name: String,
+    pub tier: String,
+    pub cells: Vec<Option<GridCell>>,
+}
+
+const NAME_W: f32 = 300.;
+const CELL_W: f32 = 64.;
+const CELL_GAP: f32 = 3.;
+
+fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &str) -> String {
+    let w = 2. * PAD + NAME_W + bands.len() as f32 * (CELL_W + CELL_GAP);
+    let h = TOP + rows.len().max(1) as f32 * (ROW + GAP) + 28.;
+    let font = esc(font);
+    let (text, muted, cyan) = (css(TEXT), css(MUTED), css(YOU));
+    let accent = css(ACCENT);
+    let mut s = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="{font}" font-size="13">"#
+    );
+    let _ = write!(
+        s,
+        r#"<rect width="{w}" height="{h}" rx="8" fill="{}" stroke="{}"/>"#,
+        css(BG),
+        css(BORDER)
+    );
+    let _ = write!(
+        s,
+        r#"<text x="{PAD}" y="28" font-size="16" font-weight="700" fill="{text}">{}</text><text x="{PAD}" y="48" fill="{muted}">{}</text>"#,
+        esc(heading),
+        esc(sub)
+    );
+    let cell_x = |b: usize| PAD + NAME_W + b as f32 * (CELL_W + CELL_GAP);
+    let _ = write!(
+        s,
+        r#"<g fill="{muted}" font-size="11"><text x="{}" y="{}">dungeon · level</text>"#,
+        PAD + 4.,
+        TOP - 6.
+    );
+    for (b, label) in bands.iter().enumerate() {
+        let _ = write!(
+            s,
+            r#"<text x="{}" y="{}" text-anchor="middle">{}</text>"#,
+            cell_x(b) + CELL_W / 2.,
+            TOP - 6.,
+            esc(label)
+        );
+    }
+    s.push_str("</g>");
+    for (i, r) in rows.iter().enumerate() {
+        let y = TOP + i as f32 * (ROW + GAP);
+        let mid = y + ROW / 2. + 4.5;
+        let starred = r.cells.iter().flatten().any(|c| c.best);
+        let _ = write!(
+            s,
+            r#"<rect x="{}" y="{}" width="26" height="16" rx="3" fill="{}"/><text x="{}" y="{}" font-size="10" text-anchor="middle" fill="{muted}">{}</text>"#,
+            PAD + 4.,
+            y + 5.,
+            css(RAISED),
+            PAD + 17.,
+            mid - 1.,
+            esc(&r.tier)
+        );
+        let _ = write!(
+            s,
+            r#"<text x="{}" y="{mid}" font-weight="500" fill="{}">{}</text>"#,
+            PAD + 38.,
+            if starred { &accent } else { &text },
+            esc(&r.name)
+        );
+        for (b, c) in r.cells.iter().enumerate() {
+            let x = cell_x(b);
+            match c {
+                None => {
+                    let _ = write!(
+                        s,
+                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{}"/>"#,
+                        css(PANEL_2)
+                    );
+                }
+                Some(c) => {
+                    let (fill, opacity, color, weight, label) = if c.best {
+                        (cyan.clone(), 1.0, css(BG), 700, format!("★ {}", c.text))
+                    } else {
+                        (
+                            cyan.clone(),
+                            0.10 + 0.45 * c.ratio,
+                            text.clone(),
+                            400,
+                            c.text.clone(),
+                        )
+                    };
+                    let _ = write!(
+                        s,
+                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{}"/><rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{fill}" fill-opacity="{opacity}"/><text x="{}" y="{mid}" text-anchor="middle" font-weight="{weight}" fill="{color}">{}</text>"#,
+                        css(PANEL),
+                        x + CELL_W / 2.,
+                        esc(&label)
+                    );
+                }
+            }
+        }
+    }
+    if rows.is_empty() {
+        let _ = write!(
+            s,
+            r#"<text x="{PAD}" y="{}" fill="{muted}">No crawl matches these filters</text>"#,
+            TOP + 18.
+        );
+    }
+    let _ = write!(
+        s,
+        r#"<text x="{}" y="{}" font-size="10" text-anchor="end" fill="{}">Norrlog</text></svg>"#,
+        w - PAD,
+        h - 10.,
+        css(ACCENT)
+    );
+    s
+}
+
+/// The By level grid as a PNG at twice its size.
+pub(crate) fn grid_png(
+    heading: &str,
+    sub: &str,
+    bands: &[&str],
+    rows: &[GridRow],
+) -> Result<Vec<u8>, String> {
+    svg_png(&grid_svg(heading, sub, bands, rows, &fonts().1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,5 +297,32 @@ mod tests {
         assert!(!s.contains(">finished<"));
         let png = png("Dungeon crawls", "every run", RUNS, &[]).unwrap();
         assert_eq!(&png[1..4], b"PNG");
+    }
+
+    #[test]
+    fn the_level_grid_draws_with_its_star() {
+        let cell = |text: &str, best| {
+            Some(GridCell {
+                text: text.into(),
+                ratio: 0.5,
+                best,
+                tip: String::new(),
+            })
+        };
+        let rows = vec![GridRow {
+            name: "Befallen 4 (Refined)".into(),
+            tier: "D4".into(),
+            cells: vec![None, cell("94.5", true), cell("41.8", false)],
+        }];
+        let svg = grid_svg(
+            "Dungeon crawls by level",
+            "motes an hour",
+            &["1–4", "5–9", "10–14"],
+            &rows,
+            "x",
+        );
+        assert!(svg.contains("★ 94.5"));
+        assert!(svg.contains(">41.8<"));
+        assert!(grid_png("h", "s", &["1–4"], &[]).is_ok());
     }
 }
