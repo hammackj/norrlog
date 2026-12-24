@@ -1,20 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 (2026-12-24)
 
-- **No more Notes sections.** The collapsed Notes under the tabs' panels
-  are gone.
-- **Kunark raids count toward Void-Touched Potential** (Legends). Every raid
-  pays it, three a week under one cap, but a Kunark raid writes no line for
-  it, only its fragment task's update. That update now counts one, while the
-  week is under three. On Lockouts the Kunark rows have a VT
-  column beside VF, lit for each raid that paid it this week.
 - **Dungeon crawls by level** (Legends). The Dungeon Crawls tab's By level
   view puts each dungeon and tier against the level range you completed it
   at (1–4 up to 50–54, then 55), in waterfall order. Each cell shows motes
   an hour, motes a run or runs; the best of each range is starred and the
   rest are shaded against it. Rows can be hidden, and Copy image shares the
   grid. The idea was taken from a Discord screenshot.
+- **Kunark raids count toward Void-Touched Potential** (Legends). Every raid
+  pays it, three a week under one cap, but a Kunark raid writes no line for
+  it, only its fragment task's update. That update now counts one, while the
+  week is under three. On Lockouts the Kunark rows have a VT
+  column beside VF, lit for each raid that paid it this week.
+- **No more Notes sections.** The collapsed Notes under the tabs' panels
+  are gone.
 
 ## 0.6.1 (2026-12-23)
 

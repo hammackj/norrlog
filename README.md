@@ -50,14 +50,15 @@ overlay.
 - **Dungeon Crawls (Legends).** Every completed crawl, with a tab for all and
   one for each tier, D0 to D4: runs, motes, average and fastest run, motes an
   hour and the best run, the motes they gave by tier, and the table by
-  dungeon or run by run.
+  dungeon, by level (a grid of each dungeon against the level range you ran
+  it at, the best of each range starred) or run by run.
 - **Quests (Legends).** The Plane of Sky quests: what you hold for each, what
   each island still owes, and every turn-in, kept in the history so a count
   outlives its log. An `/outputfile inventory` dump tops up what you hold.
   Settings › Display turns it off.
 - **Lockouts (Legends).** Each raid at each tier on its weekly and daily
-  lockout, and the week's Void-Touched Potential and Void Fragments of the
-  Beyond against their caps, with what paid each and what is still open,
+  lockout, and the week's Void-Touched Potential (from every raid) and Void
+  Fragments of the Beyond (from the Kunark raids) against their caps, with what paid each and what is still open,
   and the week's way to the reincarnation tokens: five crawls in the classic
   dungeons and Nektropos Castle, five classic raids, five Kunark raids.
 - **Aliases (Legends).** One character playing under other names: name them
@@ -106,7 +107,7 @@ Installed copies check the signature themselves when they update (see
 [minisign](https://jedisct1.github.io/minisign/) with the project's public key:
 
 ```sh
-minisign -Vm Norrlog-0.6.1-x86_64.AppImage -P RWS3or1Ui5F6hhknu3WooKg9KcrGHkPeVT3cR1ufbk2WbcZuXf12d2HL
+minisign -Vm Norrlog-0.6.2-x86_64.AppImage -P RWS3or1Ui5F6hhknu3WooKg9KcrGHkPeVT3cR1ufbk2WbcZuXf12d2HL
 ```
 
 How the downloads are built and signed, and what Norrlog sends over the
