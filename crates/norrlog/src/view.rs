@@ -122,7 +122,7 @@ impl Shell {
         let loot = cx.new(|cx| crate::loot::LootView::new(window, cx));
         let motes = cx.new(|cx| crate::loot::LootView::new_motes(window, cx));
         let crawls = cx.new(|cx| crate::loot::LootView::new_crawls(window, cx));
-        let sky = cx.new(|_| crate::sky::SkyView::new());
+        let sky = cx.new(|cx| crate::sky::SkyView::new(window, cx));
         let lockouts = cx.new(|_| crate::lockouts::LockoutsView::new());
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));

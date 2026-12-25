@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Find the quests for an item** (Legends). The Quests tab has a search
+  box: type part of an item's name and it lists every quest, in every
+  class, that asks for it, with the item lit in each. A quest's name or
+  reward is found too. The Show filter still applies.
+
 ## 0.6.2 (2026-12-24)
 
 - **Dungeon crawls by level** (Legends). The Dungeon Crawls tab's By level

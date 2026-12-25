@@ -13,10 +13,11 @@ use crate::theme::*;
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::button::Button;
+use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::tooltip::Tooltip;
-use gpui_component::{Sizable, h_flex, v_flex};
+use gpui_component::{Disableable as _, Sizable, h_flex, v_flex};
 use norrlog_api::{IslandProgress, SkyItemProgress, SkyQuestProgress, SkyReply};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -54,12 +55,30 @@ pub struct SkyView {
     island: Option<String>,
     /// Quests whose giver text is open, by name: kept across redraws.
     open_quests: HashSet<String>,
+    /// The search box: an item's name (or a quest's or reward's) finds the
+    /// quests that ask for it, in every class.
+    search: Entity<InputState>,
+    /// What is in the box, lowercased and trimmed.
+    query: String,
     last_load: Option<Instant>,
     loading: Option<Task<()>>,
+    _subs: Vec<Subscription>,
 }
 
 impl SkyView {
-    pub fn new() -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Find the quests for an item…"));
+        let subs = vec![cx.subscribe_in(
+            &search,
+            window,
+            |v: &mut Self, s, ev: &InputEvent, _, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    v.query = s.read(cx).value().trim().to_lowercase();
+                    cx.notify();
+                }
+            },
+        )];
         SkyView {
             api: None,
             reply: None,
@@ -67,8 +86,11 @@ impl SkyView {
             status: Status::All,
             island: None,
             open_quests: HashSet::new(),
+            search,
+            query: String::new(),
             last_load: None,
             loading: None,
+            _subs: subs,
         }
     }
 
@@ -105,7 +127,8 @@ impl SkyView {
         }));
     }
 
-    /// The quests the class and Show filters leave.
+    /// The quests the class and Show filters leave. A search looks in every
+    /// class instead: an item one class does not want may be another's.
     fn rows(&self) -> Vec<&SkyQuestProgress> {
         let Some(r) = &self.reply else {
             return Vec::new();
@@ -113,11 +136,15 @@ impl SkyView {
         r.report
             .quests
             .iter()
-            .filter(|q| match self.scope.as_str() {
-                "mine" => q.current_class,
-                "touched" => q.relevant,
-                "all" => true,
-                c => q.class == c,
+            .filter(|q| self.query.is_empty() || wants(q, &self.query))
+            .filter(|q| {
+                !self.query.is_empty()
+                    || match self.scope.as_str() {
+                        "mine" => q.current_class,
+                        "touched" => q.relevant,
+                        "all" => true,
+                        c => q.class == c,
+                    }
             })
             .filter(|q| match self.status {
                 Status::All => true,
@@ -160,7 +187,15 @@ impl Render for SkyView {
 
         let ready = rows.iter().filter(|q| q.complete).count();
         let turn_ins: u32 = rows.iter().map(|q| q.completed).sum();
-        let mut summary = format!("{ready} of {} ready", rows.len());
+        let mut summary = if self.query.is_empty() {
+            format!("{ready} of {} ready", rows.len())
+        } else {
+            format!(
+                "{} quest{} found, all classes · {ready} ready",
+                rows.len(),
+                if rows.len() == 1 { "" } else { "s" }
+            )
+        };
         if turn_ins > 0 {
             summary += &format!(
                 " · {turn_ins} turn-in{} recorded",
@@ -180,7 +215,9 @@ impl Render for SkyView {
             .child(inventory_line(reply.inventory.as_ref()))
             .child(self.render_islands(&d.islands, &rows, cx))
             .children(panel)
-            .child(if rows.is_empty() {
+            .child(if rows.is_empty() && !self.query.is_empty() {
+                empty("No quest asks for that")
+            } else if rows.is_empty() {
                 empty("Nothing matches this filter")
             } else {
                 v_flex().gap_4().children(
@@ -236,9 +273,11 @@ impl SkyView {
         let this = cx.entity().downgrade();
         let scope = self.scope.clone();
         let w = this.clone();
+        // A search covers every class, so the class pick waits for it.
         let class = Button::new("sky-class")
             .label(format!("Class: {current}"))
             .small()
+            .disabled(!self.query.is_empty())
             .dropdown_menu(move |mut menu, _, _| {
                 for (value, label) in &options {
                     let (w, value) = (w.clone(), value.clone());
@@ -279,6 +318,11 @@ impl SkyView {
             .gap_2()
             .flex_wrap()
             .text_sm()
+            .child(
+                div()
+                    .w(px(260.))
+                    .child(Input::new(&self.search).small().cleanable(true)),
+            )
             .child(class)
             .child(show)
             .when(unmatched > 0, |d| {
@@ -569,6 +613,7 @@ impl SkyView {
         if it.turned_in > 0 {
             tail.push(format!("{} handed in", it.turned_in));
         }
+        let hit = !self.query.is_empty() && it.name.to_lowercase().contains(&self.query);
         item_row(
             SharedString::from(format!("it-{qi}-{ii}")),
             &it.name,
@@ -576,6 +621,7 @@ impl SkyView {
             it.source.clone(),
             (!tail.is_empty()).then(|| tail.join("  ")),
         )
+        .when(hit, |d| d.bg(wash(ACCENT, 0.16)).text_color(hex(TEXT)))
     }
 
     /// What the giver has said to this character. Open state survives
@@ -633,6 +679,13 @@ impl SkyView {
         }
         Some(out)
     }
+}
+
+/// Whether a quest asks for an item whose name holds `needle` (lowercase),
+/// or is itself named for it or rewards it.
+fn wants(q: &SkyQuestProgress, needle: &str) -> bool {
+    let has = |s: &str| s.to_lowercase().contains(needle);
+    q.items.iter().any(|i| has(&i.name)) || has(&q.name) || has(&q.reward)
 }
 
 fn qline() -> Div {
@@ -739,7 +792,54 @@ fn strip_first_word(name: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::strip_first_word;
+    use super::{strip_first_word, wants};
+    use norrlog_api::{SkyItemProgress, SkyQuestProgress};
+
+    fn quest(name: &str, reward: &str, items: &[&str]) -> SkyQuestProgress {
+        SkyQuestProgress {
+            name: name.into(),
+            class: "Bard".into(),
+            giver: String::new(),
+            phrase: String::new(),
+            reward: reward.into(),
+            items: items
+                .iter()
+                .map(|n| SkyItemProgress {
+                    name: n.to_string(),
+                    source: None,
+                    island: None,
+                    looted: 0,
+                    turned_in: 0,
+                    held: 0,
+                    have: false,
+                })
+                .collect(),
+            have_count: 0,
+            need_count: items.len(),
+            complete: false,
+            last_started: None,
+            relevant: false,
+            current_class: false,
+            completed: 0,
+            last_completed: None,
+            giver_text: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_search_finds_the_quests_that_ask_for_an_item() {
+        let q = quest(
+            "Bard Test of Brass",
+            "Lute of Brass",
+            &["Ruined Brass Bell", "Silver Mesh"],
+        );
+        assert!(wants(&q, "brass bell"));
+        assert!(wants(&q, "mesh"));
+        // The quest's own name and its reward are found too.
+        assert!(wants(&q, "test of brass"));
+        assert!(wants(&q, "lute"));
+        assert!(!wants(&q, "griffon"));
+    }
 
     #[test]
     fn quest_names_are_trimmed_of_their_class() {
