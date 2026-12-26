@@ -73,6 +73,31 @@ struct Mob {
     all: NpcProfile,
 }
 
+/// A report as the view keeps it: grouped and indexed once, off the UI
+/// thread, when it arrives.
+struct Loaded {
+    stamp: String,
+    mobs: Vec<Mob>,
+    /// Each mob's [`hay`].
+    hay: Vec<String>,
+    /// Kills over every creature.
+    kills: u64,
+}
+
+impl Loaded {
+    fn of(r: BestiaryReport) -> Self {
+        let kills = r.npcs.iter().map(|n| n.kills).sum();
+        let mobs = mobs(&r.npcs);
+        let hay = mobs.iter().map(|m| hay(&m.all)).collect();
+        Loaded {
+            stamp: r.stamp,
+            mobs,
+            hay,
+            kills,
+        }
+    }
+}
+
 impl Mob {
     fn at(&self, t: Tier) -> Option<&NpcProfile> {
         match t {
@@ -242,7 +267,12 @@ const SORTS: &[(Sort, &str)] = &[
 
 pub struct BestiaryView {
     api: Option<Api>,
-    report: Option<BestiaryReport>,
+    /// The last report, grouped once when it arrived.
+    loaded: Option<Loaded>,
+    /// Indexes into the loaded mobs that the search leaves, in the chosen
+    /// order: worked out when the search, the sort or the report changes,
+    /// not on every frame.
+    rows: Vec<usize>,
     search: Entity<InputState>,
     /// What is in the box, lowercased and trimmed.
     needle: String,
@@ -268,13 +298,15 @@ impl BestiaryView {
             |v: &mut Self, s, ev: &InputEvent, _, cx| {
                 if matches!(ev, InputEvent::Change) {
                     v.needle = s.read(cx).value().trim().to_lowercase();
+                    v.refresh_rows();
                     cx.notify();
                 }
             },
         )];
         BestiaryView {
             api: None,
-            report: None,
+            loaded: None,
+            rows: Vec::new(),
             search,
             needle: String::new(),
             sort: Sort::Kills,
@@ -289,7 +321,8 @@ impl BestiaryView {
 
     pub fn set_api(&mut self, api: Option<Api>, cx: &mut Context<Self>) {
         if api.is_none() {
-            self.report = None;
+            self.loaded = None;
+            self.rows.clear();
         }
         self.api = api;
         self.last_load = None;
@@ -306,12 +339,25 @@ impl BestiaryView {
     pub fn load(&mut self, cx: &mut Context<Self>) {
         let Some(api) = self.api.clone() else { return };
         self.last_load = Some(Instant::now());
+        // The daemon answers `unchanged`, with no rows, while nothing the
+        // report is made from has moved, so a quiet refresh costs nothing.
+        let since = self
+            .loaded
+            .as_ref()
+            .map(|l| l.stamp.clone())
+            .unwrap_or_default();
         self.loading = Some(cx.spawn(async move |this, cx| {
-            let Ok(r) = api.get::<BestiaryReport>("/api/bestiary".to_string()).await else {
+            let path = format!("/api/bestiary?since={since}");
+            let Ok(r) = api.get::<BestiaryReport>(path).await else {
                 return;
             };
+            if r.unchanged {
+                return;
+            }
+            let l = cx.background_spawn(async move { Loaded::of(r) }).await;
             let _ = this.update(cx, |v, cx| {
-                v.report = Some(r);
+                v.loaded = Some(l);
+                v.refresh_rows();
                 cx.notify();
             });
         }));
@@ -328,55 +374,51 @@ impl BestiaryView {
         cx.notify();
     }
 
-    /// One entry per creature and zone, every difficulty folded into it, that
-    /// the search leaves, in the chosen order.
-    fn rows(&self) -> Vec<Mob> {
-        let npcs: &[NpcProfile] = self.report.as_ref().map_or(&[], |r| &r.npcs);
-        let mut v: Vec<Mob> = mobs(npcs)
-            .into_iter()
-            .filter(|m| matches(&m.all, &self.needle))
+    /// Which entries the search leaves, in the chosen order.
+    fn refresh_rows(&mut self) {
+        let Some(l) = &self.loaded else {
+            self.rows.clear();
+            return;
+        };
+        let m = &l.mobs;
+        let mut v: Vec<usize> = (0..m.len())
+            .filter(|&i| self.needle.is_empty() || l.hay[i].contains(&self.needle))
             .collect();
         match self.sort {
-            Sort::Kills => v.sort_by(|a, b| {
-                b.all
-                    .kills
-                    .cmp(&a.all.kills)
-                    .then(a.all.name.cmp(&b.all.name))
+            Sort::Kills => v.sort_by(|&a, &b| {
+                let (a, b) = (&m[a].all, &m[b].all);
+                b.kills.cmp(&a.kills).then(a.name.cmp(&b.name))
             }),
-            Sort::Drops => v.sort_by(|a, b| {
-                seen(&b.all)
-                    .cmp(&seen(&a.all))
-                    .then(b.all.kills.cmp(&a.all.kills))
-                    .then(a.all.name.cmp(&b.all.name))
+            Sort::Drops => v.sort_by(|&a, &b| {
+                let (a, b) = (&m[a].all, &m[b].all);
+                seen(b)
+                    .cmp(&seen(a))
+                    .then(b.kills.cmp(&a.kills))
+                    .then(a.name.cmp(&b.name))
             }),
-            Sort::Recent => v.sort_by_key(|m| std::cmp::Reverse(m.all.last_seen)),
-            Sort::Name => v.sort_by(|a, b| {
-                a.all
-                    .identity()
-                    .to_lowercase()
-                    .cmp(&b.all.identity().to_lowercase())
-                    .then(a.all.zone.cmp(&b.all.zone))
+            Sort::Recent => v.sort_by_key(|&i| std::cmp::Reverse(m[i].all.last_seen)),
+            Sort::Name => v.sort_by_cached_key(|&i| {
+                (m[i].all.identity().to_lowercase(), m[i].all.zone.clone())
             }),
         }
-        v
+        self.rows = v;
     }
 }
 
 impl Render for BestiaryView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.rows();
         // Looked for among every creature, not only the ones the search
         // leaves, so a card stays open while the search changes.
-        let npcs: &[NpcProfile] = self.report.as_ref().map_or(&[], |r| &r.npcs);
-        let open = self
-            .open
-            .as_deref()
-            .and_then(|k| mobs(npcs).into_iter().find(|m| m.key == k));
-        let summary = match &self.report {
-            Some(r) => summary(r, rows.len(), &self.needle),
+        let open = self.open.as_deref().and_then(|k| {
+            self.loaded
+                .as_ref()
+                .and_then(|l| l.mobs.iter().find(|m| m.key == k))
+        });
+        let summary = match &self.loaded {
+            Some(l) => summary(l, self.rows.len(), &self.needle),
             None => "Loading…".into(),
         };
-        let list = self.render_list(&rows, cx);
+        let list = self.render_list(cx);
         let toolbar = self.render_toolbar(summary, cx);
         let profile = match &open {
             Some(m) => self.render_profile(m, cx),
@@ -431,6 +473,7 @@ impl BestiaryView {
                         move |_, _, cx| {
                             let _ = w.update(cx, |v, cx| {
                                 v.sort = s;
+                                v.refresh_rows();
                                 cx.notify();
                             });
                         },
@@ -453,19 +496,19 @@ impl BestiaryView {
         )
     }
 
-    fn render_list(&self, mobs: &[Mob], cx: &mut Context<Self>) -> Div {
-        if mobs.is_empty() {
-            return empty(
-                if self.report.as_ref().is_some_and(|r| !r.npcs.is_empty()) {
-                    "Nothing matches"
-                } else {
-                    "No creature has been fought yet"
-                },
-            );
+    fn render_list(&self, cx: &mut Context<Self>) -> Div {
+        let all: &[Mob] = self.loaded.as_ref().map_or(&[], |l| &l.mobs);
+        if self.rows.is_empty() {
+            return empty(if !all.is_empty() {
+                "Nothing matches"
+            } else {
+                "No creature has been fought yet"
+            });
         }
         v_flex()
             .gap_1()
-            .children(mobs.iter().take(SHOWN).enumerate().map(|(i, m)| {
+            .children(self.rows.iter().take(SHOWN).enumerate().map(|(i, &at)| {
+                let m = &all[at];
                 let n = &m.all;
                 let key = m.key.clone();
                 let on = self.open.as_deref() == Some(key.as_str());
@@ -519,10 +562,10 @@ impl BestiaryView {
                     )
                     .on_click(cx.listener(move |v, _, _, cx| v.select(key.clone(), cx)))
             }))
-            .when(mobs.len() > SHOWN, |d| {
+            .when(self.rows.len() > SHOWN, |d| {
                 d.child(hint(format!(
                     "{} more; search to narrow the list.",
-                    mobs.len() - SHOWN
+                    self.rows.len() - SHOWN
                 )))
             })
     }
@@ -1079,13 +1122,20 @@ fn place(n: &NpcProfile) -> String {
 }
 
 /// A creature's name, its zone, or an item seen on it.
+/// What a search looks in: the name, the zone and every item seen on it,
+/// lowercased, apart so a search cannot run from one into the next.
+fn hay(n: &NpcProfile) -> String {
+    let mut h = format!("{}\u{1f}{}", n.name, n.zone);
+    for d in &n.drops {
+        h.push('\u{1f}');
+        h.push_str(&d.item);
+    }
+    h.to_lowercase()
+}
+
+#[cfg(test)]
 fn matches(n: &NpcProfile, needle: &str) -> bool {
-    needle.is_empty()
-        || n.name.to_lowercase().contains(needle)
-        || n.zone.to_lowercase().contains(needle)
-        || n.drops
-            .iter()
-            .any(|d| d.item.to_lowercase().contains(needle))
+    needle.is_empty() || hay(n).contains(needle)
 }
 
 /// Corpses anything was seen on, summed over items.
@@ -1185,14 +1235,14 @@ fn slug(name: &str) -> String {
     if s.is_empty() { "creature".into() } else { s }
 }
 
-fn summary(r: &BestiaryReport, matched: usize, needle: &str) -> String {
-    if r.npcs.is_empty() {
+fn summary(l: &Loaded, matched: usize, needle: &str) -> String {
+    if l.mobs.is_empty() {
         return "No creature has been fought yet.".into();
     }
-    let total = mobs(&r.npcs).len();
+    let total = l.mobs.len();
     let s = |n: usize| if n == 1 { "" } else { "s" };
     if needle.is_empty() {
-        let kills: u64 = r.npcs.iter().map(|n| n.kills).sum();
+        let kills = l.kills;
         format!(
             "{total} creature{}, {} kill{} · this character and its other names",
             s(total),

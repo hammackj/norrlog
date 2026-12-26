@@ -76,6 +76,18 @@ pub fn others(
     store: Option<&Arc<Mutex<crate::store::Store>>>,
     followed: &str,
 ) -> Vec<Arc<LogExtras>> {
+    others_stamped(store, followed)
+        .into_iter()
+        .map(|(_, x)| x)
+        .collect()
+}
+
+/// [`others`], each with its source and stored stamp (`source=stamp`), so a
+/// route can tell when none of them has moved.
+pub fn others_stamped(
+    store: Option<&Arc<Mutex<crate::store::Store>>>,
+    followed: &str,
+) -> Vec<(String, Arc<LogExtras>)> {
     let Some(store) = store else {
         return Vec::new();
     };
@@ -88,14 +100,14 @@ pub fn others(
     for (source, stamp, data) in rows {
         if let Some((s, x)) = c.get(&source) {
             if *s == stamp {
-                out.push(Arc::clone(x));
+                out.push((format!("{source}={stamp}"), Arc::clone(x)));
                 continue;
             }
         }
         if let Ok(x) = serde_json::from_str::<LogExtras>(&data) {
             let x = Arc::new(x);
-            c.insert(source, (stamp, Arc::clone(&x)));
-            out.push(x);
+            out.push((format!("{source}={stamp}"), Arc::clone(&x)));
+            c.insert(source, (stamp, x));
         }
     }
     out

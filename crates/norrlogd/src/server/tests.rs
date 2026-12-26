@@ -894,3 +894,39 @@ async fn a_mark_that_cannot_be_saved_says_so_and_a_retry_saves_it() {
         "the unsaved mark went with the next: {file}"
     );
 }
+
+/// The bestiary answers `unchanged`, with no rows, to an asker holding the
+/// current stamp, and in full to one holding an older one.
+#[tokio::test]
+async fn the_bestiary_is_sent_again_only_when_it_moved() {
+    let s = state_with(SAMPLE);
+    let get = |since: &str| {
+        let app = router(s.clone());
+        let path = format!("/api/bestiary?since={since}");
+        async move {
+            json_of(
+                tower::ServiceExt::oneshot(
+                    app,
+                    axum::http::Request::get(path)
+                        .body(axum::body::Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+            )
+            .await
+            .1
+        }
+    };
+    let first = get("").await;
+    let stamp = first["stamp"].as_str().unwrap().to_string();
+    assert!(!stamp.is_empty());
+    assert_eq!(first["unchanged"], false);
+    assert!(!first["npcs"].as_array().unwrap().is_empty());
+    let again = get(&stamp).await;
+    assert_eq!(again["unchanged"], true);
+    assert!(again["npcs"].as_array().unwrap().is_empty());
+    let stale = get("0").await;
+    assert_eq!(stale["unchanged"], false);
+    assert_eq!(stale["stamp"], first["stamp"]);
+}

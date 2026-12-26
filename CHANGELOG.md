@@ -11,6 +11,9 @@
   Kills and loot count the followed character and its other names (a
   Legends alias, a live persona), and the search finds a creature by an
   item it drops.
+  The tab groups the creatures once when a report arrives, not on every
+  frame, and the daemon only sends the report again when something in it
+  has changed.
 - **Find the quests for an item** (Legends). The Quests tab has a search
   box: type part of an item's name and it lists every quest, in every
   class, that asks for it, with the item lit in each. A quest's name or

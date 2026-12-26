@@ -230,26 +230,77 @@ pub(super) async fn lockouts(State(s): State<AppState>) -> Json<norrlog_api::Loc
     Json(report)
 }
 
-/// `GET /api/bestiary`: every creature the followed character fought, under
-/// any of its names, in
-/// this log and its other logs (an alias's, an older one), per place and
-/// tier: what it was like to fight, and what was seen on its corpse.
-pub(super) async fn bestiary(State(s): State<AppState>) -> Json<norrlog_api::BestiaryReport> {
-    let (report, health, considers, mine, game) = {
+/// `?since=`: the stamp of the report the asker holds.
+#[derive(Debug, Default, serde::Deserialize)]
+pub(super) struct BestiarySince {
+    #[serde(default)]
+    since: String,
+}
+
+/// The last report made and its stamp: it is rebuilt only when the stamp
+/// moves, and an asker holding that stamp gets `unchanged` and no rows.
+fn bestiary_cache() -> &'static Mutex<Option<std::sync::Arc<norrlog_api::BestiaryReport>>> {
+    static C: std::sync::OnceLock<Mutex<Option<std::sync::Arc<norrlog_api::BestiaryReport>>>> =
+        std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// `GET /api/bestiary`: every creature the character has fought, over the
+/// followed log and its other logs, an alias's melee filed under the main.
+pub(super) async fn bestiary(
+    State(s): State<AppState>,
+    Query(q): Query<BestiarySince>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse as _;
+    let others =
+        crate::extras::others_stamped(s.store.as_ref(), &crate::store::source_key(&s.log_path));
+    let server = s
+        .log_path
+        .to_str()
+        .and_then(norrlog_core::Parser::identity_from_filename)
+        .map(|(_, server)| server);
+    let list = crate::aliases::load();
+    let (engine_stamp, game) = {
+        let e = s.engine.locked("engine");
+        (e.loot_stamp(), e.game())
+    };
+    let stamp = {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        engine_stamp.hash(&mut h);
+        s.log_path.hash(&mut h);
+        format!("{list:?}").hash(&mut h);
+        for (k, _) in &others {
+            k.hash(&mut h);
+        }
+        format!("{:016x}", h.finish())
+    };
+    if !q.since.is_empty() && q.since == stamp {
+        return Json(norrlog_api::BestiaryReport {
+            game,
+            stamp,
+            unchanged: true,
+            ..Default::default()
+        })
+        .into_response();
+    }
+    let cached = bestiary_cache().locked("bestiary cache").clone();
+    if let Some(r) = cached.filter(|r| r.stamp == stamp) {
+        return Json(&*r).into_response();
+    }
+    let (report, health, considers, mine) = {
         let e = s.engine.locked("engine");
         (
             e.bestiary_report(),
             e.bestiary_health_samples(),
             e.considers_seen().clone(),
             e.sightings(),
-            e.game(),
         )
     };
-    let others = others(&s);
     let mut health = health;
     let mut considers = considers;
     let mut profiles = report.npcs;
-    for x in &others {
+    for (_, x) in &others {
         profiles.extend(x.bestiary.iter().cloned());
         health.extend(x.health.iter().cloned());
         for (k, (levels, rare)) in &x.considers {
@@ -262,26 +313,24 @@ pub(super) async fn bestiary(State(s): State<AppState>) -> Json<norrlog_api::Bes
     }
     // An alias is the same character: its melee rows are filed under the
     // main name, so the merge folds them with the main's.
-    if let Some((_, server)) = s
-        .log_path
-        .to_str()
-        .and_then(norrlog_core::Parser::identity_from_filename)
-    {
-        let list = crate::aliases::load();
+    if let Some(server) = &server {
         for p in &mut profiles {
             for m in &mut p.melee {
-                m.character = crate::aliases::main_name(&list, &m.character, &server);
+                m.character = crate::aliases::main_name(&list, &m.character, server);
             }
         }
     }
     let mut npcs = norrlog_core::bestiary::merge(profiles, &health);
     norrlog_core::bestiary::attach_considers(&mut npcs, &considers);
     let mut all: Vec<&crate::engine::Sightings> = vec![&mine];
-    all.extend(others.iter().map(|x| &x.sightings));
+    all.extend(others.iter().map(|(_, x)| &x.sightings));
     crate::engine::attach_drops(&mut npcs, &all);
-    Json(norrlog_api::BestiaryReport {
+    let r = std::sync::Arc::new(norrlog_api::BestiaryReport {
         game,
         npcs,
-        partial: false,
-    })
+        stamp,
+        ..Default::default()
+    });
+    *bestiary_cache().locked("bestiary cache") = Some(std::sync::Arc::clone(&r));
+    Json(&*r).into_response()
 }
