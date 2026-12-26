@@ -229,3 +229,59 @@ pub(super) async fn lockouts(State(s): State<AppState>) -> Json<norrlog_api::Loc
     }
     Json(report)
 }
+
+/// `GET /api/bestiary`: every creature the followed character fought, under
+/// any of its names, in
+/// this log and its other logs (an alias's, an older one), per place and
+/// tier: what it was like to fight, and what was seen on its corpse.
+pub(super) async fn bestiary(State(s): State<AppState>) -> Json<norrlog_api::BestiaryReport> {
+    let (report, health, considers, mine, game) = {
+        let e = s.engine.locked("engine");
+        (
+            e.bestiary_report(),
+            e.bestiary_health_samples(),
+            e.considers_seen().clone(),
+            e.sightings(),
+            e.game(),
+        )
+    };
+    let others = others(&s);
+    let mut health = health;
+    let mut considers = considers;
+    let mut profiles = report.npcs;
+    for x in &others {
+        profiles.extend(x.bestiary.iter().cloned());
+        health.extend(x.health.iter().cloned());
+        for (k, (levels, rare)) in &x.considers {
+            let e = considers.entry(k.clone()).or_default();
+            for (l, n) in levels {
+                *e.0.entry(*l).or_default() += n;
+            }
+            e.1 |= *rare;
+        }
+    }
+    // An alias is the same character: its melee rows are filed under the
+    // main name, so the merge folds them with the main's.
+    if let Some((_, server)) = s
+        .log_path
+        .to_str()
+        .and_then(norrlog_core::Parser::identity_from_filename)
+    {
+        let list = crate::aliases::load();
+        for p in &mut profiles {
+            for m in &mut p.melee {
+                m.character = crate::aliases::main_name(&list, &m.character, &server);
+            }
+        }
+    }
+    let mut npcs = norrlog_core::bestiary::merge(profiles, &health);
+    norrlog_core::bestiary::attach_considers(&mut npcs, &considers);
+    let mut all: Vec<&crate::engine::Sightings> = vec![&mine];
+    all.extend(others.iter().map(|x| &x.sightings));
+    crate::engine::attach_drops(&mut npcs, &all);
+    Json(norrlog_api::BestiaryReport {
+        game,
+        npcs,
+        partial: false,
+    })
+}

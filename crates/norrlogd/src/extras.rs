@@ -30,6 +30,14 @@ pub struct LogExtras {
     /// Raid kills, void rewards and their tasks.
     #[serde(default)]
     pub lockouts: norrlog_core::lockout::LockoutTracker,
+    /// Every creature the log fought (drops not joined), its health samples
+    /// and what considers said, for the bestiary to merge across logs.
+    #[serde(default)]
+    pub bestiary: Vec<norrlog_core::bestiary::NpcProfile>,
+    #[serde(default)]
+    pub health: Vec<norrlog_core::bestiary::HealthSample>,
+    #[serde(default)]
+    pub considers: norrlog_core::bestiary::ConsiderSeen,
 }
 
 impl LogExtras {
@@ -46,6 +54,9 @@ impl LogExtras {
             crawls: e.crawl_runs(),
             levels: e.level_log().to_vec(),
             lockouts: e.lockouts().clone(),
+            bestiary: e.bestiary_report().npcs,
+            health: e.bestiary_health_samples(),
+            considers: e.considers_seen().clone(),
         }
     }
 }

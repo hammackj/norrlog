@@ -61,6 +61,13 @@ overlay.
   Fragments of the Beyond (from the Kunark raids) against their caps, with what paid each and what is still open,
   and the week's way to the reincarnation tokens: five crawls in the classic
   dungeons and Nektropos Castle, five classic raids, five Kunark raids.
+- **Bestiary.** Every creature you have fought, one entry each, with your
+  own drop rates off it: each item seen on its corpse, taken or left, over
+  your kills. Under the name, a tab per difficulty (All, D0 to D4 in
+  Legends), with its level from considers, health, largest hit, the spells
+  it was seen to use and its melee against you. A creature's card copies or
+  saves as a picture to share. It counts the character and its other names:
+  a Legends alias, a live persona.
 - **Aliases (Legends).** One character playing under other names: name them
   in Settings › General, and every log of theirs counts as that character's
   (fights, class levels, Sky turn-ins and holdings, loot and coin). Norrlog

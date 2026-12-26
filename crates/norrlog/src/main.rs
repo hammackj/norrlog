@@ -14,6 +14,8 @@
 
 mod alerts;
 mod api;
+mod bestiary;
+mod bestiary_export;
 mod character;
 mod charts;
 mod class_panel;

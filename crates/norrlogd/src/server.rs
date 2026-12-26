@@ -88,6 +88,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/loot", get(loot))
         .route("/api/loot/item", get(loot_item))
         .route("/api/coin", get(coin))
+        .route("/api/bestiary", get(bestiary))
         .route("/api/sky", get(sky))
         .route("/api/crawls", get(crawls))
         .route("/api/lockouts", get(lockouts))

@@ -2361,7 +2361,7 @@ fn table_card(cols: &[Col], rows: Vec<AnyElement>) -> Div {
 
 /// An instance's mode and tier as words, "Solo, Refined"; `None` for the
 /// open world, or for a mode nobody recorded.
-fn tier_label(mode: &str, difficulty: u8) -> Option<String> {
+pub(crate) fn tier_label(mode: &str, difficulty: u8) -> Option<String> {
     let mode = match mode {
         "solo" => Some("Solo"),
         "group" => Some("Group"),
@@ -2382,7 +2382,7 @@ fn tier_label(mode: &str, difficulty: u8) -> Option<String> {
 }
 
 /// A stat card: label, big value, optional small line under it.
-fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Div {
+pub(crate) fn stat(label: &str, value: impl Into<SharedString>, note: Option<String>) -> Div {
     v_flex()
         .gap_1()
         .p_3()

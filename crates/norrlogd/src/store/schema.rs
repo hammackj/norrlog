@@ -23,12 +23,12 @@ impl Store {
             )?
             .query_row([], |r| r.get::<_, i64>(0))?
             > 0;
-        // Rows written before they carried dungeon crawls and the levels
-        // they are filed by are as good as missing.
+        // Rows written before they carried the lockouts, or the bestiary,
+        // are as good as missing.
         let stale = present
             && self
                 .conn
-                .prepare("SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"lockouts\":%'")?
+                .prepare("SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"bestiary\":%'")?
                 .query_row([], |r| r.get::<_, i64>(0))?
                 > 0;
         if sources && (!present || stale) {

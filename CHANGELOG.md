@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **The Bestiary is back**, for both games. One entry per creature and zone,
+  and on its card a tab per difficulty (All, then D0 to D4 in Legends) with
+  your personal drop rates: every item seen on its corpse, taken or left,
+  over your kills of it at that difficulty. The card also has its level from
+  considers, health from the damage it took, its largest hit, the spells it
+  used and its melee against you. Copy image and Save image share the card.
+  Kills and loot count the followed character and its other names (a
+  Legends alias, a live persona), and the search finds a creature by an
+  item it drops.
 - **Find the quests for an item** (Legends). The Quests tab has a search
   box: type part of an item's name and it lists every quest, in every
   class, that asks for it, with the item lit in each. A quest's name or
