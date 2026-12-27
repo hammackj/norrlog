@@ -9,7 +9,7 @@
 //! most every ten seconds.
 
 use crate::api::{Api, query};
-use crate::format::when;
+use crate::format::{when, when_short};
 use crate::parts::{card, hint};
 use crate::table::{self, Col, col, muted};
 use crate::theme::px;
@@ -156,7 +156,9 @@ pub struct LootView {
     crawl_hidden: std::collections::BTreeSet<String>,
     /// What the last Copy image or Save image did: "image" or "saved", or
     /// why it failed.
-    crawl_exported: Option<Result<&'static str, String>>,
+    crawl_exported: Option<(&'static str, Result<&'static str, String>)>,
+    /// How far back the motes table looks.
+    crawl_since: Since,
     detail: Option<LootDetail>,
     search: Entity<InputState>,
     /// From the snapshot, for the mote rate.
@@ -197,6 +199,7 @@ impl LootView {
             crawl_metric: CrawlMetric::PerHour,
             crawl_hidden: Default::default(),
             crawl_exported: None,
+            crawl_since: Since::All,
             detail: None,
             search,
             played_seconds: 0,
@@ -306,10 +309,31 @@ impl LootView {
     /// Copy image and Save image… for the crawl table as filtered, and
     /// what the last of them did.
     fn render_crawl_export(&self, make: CrawlPicture, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.render_picture_buttons("table", make, cx)
+    }
+
+    /// Copy image and Save image… for one of the tab's pictures: `which`
+    /// is the table, the last run or the motes, each with its own state.
+    fn render_picture_buttons(
+        &self,
+        which: &'static str,
+        make: CrawlPicture,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         use gpui_component::button::{Button, ButtonVariants as _};
-        let done = |what: &str| matches!(&self.crawl_exported, Some(Ok(w)) if *w == what);
+        let mine = self
+            .crawl_exported
+            .as_ref()
+            .filter(|(w, _)| *w == which)
+            .map(|(_, r)| r);
+        let done = |what: &str| matches!(mine, Some(Ok(w)) if *w == what);
+        let (thing, file) = match which {
+            "last" => ("the last run", "last-crawl.png"),
+            "motes" => ("the motes, as filtered,", "crawl-motes.png"),
+            _ => ("the table, as filtered,", "dungeon-crawls.png"),
+        };
         let mut out = Vec::new();
-        if let Some(Err(e)) = &self.crawl_exported {
+        if let Some(Err(e)) = mine {
             out.push(
                 div()
                     .text_xs()
@@ -318,10 +342,11 @@ impl LootView {
                     .into_any_element(),
             );
         }
-        for (id, label, save) in [
-            ("crawl-copy-image", "Copy image", false),
-            ("crawl-save-image", "Save image…", true),
-        ] {
+        for (label, save) in [("Copy image", false), ("Save image…", true)] {
+            let id = SharedString::from(format!(
+                "crawl-{which}-{}",
+                if save { "save" } else { "copy" }
+            ));
             let make = make.clone();
             let shown = if done(if save { "saved" } else { "image" }) {
                 if save { "Saved" } else { "Copied" }
@@ -334,9 +359,9 @@ impl LootView {
                     .small()
                     .ghost()
                     .tooltip(if save {
-                        "Save the table, as filtered, as a PNG"
+                        format!("Save {thing} as a PNG")
                     } else {
-                        "Copy the table, as filtered, as a picture to paste into chat"
+                        format!("Copy {thing} as a picture to paste into chat")
                     })
                     .on_click(cx.listener(move |_, _, window, cx| {
                         let make = make.clone();
@@ -345,7 +370,7 @@ impl LootView {
                                 .or_else(|| std::env::var_os("USERPROFILE"))
                                 .map(std::path::PathBuf::from)
                                 .unwrap_or_else(|| ".".into());
-                            cx.prompt_for_new_path(&dir, Some("dungeon-crawls.png"))
+                            cx.prompt_for_new_path(&dir, Some(file))
                         });
                         // Detached: a save dialog can stay open as long as
                         // the user likes, and a dropped task would cancel it.
@@ -373,17 +398,20 @@ impl LootView {
                                 })
                                 .await;
                             let _ = this.update(cx, |v, cx| {
-                                v.crawl_exported = Some(match made {
-                                    Ok(_) if save => Ok("saved"),
-                                    Ok(Some(png)) => {
-                                        cx.write_to_clipboard(ClipboardItem::new_image(
-                                            &Image::from_bytes(ImageFormat::Png, png),
-                                        ));
-                                        Ok("image")
-                                    }
-                                    Ok(None) => Ok("image"),
-                                    Err(e) => Err(e),
-                                });
+                                v.crawl_exported = Some((
+                                    which,
+                                    match made {
+                                        Ok(_) if save => Ok("saved"),
+                                        Ok(Some(png)) => {
+                                            cx.write_to_clipboard(ClipboardItem::new_image(
+                                                &Image::from_bytes(ImageFormat::Png, png),
+                                            ));
+                                            Ok("image")
+                                        }
+                                        Ok(None) => Ok("image"),
+                                        Err(e) => Err(e),
+                                    },
+                                ));
                                 cx.notify();
                             });
                         })
@@ -500,8 +528,25 @@ impl LootView {
                     .map_or("—".to_string(), |b| format!("{} motes", b.0)),
                 best_note,
             ));
-        let max = t.by_mote.iter().map(|m| m.1).max().unwrap_or(1).max(1) as f32;
-        let rows = t.by_mote.iter().map(|(name, total)| {
+        // The motes table looks back as far as its own filter says.
+        let cutoff = self.crawl_since.cutoff(self.crawls.as_ref());
+        let mruns: Vec<&norrlog_api::CrawlRun> = runs
+            .iter()
+            .copied()
+            .filter(|r| cutoff.is_none_or(|c| r.completed >= c))
+            .collect();
+        let mt = crawl_totals(&mruns);
+        let mn = f64::from(mt.runs.max(1));
+        let picked = format!(
+            "{}{}",
+            self.crawl_tier
+                .map_or("Every tier".to_string(), |t| format!("D{t}")),
+            self.crawl_zone
+                .as_ref()
+                .map_or(String::new(), |z| format!(" · {z}"))
+        );
+        let max = mt.by_mote.iter().map(|m| m.1).max().unwrap_or(1).max(1) as f32;
+        let rows = mt.by_mote.iter().map(|(name, total)| {
             h_flex()
                 .relative()
                 .justify_between()
@@ -530,7 +575,7 @@ impl LootView {
                                 .min_w(px(70.))
                                 .flex()
                                 .justify_end()
-                                .child(trim_avg(*total as f64 / n)),
+                                .child(trim_avg(*total as f64 / mn)),
                         )
                         .child(
                             div()
@@ -556,9 +601,41 @@ impl LootView {
                     .text_xs()
                     .text_color(hex(MUTED))
                     .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("MOTES FROM THESE RUNS"),
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("MOTES FROM THESE RUNS"),
+                            )
+                            .children(SINCES.iter().map(|&(w, label)| {
+                                let on = self.crawl_since == w;
+                                div()
+                                    .id(SharedString::from(format!("crawl-since-{label}")))
+                                    .px_2()
+                                    .rounded(px(4.))
+                                    .cursor_pointer()
+                                    .when(on, |d| d.bg(hex(PANEL_2)).text_color(hex(ACCENT)))
+                                    .when(!on, |d| d.hover(|st| st.text_color(hex(TEXT))))
+                                    .child(label)
+                                    .on_click(cx.listener(move |v, _, _, cx| {
+                                        v.crawl_since = w;
+                                        v.crawl_exported = None;
+                                        cx.notify();
+                                    }))
+                            }))
+                            .child(format!(
+                                "{} run{}",
+                                mt.runs,
+                                if mt.runs == 1 { "" } else { "s" }
+                            ))
+                            .when(mt.runs > 0, |d| {
+                                d.children(self.render_picture_buttons(
+                                    "motes",
+                                    motes_picture(&mt, self.crawl_since, &picked),
+                                    cx,
+                                ))
+                            }),
                     )
                     .child(
                         h_flex()
@@ -567,10 +644,27 @@ impl LootView {
                             .child(div().min_w(px(50.)).flex().justify_end().child("in all")),
                     ),
             )
-            .child(v_flex().gap_1().children(rows));
+            .child(v_flex().gap_1().children(rows))
+            .when(mt.runs == 0, |d| {
+                d.child(muted(format!(
+                    "No run finished {}",
+                    self.crawl_since.phrase()
+                )))
+            });
+        let last = runs.iter().max_by_key(|r| r.completed).map(|r| {
+            let card = last_run_card(r);
+            let make: CrawlPicture =
+                std::sync::Arc::new(move || crate::bestiary_export::png(&card));
+            render_last_run(r, self.render_picture_buttons("last", make, cx))
+        });
         (
             count,
-            v_flex().gap_3().child(stats).child(ladder).child(crawls),
+            v_flex()
+                .gap_3()
+                .child(stats)
+                .children(last)
+                .child(ladder)
+                .child(crawls),
         )
     }
 
@@ -701,9 +795,10 @@ impl LootView {
                     .id(SharedString::from(format!("lvl-{i}-{b}")))
                     .flex_1()
                     .min_w(px(CELL))
-                    .h(px(26.))
+                    .h(px(36.))
                     .rounded(px(4.))
                     .flex()
+                    .flex_col()
                     .items_center()
                     .justify_center()
                     .text_sm();
@@ -714,15 +809,22 @@ impl LootView {
                         let cell = cell.tooltip(move |window, cx| {
                             gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                         });
+                        let time = div()
+                            .text_xs()
+                            .opacity(0.75)
+                            .font_weight(FontWeight::NORMAL)
+                            .child(c.time.clone());
                         if c.best {
                             cell.bg(hex(YOU))
                                 .text_color(hex(BG))
                                 .font_weight(FontWeight::BOLD)
                                 .child(format!("★ {}", c.text))
+                                .child(time)
                         } else {
                             cell.bg(wash(YOU, 0.10 + 0.45 * c.ratio))
                                 .text_color(hex(TEXT))
                                 .child(c.text.clone())
+                                .child(time)
                         }
                     }
                 }
@@ -1894,13 +1996,28 @@ enum CrawlMetric {
     PerHour,
     PerRun,
     Runs,
+    /// The newest run's motes.
+    Last,
 }
 
 const CRAWL_METRICS: &[(CrawlMetric, &str)] = &[
     (CrawlMetric::PerHour, "Motes an hour"),
     (CrawlMetric::PerRun, "Motes a run"),
     (CrawlMetric::Runs, "Runs"),
+    (CrawlMetric::Last, "Last run"),
 ];
+
+/// The newest run of a cell, for the Last run figures.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct LastRun {
+    completed: i64,
+    motes: u64,
+    minutes: f64,
+    kills: u32,
+    xp_milli: u64,
+    xp_unstated: u32,
+    chest_xp: bool,
+}
 
 /// The runs of one dungeon and tier at one level range.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1908,11 +2025,13 @@ struct BandCell {
     runs: u32,
     motes: u64,
     minutes: f64,
+    last: LastRun,
 }
 
 impl BandCell {
     fn value(&self, m: CrawlMetric) -> f64 {
         match m {
+            CrawlMetric::Last => self.last.motes as f64,
             CrawlMetric::Runs => f64::from(self.runs),
             CrawlMetric::PerRun => self.motes as f64 / f64::from(self.runs.max(1)),
             CrawlMetric::PerHour if self.minutes > 0.0 => self.motes as f64 * 60.0 / self.minutes,
@@ -1965,6 +2084,17 @@ fn level_grid(runs: &[&norrlog_api::CrawlRun], metric: CrawlMetric) -> (Vec<Leve
         c.runs += 1;
         c.motes += r.total_motes();
         c.minutes += run_minutes(r);
+        if r.completed >= c.last.completed {
+            c.last = LastRun {
+                completed: r.completed,
+                motes: r.total_motes(),
+                minutes: run_minutes(r),
+                kills: r.kills,
+                xp_milli: r.xp_milli,
+                xp_unstated: r.xp_unstated,
+                chest_xp: r.chest_xp,
+            };
+        }
     }
     rows.sort_by(|a, b| {
         let (fa, fb) = (a.first_band(), b.first_band());
@@ -2008,13 +2138,26 @@ fn grid_cells(rows: &[&LevelRow], metric: CrawlMetric) -> Vec<crate::crawl_expor
                             text: metric_text(v, metric),
                             ratio: if best > 0.0 { (v / best) as f32 } else { 0.0 },
                             best: best > 0.0 && v >= best,
+                            // Last run shows that run's own time.
+                            time: if metric == CrawlMetric::Last {
+                                run_time(c.last.minutes)
+                            } else {
+                                run_time(c.minutes / f64::from(c.runs.max(1)))
+                            },
                             tip: format!(
-                                "{} run{} · {} motes · {} a run · {}/hr",
+                                "{} run{} · {} motes · {} a run · {}/hr\nLast run {}: {} motes in {} · {} kill{} · {}{}",
                                 c.runs,
                                 if c.runs == 1 { "" } else { "s" },
                                 c.motes,
                                 run_time(c.minutes / f64::from(c.runs.max(1))),
                                 trim_avg(c.value(CrawlMetric::PerHour)),
+                                when_short(Some(c.last.completed)),
+                                c.last.motes,
+                                run_time(c.last.minutes),
+                                c.last.kills,
+                                if c.last.kills == 1 { "" } else { "s" },
+                                xp_text(c.last.xp_milli, c.last.xp_unstated),
+                                if c.last.chest_xp { " + chest" } else { "" },
                             ),
                         }
                     })
@@ -2024,10 +2167,312 @@ fn grid_cells(rows: &[&LevelRow], metric: CrawlMetric) -> Vec<crate::crawl_expor
         .collect()
 }
 
-/// A cell's number as shown: whole runs, one decimal for motes.
+/// How far back the motes table looks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Since {
+    All,
+    Week,
+    Today,
+    Hours6,
+    Hour,
+}
+
+const SINCES: &[(Since, &str)] = &[
+    (Since::All, "All"),
+    (Since::Week, "This week"),
+    (Since::Today, "Today"),
+    (Since::Hours6, "Last 6 hours"),
+    (Since::Hour, "Last hour"),
+];
+
+impl Since {
+    /// The earliest completion it keeps, in log time; `None` keeps all.
+    /// The week is the game's, from its Tuesday reset; today is from
+    /// midnight on the player's clock, which log time is.
+    fn cutoff(self, r: Option<&norrlog_api::CrawlReport>) -> Option<i64> {
+        let now = r.map_or(0, |r| r.now);
+        let now = if now > 0 {
+            now
+        } else {
+            chrono::Local::now().naive_local().and_utc().timestamp()
+        };
+        match self {
+            Since::All => None,
+            Since::Week => Some(
+                r.map(|r| r.week_start)
+                    .filter(|&w| w > 0)
+                    .unwrap_or(now - 7 * 86_400),
+            ),
+            Since::Today => Some(now.div_euclid(86_400) * 86_400),
+            Since::Hours6 => Some(now - 6 * 3600),
+            Since::Hour => Some(now - 3600),
+        }
+    }
+
+    /// "this week", "in the last hour": for an empty table.
+    fn phrase(self) -> &'static str {
+        match self {
+            Since::All => "yet",
+            Since::Week => "this week",
+            Since::Today => "today",
+            Since::Hours6 => "in the last 6 hours",
+            Since::Hour => "in the last hour",
+        }
+    }
+}
+
+/// The motes table as a picture: the runs it covers, what they add up to,
+/// and each mote with a bar against the largest. `picked` names the tier
+/// and dungeon the tabs chose.
+fn motes_picture(t: &CrawlTotals, since: Since, picked: &str) -> CrawlPicture {
+    let card = motes_card(t, since, picked);
+    std::sync::Arc::new(move || crate::bestiary_export::png(&card))
+}
+
+fn motes_card(t: &CrawlTotals, since: Since, picked: &str) -> crate::bestiary_export::Card {
+    let n = f64::from(t.runs.max(1));
+    let max = t.by_mote.iter().map(|m| m.1).max().unwrap_or(1).max(1) as f32;
+    let span = SINCES.iter().find(|x| x.0 == since).map_or("All", |x| x.1);
+    let span = if since == Since::All {
+        "every run"
+    } else {
+        span
+    };
+    let s = |k: usize| if k == 1 { "" } else { "s" };
+    crate::bestiary_export::Card {
+        name: "Motes from dungeon crawls".into(),
+        place: format!("{picked} · {span}"),
+        stats: vec![
+            (
+                "Runs".into(),
+                t.runs.to_string(),
+                format!("{} dungeon{}", t.dungeons, s(t.dungeons)),
+            ),
+            (
+                "Motes".into(),
+                t.motes.to_string(),
+                format!("{} a run", trim_avg(t.motes as f64 / n)),
+            ),
+            (
+                "Average run".into(),
+                run_time(t.minutes / n),
+                t.fastest
+                    .map_or(String::new(), |m| format!("fastest {}", run_time(m))),
+            ),
+            (
+                "Motes an hour".into(),
+                if t.minutes > 0.0 {
+                    trim_avg(t.motes as f64 * 60.0 / t.minutes)
+                } else {
+                    "—".into()
+                },
+                format!("over {}", run_time(t.minutes)),
+            ),
+        ],
+        drops: t
+            .by_mote
+            .iter()
+            .map(|(name, total)| crate::bestiary_export::CardDrop {
+                item: name.clone(),
+                seen: format!("{total} in all"),
+                rate: trim_avg(*total as f64 / n),
+                ratio: *total as f32 / max,
+            })
+            .collect(),
+        drops_title: "MOTES · A RUN · IN ALL".into(),
+        drops_empty: "No motes from these runs".into(),
+        footer: "Your own runs".into(),
+        ..Default::default()
+    }
+}
+
+/// The last run as a picture: where and when, its figures, its motes.
+fn last_run_card(r: &norrlog_api::CrawlRun) -> crate::bestiary_export::Card {
+    let band = r.level.map(|l| LEVEL_BANDS[level_band(l)]);
+    let s = |n: u32| if n == 1 { "" } else { "s" };
+    let max = r.motes.values().copied().max().unwrap_or(1).max(1) as f32;
+    let mut motes: Vec<(&String, &u64)> = r.motes.iter().collect();
+    motes.sort_by(|a, b| {
+        mote_tier(a.0)
+            .cmp(&mote_tier(b.0))
+            .then_with(|| is_fragment(a.0).cmp(&is_fragment(b.0)))
+            .then_with(|| a.0.cmp(b.0))
+    });
+    let xp = if r.xp_milli > 0 {
+        format!("{:.3}%", r.xp_milli as f64 / 1000.0)
+    } else {
+        "—".into()
+    };
+    let xp_under = match (r.xp_gains, r.xp_unstated) {
+        (0, _) => "none from kills".to_string(),
+        (g, 0) => format!("from {g} gain{}", s(g)),
+        (g, u) => format!("{g} gains, {u} with no %"),
+    };
+    crate::bestiary_export::Card {
+        name: format!("{} · D{}", r.zone, r.difficulty),
+        place: format!(
+            "{}{} · {}",
+            band.map_or(String::new(), |b| format!("Level {b} · ")),
+            run_time(run_minutes(r)),
+            when(Some(r.completed))
+        ),
+        stats: vec![
+            (
+                "Run time".into(),
+                run_time(run_minutes(r)),
+                format!("{} motes an hour", trim_avg(run_per_hour(r))),
+            ),
+            ("Experience".into(), xp, xp_under),
+            (
+                "Chest XP".into(),
+                if r.chest_xp { "Yes" } else { "No" }.into(),
+                if r.chest_xp {
+                    "amount not in the log".into()
+                } else {
+                    String::new()
+                },
+            ),
+            ("Motes".into(), r.total_motes().to_string(), String::new()),
+            (
+                "Kills".into(),
+                r.kills.to_string(),
+                if r.deaths == 0 {
+                    "no deaths".into()
+                } else {
+                    format!("{} death{}", r.deaths, s(r.deaths))
+                },
+            ),
+            (
+                "Ability points".into(),
+                r.ability_points.to_string(),
+                String::new(),
+            ),
+            ("Coin".into(), plat(r.coin), String::new()),
+            ("Items".into(), r.items.to_string(), "besides motes".into()),
+        ],
+        drops: motes
+            .iter()
+            .map(|(name, n)| crate::bestiary_export::CardDrop {
+                item: (*name).clone(),
+                seen: String::new(),
+                rate: n.to_string(),
+                ratio: **n as f32 / max,
+            })
+            .collect(),
+        drops_title: "MOTES".into(),
+        drops_empty: "No motes this run".into(),
+        footer: "Your own run · last dungeon crawl".into(),
+        ..Default::default()
+    }
+}
+
+/// The newest run the tabs and filter leave, and everything it gave: its
+/// place, level range and time, then its kills, experience, the chest's
+/// experience, ability points, coin, items and motes by tier.
+fn render_last_run(r: &norrlog_api::CrawlRun, buttons: Vec<AnyElement>) -> Div {
+    let band = r.level.map(|l| LEVEL_BANDS[level_band(l)]);
+    let head = format!(
+        "{} · D{}{} · {} · {}",
+        r.zone,
+        r.difficulty,
+        band.map_or(String::new(), |b| format!(" · level {b}")),
+        run_time(run_minutes(r)),
+        when(Some(r.completed)),
+    );
+    let s = |n: u32| if n == 1 { "" } else { "s" };
+    let xp_note = if r.xp_gains == 0 {
+        None
+    } else {
+        Some(format!("from {} gain{}", r.xp_gains, s(r.xp_gains)))
+    };
+    let tiers = run_tier_line(r);
+    v_flex()
+        .gap_2()
+        .p_3()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(hex(BORDER))
+        .bg(hex(PANEL))
+        .child(
+            h_flex()
+                .gap_3()
+                .justify_between()
+                .flex_wrap()
+                .text_xs()
+                .text_color(hex(MUTED))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child("LAST RUN"))
+                .child(div().flex_1().child(head))
+                .children(buttons),
+        )
+        .child(
+            h_flex()
+                .gap_3()
+                .flex_wrap()
+                .child(stat(
+                    "Run time",
+                    run_time(run_minutes(r)),
+                    Some(format!("{} motes an hour", trim_avg(run_per_hour(r)))),
+                ))
+                .child(stat(
+                    "Experience",
+                    xp_text(r.xp_milli, r.xp_unstated),
+                    xp_note,
+                ))
+                .child(stat(
+                    "Chest experience",
+                    if r.chest_xp { "Yes" } else { "No" },
+                    Some(if r.chest_xp {
+                        "the log gives no amount".into()
+                    } else {
+                        "none from the reward".into()
+                    }),
+                ))
+                .child(stat(
+                    "Motes",
+                    r.total_motes().to_string(),
+                    (!tiers.is_empty()).then_some(tiers),
+                ))
+                .child(stat(
+                    "Kills",
+                    r.kills.to_string(),
+                    Some(if r.deaths == 0 {
+                        "no deaths".into()
+                    } else {
+                        format!("{} death{}", r.deaths, s(r.deaths))
+                    }),
+                ))
+                .child(stat("Ability points", r.ability_points.to_string(), None))
+                .child(stat("Coin", plat(r.coin), None))
+                .child(stat(
+                    "Items looted",
+                    r.items.to_string(),
+                    Some("besides motes".into()),
+                )),
+        )
+}
+
+/// Experience a run's kills stated, as a share of a level: "0.538% XP",
+/// with the lines that gave no percentage counted after it.
+fn xp_text(milli: u64, unstated: u32) -> String {
+    let stated = (milli > 0).then(|| format!("{:.3}% XP", milli as f64 / 1000.0));
+    let more = (unstated > 0).then(|| {
+        format!(
+            "{unstated} gain{} with no %",
+            if unstated == 1 { "" } else { "s" }
+        )
+    });
+    match (stated, more) {
+        (Some(a), Some(b)) => format!("{a} + {b}"),
+        (Some(a), None) => a,
+        (None, Some(b)) => b,
+        (None, None) => "no XP".into(),
+    }
+}
+
+/// A cell's number as shown: whole runs and motes, one decimal for rates.
 fn metric_text(v: f64, m: CrawlMetric) -> String {
     match m {
-        CrawlMetric::Runs => format!("{v:.0}"),
+        CrawlMetric::Runs | CrawlMetric::Last => format!("{v:.0}"),
         _ => format!("{v:.1}"),
     }
 }
@@ -2414,7 +2859,7 @@ mod tests {
     use super::{
         CrawlMetric, band_best, crawl_tiers, crawl_totals, fates, first, is_mote, left_badge,
         level_band, level_grid, matches, mote_ladder, mote_tier, motes_first, motes_summary, plat,
-        run_time, seen_line, tier_word, trim_avg, worth,
+        run_time, seen_line, tier_word, trim_avg, worth, xp_text,
     };
     use norrlog_api::{LootDetail, LootTally};
 
@@ -2636,6 +3081,7 @@ mod tests {
             completed: done,
             level: None,
             motes: motes.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+            ..Default::default()
         }
     }
 
@@ -2685,6 +3131,81 @@ mod tests {
         assert_eq!(level_band(54), 10);
         assert_eq!(level_band(55), 11);
         assert_eq!(level_band(60), 11);
+    }
+
+    /// The motes table's time filter: the game week from the daemon's reset,
+    /// today from midnight, and the hours back from the daemon's clock.
+    #[test]
+    fn the_motes_filter_looks_back_from_the_daemons_clock() {
+        use super::Since;
+        let now = 20_000 * 86_400 + 15 * 3600;
+        let r = norrlog_api::CrawlReport {
+            now,
+            week_start: now - 3 * 86_400,
+            ..Default::default()
+        };
+        assert_eq!(Since::All.cutoff(Some(&r)), None);
+        assert_eq!(Since::Week.cutoff(Some(&r)), Some(now - 3 * 86_400));
+        assert_eq!(Since::Today.cutoff(Some(&r)), Some(now - 15 * 3600));
+        assert_eq!(Since::Hours6.cutoff(Some(&r)), Some(now - 6 * 3600));
+        assert_eq!(Since::Hour.cutoff(Some(&r)), Some(now - 3600));
+    }
+
+    /// The last run and the motes table both draw as pictures.
+    #[test]
+    fn the_last_run_and_the_motes_draw_as_pictures() {
+        let mut r = run(
+            "Befallen",
+            4,
+            32,
+            50_000,
+            &[
+                ("Mote of Major Potential", 3),
+                ("Mote of Minor Potential", 9),
+            ],
+        );
+        r.level = Some(28);
+        r.kills = 87;
+        r.xp_gains = 87;
+        r.xp_milli = 432_294;
+        r.chest_xp = true;
+        r.coin = 218_020;
+        let card = super::last_run_card(&r);
+        assert_eq!(card.name, "Befallen · D4");
+        assert!(card.place.starts_with("Level 25–29 · "));
+        assert!(
+            card.stats
+                .iter()
+                .any(|s| s.0 == "Experience" && s.1 == "432.294%")
+        );
+        assert_eq!(card.drops.len(), 2);
+        let png = crate::bestiary_export::png(&card).unwrap();
+        assert_eq!(&png[1..4], b"PNG");
+        let t = crawl_totals(&[&r]);
+        let m = super::motes_card(&t, super::Since::Today, "D4");
+        assert_eq!(m.place, "D4 · Today");
+        assert!(crate::bestiary_export::png(&m).is_ok());
+    }
+
+    /// Last run shows the newest run of a range, whatever order they came.
+    #[test]
+    fn the_last_run_of_a_range_is_the_newest() {
+        let at = |done: i64, motes: u64, kills: u32, xp: u64| {
+            let mut r = run("Guk 4", 4, 30, done, &[("Mote of Minor Potential", motes)]);
+            r.level = Some(22);
+            r.kills = kills;
+            r.xp_milli = xp;
+            r
+        };
+        let runs = [at(9_000, 40, 50, 1_200), at(5_000, 10, 20, 300)];
+        let refs: Vec<&norrlog_api::CrawlRun> = runs.iter().collect();
+        let (rows, _) = level_grid(&refs, CrawlMetric::Last);
+        let c = rows[0].cells[4].unwrap();
+        assert_eq!((c.last.completed, c.last.kills), (9_000, 50));
+        assert_eq!(c.value(CrawlMetric::Last), 40.0);
+        assert_eq!(xp_text(1_200, 0), "1.200% XP");
+        assert_eq!(xp_text(538, 2), "0.538% XP + 2 gains with no %");
+        assert_eq!(xp_text(0, 0), "no XP");
     }
 
     #[test]

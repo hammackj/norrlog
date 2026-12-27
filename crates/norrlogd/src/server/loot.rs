@@ -172,9 +172,13 @@ pub(super) fn log_date(day: i64) -> String {
 /// `GET /api/crawls`: dungeon crawls by dungeon, tier and level band, over
 /// the followed log and the character's other logs.
 pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::CrawlReport> {
-    let (mut runs, mut timeline) = {
+    // Log time is the player's clock read as UTC; see `lockouts`.
+    let wall = chrono::Local::now().naive_local().and_utc().timestamp();
+    let (mut runs, mut timeline, now, week_start) = {
         let e = s.engine.locked("engine");
-        (e.crawl_runs(), e.level_log().to_vec())
+        let now = e.now().max(wall);
+        let week = e.lockout_report(now, &[]).week_start;
+        (e.crawl_runs(), e.level_log().to_vec(), now, week)
     };
     for x in others(&s) {
         runs.extend(x.crawls.iter().cloned());
@@ -194,6 +198,8 @@ pub(super) async fn crawls(State(s): State<AppState>) -> Json<norrlog_api::Crawl
         runs: count,
         motes,
         every: runs,
+        now,
+        week_start,
     })
 }
 

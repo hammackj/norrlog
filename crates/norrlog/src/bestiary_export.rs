@@ -18,6 +18,10 @@ pub(crate) struct Card {
     /// (label, figure, the line under it).
     pub stats: Vec<(String, String, String)>,
     pub drops: Vec<CardDrop>,
+    /// The drops section's heading and what it says when empty: "DROPS"
+    /// and "Nothing seen on its corpse yet" when left blank.
+    pub drops_title: String,
+    pub drops_empty: String,
     /// (spell, how it was seen) for the spells it used most.
     pub spells: Vec<(String, String)>,
     /// "Seen 2026-12-01 to 2026-12-24 · 37 kills".
@@ -45,7 +49,10 @@ pub(crate) const MAX_SPELLS: usize = 6;
 fn svg(c: &Card, font: &str) -> String {
     let drops = c.drops.len().min(MAX_DROPS);
     let spells = c.spells.len().min(MAX_SPELLS);
-    let stats_h = if c.stats.is_empty() { 0. } else { 74. };
+    // Four tiles a row at most, so a long list wraps rather than squeezing.
+    let per = c.stats.len().clamp(1, 4);
+    let stat_rows = c.stats.len().div_ceil(per);
+    let stats_h = stat_rows as f32 * 74.;
     let drops_h =
         30. + drops.max(1) as f32 * LINE + if c.drops.len() > MAX_DROPS { LINE } else { 0. };
     let spells_h = if spells == 0 {
@@ -96,11 +103,12 @@ fn svg(c: &Card, font: &str) -> String {
 
     // The figures, as tiles across the card.
     if !c.stats.is_empty() {
-        let n = c.stats.len() as f32;
+        let n = per as f32;
         let gap = 8.;
         let tw = (W - 2. * PAD - gap * (n - 1.)) / n;
         for (i, (label, figure, under)) in c.stats.iter().enumerate() {
-            let tx = PAD + i as f32 * (tw + gap);
+            let tx = PAD + (i % per) as f32 * (tw + gap);
+            let y = y + (i / per) as f32 * 74.;
             let _ = write!(
                 s,
                 r#"<rect x="{tx}" y="{y}" width="{tw}" height="64" rx="6" fill="{}"/><text x="{}" y="{}" font-size="10" fill="{muted}">{}</text><text x="{}" y="{}" font-size="18" font-weight="700" fill="{text}">{}</text><text x="{}" y="{}" font-size="10" fill="{muted}">{}</text>"#,
@@ -120,17 +128,26 @@ fn svg(c: &Card, font: &str) -> String {
     }
 
     // Drops: the item, a bar for its rate, the rate and what it rests on.
+    let or = |v: &str, d: &str| {
+        if v.is_empty() {
+            d.to_string()
+        } else {
+            v.to_string()
+        }
+    };
     let _ = write!(
         s,
-        r#"<text x="{PAD}" y="{}" font-size="11" font-weight="600" fill="{muted}">DROPS</text>"#,
-        y + 14.
+        r#"<text x="{PAD}" y="{}" font-size="11" font-weight="600" fill="{muted}">{}</text>"#,
+        y + 14.,
+        esc(&or(&c.drops_title, "DROPS"))
     );
     y += 22.;
     if drops == 0 {
         let _ = write!(
             s,
-            r#"<text x="{PAD}" y="{}" fill="{muted}">Nothing seen on its corpse yet</text>"#,
-            y + 16.
+            r#"<text x="{PAD}" y="{}" fill="{muted}">{}</text>"#,
+            y + 16.,
+            esc(&or(&c.drops_empty, "Nothing seen on its corpse yet"))
         );
         y += LINE;
     }
@@ -231,6 +248,7 @@ mod tests {
             }],
             spells: vec![("Hate's Fury".into(), "cast 14 · landed 9".into())],
             footer: "Seen 2026-12-01 to 2026-12-24".into(),
+            ..Default::default()
         };
         let svg = svg(&c, "sans-serif");
         assert!(svg.contains("Hateful Ember") && svg.contains("32%"));

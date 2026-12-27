@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Last run** (Legends). The Dungeon Crawls tab shows the newest run the
+  tier tabs and dungeon filter leave, with everything it gave: its run
+  time, the experience its kills stated, whether the reward chest gave
+  experience (the log gives no amount), motes by tier, kills and deaths,
+  ability points, coin and items. Copy image and Save image share it as a
+  card. The By level grid has a Last run choice too, each cell's tooltip
+  names the last run of that range, and every cell shows its average run
+  time under its figure.
+- **The motes table looks back as far as you choose**: All, This week (from
+  the Tuesday reset), Today, Last 6 hours or Last hour. Copy image and Save
+  image share it as a card.
+- Every log is read once more on the first start, to count each run's
+  kills and experience.
+
 ## 0.6.3 (2026-12-26)
 
 - **The Bestiary is back**, for both games. One entry per creature and zone,

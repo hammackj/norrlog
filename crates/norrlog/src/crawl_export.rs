@@ -132,6 +132,8 @@ pub(crate) struct GridCell {
     pub ratio: f32,
     /// The best of its column.
     pub best: bool,
+    /// The average run time, under the figure: "26m".
+    pub time: String,
     pub tip: String,
 }
 
@@ -147,10 +149,12 @@ pub(crate) struct GridRow {
 const NAME_W: f32 = 300.;
 const CELL_W: f32 = 64.;
 const CELL_GAP: f32 = 3.;
+/// A grid row: the figure with the average run time under it.
+const GRID_ROW: f32 = 36.;
 
 fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &str) -> String {
     let w = 2. * PAD + NAME_W + bands.len() as f32 * (CELL_W + CELL_GAP);
-    let h = TOP + rows.len().max(1) as f32 * (ROW + GAP) + 28.;
+    let h = TOP + rows.len().max(1) as f32 * (GRID_ROW + GAP) + 28.;
     let font = esc(font);
     let (text, muted, cyan) = (css(TEXT), css(MUTED), css(YOU));
     let accent = css(ACCENT);
@@ -187,8 +191,8 @@ fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &s
     }
     s.push_str("</g>");
     for (i, r) in rows.iter().enumerate() {
-        let y = TOP + i as f32 * (ROW + GAP);
-        let mid = y + ROW / 2. + 4.5;
+        let y = TOP + i as f32 * (GRID_ROW + GAP);
+        let mid = y + GRID_ROW / 2. + 4.5;
         let starred = r.cells.iter().flatten().any(|c| c.best);
         let _ = write!(
             s,
@@ -213,7 +217,7 @@ fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &s
                 None => {
                     let _ = write!(
                         s,
-                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{}"/>"#,
+                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{GRID_ROW}" rx="4" fill="{}"/>"#,
                         css(PANEL_2)
                     );
                 }
@@ -231,10 +235,14 @@ fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &s
                     };
                     let _ = write!(
                         s,
-                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{}"/><rect x="{x}" y="{y}" width="{CELL_W}" height="{ROW}" rx="4" fill="{fill}" fill-opacity="{opacity}"/><text x="{}" y="{mid}" text-anchor="middle" font-weight="{weight}" fill="{color}">{}</text>"#,
+                        r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{GRID_ROW}" rx="4" fill="{}"/><rect x="{x}" y="{y}" width="{CELL_W}" height="{GRID_ROW}" rx="4" fill="{fill}" fill-opacity="{opacity}"/><text x="{}" y="{}" text-anchor="middle" font-weight="{weight}" fill="{color}">{}</text><text x="{}" y="{}" font-size="10" text-anchor="middle" fill="{color}" fill-opacity="0.75">{}</text>"#,
                         css(PANEL),
                         x + CELL_W / 2.,
-                        esc(&label)
+                        y + 16.,
+                        esc(&label),
+                        x + CELL_W / 2.,
+                        y + 29.,
+                        esc(&c.time)
                     );
                 }
             }
@@ -306,6 +314,7 @@ mod tests {
                 text: text.into(),
                 ratio: 0.5,
                 best,
+                time: "26m".into(),
                 tip: String::new(),
             })
         };

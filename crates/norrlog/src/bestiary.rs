@@ -854,6 +854,7 @@ fn card_of(n: &NpcProfile, folded: bool) -> Card {
             when(Some(n.first_seen)),
             when(Some(n.last_seen))
         ),
+        ..Default::default()
     }
 }
 
