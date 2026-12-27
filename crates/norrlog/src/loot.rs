@@ -809,21 +809,25 @@ impl LootView {
                         let cell = cell.tooltip(move |window, cx| {
                             gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                         });
+                        // Tight lines, so the figure and its time sit as
+                        // one block in the middle of the pill.
                         let time = div()
                             .text_xs()
+                            .line_height(px(13.))
                             .opacity(0.75)
                             .font_weight(FontWeight::NORMAL)
                             .child(c.time.clone());
+                        let figure = |t: String| div().line_height(px(17.)).child(t);
                         if c.best {
                             cell.bg(hex(YOU))
                                 .text_color(hex(BG))
                                 .font_weight(FontWeight::BOLD)
-                                .child(format!("★ {}", c.text))
+                                .child(figure(format!("★ {}", c.text)))
                                 .child(time)
                         } else {
                             cell.bg(wash(YOU, 0.10 + 0.45 * c.ratio))
                                 .text_color(hex(TEXT))
-                                .child(c.text.clone())
+                                .child(figure(c.text.clone()))
                                 .child(time)
                         }
                     }

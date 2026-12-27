@@ -238,10 +238,10 @@ fn grid_svg(heading: &str, sub: &str, bands: &[&str], rows: &[GridRow], font: &s
                         r#"<rect x="{x}" y="{y}" width="{CELL_W}" height="{GRID_ROW}" rx="4" fill="{}"/><rect x="{x}" y="{y}" width="{CELL_W}" height="{GRID_ROW}" rx="4" fill="{fill}" fill-opacity="{opacity}"/><text x="{}" y="{}" text-anchor="middle" font-weight="{weight}" fill="{color}">{}</text><text x="{}" y="{}" font-size="10" text-anchor="middle" fill="{color}" fill-opacity="0.75">{}</text>"#,
                         css(PANEL),
                         x + CELL_W / 2.,
-                        y + 16.,
+                        y + 16.5,
                         esc(&label),
                         x + CELL_W / 2.,
-                        y + 29.,
+                        y + 28.5,
                         esc(&c.time)
                     );
                 }
