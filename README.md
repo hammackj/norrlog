@@ -114,7 +114,7 @@ Installed copies check the signature themselves when they update (see
 [minisign](https://jedisct1.github.io/minisign/) with the project's public key:
 
 ```sh
-minisign -Vm Norrlog-0.6.3-x86_64.AppImage -P RWS3or1Ui5F6hhknu3WooKg9KcrGHkPeVT3cR1ufbk2WbcZuXf12d2HL
+minisign -Vm Norrlog-0.6.4-x86_64.AppImage -P RWS3or1Ui5F6hhknu3WooKg9KcrGHkPeVT3cR1ufbk2WbcZuXf12d2HL
 ```
 
 How the downloads are built and signed, and what Norrlog sends over the

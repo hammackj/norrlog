@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.4 (2026-12-27)
 
 - **Last run** (Legends). The Dungeon Crawls tab shows the newest run the
   tier tabs and dungeon filter leave, with everything it gave: its run
@@ -15,6 +15,9 @@
   image share it as a card.
 - Every log is read once more on the first start, to count each run's
   kills and experience.
+- `cargo audit` allows RUSTSEC-2026-0724 (zbus stops reading a D-Bus
+  connection on an unknown header field) until GPUI moves to zbus 6.9;
+  see `.cargo/audit.toml`.
 
 ## 0.6.3 (2026-12-26)
 

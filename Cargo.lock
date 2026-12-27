@@ -4158,7 +4158,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "async-channel",
  "base64",
@@ -4190,8 +4190,8 @@ dependencies = [
 
 [[package]]
 name = "norrlog-api"
-version = "0.6.3"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e3bcbdf87f5f7d6aa1569cab9fa3cb6864ababd0"
+version = "0.6.4"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#fe4402924ddab3f9e7dec62ef007832e8c84621e"
 dependencies = [
  "libc",
  "norrlog-core",
@@ -4201,7 +4201,7 @@ dependencies = [
 
 [[package]]
 name = "norrlog-client"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "futures-util",
  "norrlog-api",
@@ -4215,8 +4215,8 @@ dependencies = [
 
 [[package]]
 name = "norrlog-core"
-version = "0.6.3"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e3bcbdf87f5f7d6aa1569cab9fa3cb6864ababd0"
+version = "0.6.4"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#fe4402924ddab3f9e7dec62ef007832e8c84621e"
 dependencies = [
  "anyhow",
  "regex",
@@ -4226,8 +4226,8 @@ dependencies = [
 
 [[package]]
 name = "norrlog-engine"
-version = "0.6.3"
-source = "git+https://github.com/hammackj/norrlog-engine?branch=main#e3bcbdf87f5f7d6aa1569cab9fa3cb6864ababd0"
+version = "0.6.4"
+source = "git+https://github.com/hammackj/norrlog-engine?branch=main#fe4402924ddab3f9e7dec62ef007832e8c84621e"
 dependencies = [
  "anyhow",
  "norrlog-api",
@@ -4238,7 +4238,7 @@ dependencies = [
 
 [[package]]
 name = "norrlogd"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "axum",
