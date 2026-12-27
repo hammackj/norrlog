@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.3 (2026-12-26)
 
 - **The Bestiary is back**, for both games. One entry per creature and zone,
   and on its card a tab per difficulty (All, then D0 to D4 in Legends) with
