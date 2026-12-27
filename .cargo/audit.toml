@@ -1,0 +1,11 @@
+# cargo audit reads this. Every ignore says why, and when it can go.
+[advisories]
+ignore = [
+    # zbus 5 stops reading a D-Bus connection on a message header field it
+    # does not know (fixed only in zbus 6.9). GPUI's Linux backend (portals,
+    # file dialogs, accessibility) pins zbus 5, so it cannot be upgraded
+    # here. Norrlog is a client on the session bus: the worst case is a local
+    # program breaking its file dialogs until Norrlog restarts. Drop this
+    # once GPUI is on zbus >= 6.9 (`cargo tree -i zbus`).
+    "RUSTSEC-2026-0724",
+]
