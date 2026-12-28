@@ -1,6 +1,6 @@
 //! Dashboard: the Combat box (one fight, the session or this zone, by
 //! damage, healing or damage taken), the class module and your spells
-//! running on others.
+//! running on others; in EverQuest Legends, the dungeon crawl you are in.
 //!
 //! Every snapshot, whichever tab is open: the live fight is taken from it,
 //! and `/api/session` is asked again (at most every 2 s, and only while
@@ -16,7 +16,9 @@ use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{h_flex, v_flex};
-use norrlog_api::{ClassPanel, EncounterSummary, OnOther, SessionReply};
+use norrlog_api::{
+    ClassPanel, CrawlReport, CrawlRun, EncounterSummary, LiveCrawl, OnOther, SessionReply,
+};
 use std::time::{Duration, Instant};
 
 const SESSION_POLL: Duration = Duration::from_secs(2);
@@ -60,6 +62,15 @@ pub struct DashboardView {
     others_tick: Option<Task<()>>,
     session: Option<SessionReply>,
     last_session: Option<Instant>,
+    /// The dungeon crawl you are in, from the snapshot.
+    crawl: Option<LiveCrawl>,
+    /// Your past runs, asked for when a crawl starts or completes, and
+    /// which crawl they were asked for.
+    crawl_past: Option<Vec<CrawlRun>>,
+    crawl_key: Option<(String, i64, bool)>,
+    /// What the crawl's last Copy or Save image did: "image", "saved" or
+    /// why it failed.
+    crawl_exported: Option<Result<&'static str, String>>,
     /// A mark from the meter that did not save, shown under it.
     mark_note: crate::fight::MarkNote,
     tasks: Vec<Task<()>>,
@@ -104,6 +115,10 @@ impl DashboardView {
             others_tick: None,
             session: None,
             last_session: None,
+            crawl: None,
+            crawl_past: None,
+            crawl_key: None,
+            crawl_exported: None,
             mark_note: Default::default(),
             tasks: Vec::new(),
         }
@@ -128,15 +143,17 @@ impl DashboardView {
         current: Option<EncounterSummary>,
         on_others: Vec<OnOther>,
         class_panel: Option<ClassPanel>,
+        crawl: Option<LiveCrawl>,
         cx: &mut Context<Self>,
     ) {
         self.seen = true;
+        self.on_crawl(crawl.filter(|_| crate::features::has("crawls")), cx);
         self.current = current;
         self.on_others = on_others;
         self.others_at = Instant::now();
         self.class_panel = class_panel;
         self.class_at = self.others_at;
-        if self.on_others.is_empty() && self.class_panel.is_none() {
+        if self.on_others.is_empty() && self.class_panel.is_none() && self.crawl.is_none() {
             self.others_tick = None;
         } else if self.others_tick.is_none() {
             self.others_tick = Some(cx.spawn(async move |this, cx| {
@@ -158,6 +175,135 @@ impl DashboardView {
             self.load_session(cx);
         }
         cx.notify();
+    }
+
+    /// The crawl from a snapshot. Past runs are asked for again when a new
+    /// crawl starts and when it completes (it is among them then).
+    fn on_crawl(&mut self, crawl: Option<LiveCrawl>, cx: &mut Context<Self>) {
+        let key = crawl
+            .as_ref()
+            .map(|c| (c.run.label.clone(), c.run.started, c.done));
+        self.crawl = crawl;
+        if key == self.crawl_key {
+            return;
+        }
+        let new_run =
+            key.as_ref().map(|k| (&k.0, k.1)) != self.crawl_key.as_ref().map(|k| (&k.0, k.1));
+        self.crawl_key = key.clone();
+        if new_run {
+            self.crawl_past = None;
+        }
+        let (Some(api), Some(_)) = (self.api.clone(), key.clone()) else {
+            return;
+        };
+        self.track(cx.spawn(async move |this, cx| {
+            let Ok(r) = api.get::<CrawlReport>("/api/crawls".into()).await else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| {
+                if v.crawl_key == key {
+                    v.crawl_past = Some(r.every);
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    /// Copy image and Save image for the crawl box: the card is drawn as
+    /// it stands when clicked.
+    fn render_crawl_buttons(
+        &self,
+        live: &LiveCrawl,
+        now: i64,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        use gpui_component::Sizable as _;
+        use gpui_component::button::{Button, ButtonVariants as _};
+        let card = crate::live_crawl::card(live, self.crawl_past.as_deref(), now);
+        let mut out = Vec::new();
+        if let Some(Err(e)) = &self.crawl_exported {
+            out.push(
+                div()
+                    .text_xs()
+                    .text_color(hex(ENEMY))
+                    .child(e.clone())
+                    .into_any_element(),
+            );
+        }
+        for (label, save) in [("Copy image", false), ("Save image…", true)] {
+            let card = card.clone();
+            let shown = match &self.crawl_exported {
+                Some(Ok("saved")) if save => "Saved",
+                Some(Ok("image")) if !save => "Copied",
+                _ => label,
+            };
+            out.push(
+                Button::new(if save {
+                    "crawl-now-save"
+                } else {
+                    "crawl-now-copy"
+                })
+                .label(shown)
+                .small()
+                .ghost()
+                .tooltip(if save {
+                    "Save this run so far as a PNG"
+                } else {
+                    "Copy this run so far as a picture to paste into chat"
+                })
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    let card = card.clone();
+                    let path = save.then(|| {
+                        let dir = std::env::var_os("HOME")
+                            .or_else(|| std::env::var_os("USERPROFILE"))
+                            .map(std::path::PathBuf::from)
+                            .unwrap_or_else(|| ".".into());
+                        cx.prompt_for_new_path(&dir, Some("crawl-progress.png"))
+                    });
+                    // Detached: a save dialog can stay open as long as
+                    // the user likes, and a dropped task would cancel it.
+                    cx.spawn_in(window, async move |this, cx| {
+                        let path = match path {
+                            Some(rx) => match rx.await {
+                                Ok(Ok(Some(p))) => Some(p),
+                                _ => return,
+                            },
+                            None => None,
+                        };
+                        let made = cx
+                            .background_spawn(async move {
+                                let png = crate::bestiary_export::png(&card)?;
+                                if let Some(p) = &path {
+                                    std::fs::write(p, &png).map_err(|e| e.to_string())?;
+                                    return Ok(None);
+                                }
+                                match crate::meter_export::copy_png_natively(&png) {
+                                    Some(done) => done.map(|()| None),
+                                    None => Ok(Some(png)),
+                                }
+                            })
+                            .await;
+                        let _ = this.update(cx, |v, cx| {
+                            v.crawl_exported = Some(match made {
+                                Ok(_) if save => Ok("saved"),
+                                Ok(Some(png)) => {
+                                    cx.write_to_clipboard(ClipboardItem::new_image(
+                                        &Image::from_bytes(ImageFormat::Png, png),
+                                    ));
+                                    Ok("image")
+                                }
+                                Ok(None) => Ok("image"),
+                                Err(e) => Err(e),
+                            });
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }))
+                .into_any_element(),
+            );
+        }
+        out
     }
 
     fn load_session(&mut self, cx: &mut Context<Self>) {
@@ -208,6 +354,20 @@ impl Render for DashboardView {
             .child(
                 v_flex()
                     .gap_3()
+                    .when_some(self.crawl.as_ref(), |d, c| {
+                        // Log time: the player's clock read as UTC.
+                        let now = chrono::Local::now().naive_local().and_utc().timestamp();
+                        d.child(band(
+                            "Dungeon crawl",
+                            "this run so far, against your past runs of it",
+                        ))
+                        .child(crate::live_crawl::render(
+                            c,
+                            self.crawl_past.as_deref(),
+                            now,
+                            self.render_crawl_buttons(c, now, cx),
+                        ))
+                    })
                     .child(band("Combat", "what the parser makes of the fighting"))
                     .child(self.render_combat(cx))
                     .when_some(self.class_panel.as_ref(), |d, p| {

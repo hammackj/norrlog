@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Dungeon crawl on the Dashboard** (Legends). While you are in a crawl,
+  the Dashboard shows it: the time so far, ticking, against your usual and
+  best time for that dungeon and tier; a progress bar filled by kills
+  against the average of your past runs there; your pace (ahead or behind
+  your usual time at this point, and about how long is left); and the
+  run's kills, experience, motes with motes an hour, ability points, coin
+  and items. Copy image and Save image share it as a card.
+- The Last run tiles sit in an even grid, as the new box's do.
+
 ## 0.6.4 (2026-12-27)
 
 - **Last run** (Legends). The Dungeon Crawls tab shows the newest run the

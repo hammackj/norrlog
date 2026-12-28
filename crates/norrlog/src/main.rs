@@ -25,6 +25,7 @@ mod daemon;
 mod dashboard;
 mod encounters;
 mod fight;
+mod live_crawl;
 // The shared toolkit the tab ports draw on; ahead of its users for now.
 mod crawl_export;
 mod eqlogparser;

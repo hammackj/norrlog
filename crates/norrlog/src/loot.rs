@@ -103,16 +103,18 @@ fn run_per_hour(r: &norrlog_api::CrawlRun) -> f64 {
     }
 }
 
+/// Up the ladder, a tier's fragments after its motes.
+pub(crate) fn mote_rank(a: &str, b: &str) -> std::cmp::Ordering {
+    mote_tier(a)
+        .cmp(&mote_tier(b))
+        .then_with(|| is_fragment(a).cmp(&is_fragment(b)))
+        .then_with(|| a.cmp(b))
+}
+
 /// One run's motes by tier, as "Major 10 · Major frag. 2".
-fn run_tier_line(r: &norrlog_api::CrawlRun) -> String {
+pub(crate) fn run_tier_line(r: &norrlog_api::CrawlRun) -> String {
     let mut motes: Vec<(&String, &u64)> = r.motes.iter().collect();
-    // Up the ladder, a tier's fragments after its motes.
-    motes.sort_by(|a, b| {
-        mote_tier(a.0)
-            .cmp(&mote_tier(b.0))
-            .then_with(|| is_fragment(a.0).cmp(&is_fragment(b.0)))
-            .then_with(|| a.0.cmp(b.0))
-    });
+    motes.sort_by(|a, b| mote_rank(a.0, b.0));
     motes
         .iter()
         .map(|(m, c)| format!("{} {c}", tier_word(m)))
@@ -2409,9 +2411,10 @@ fn render_last_run(r: &norrlog_api::CrawlRun, buttons: Vec<AnyElement>) -> Div {
                 .children(buttons),
         )
         .child(
-            h_flex()
+            div()
+                .grid()
+                .grid_cols(4)
                 .gap_3()
-                .flex_wrap()
                 .child(stat(
                     "Run time",
                     run_time(run_minutes(r)),
@@ -2457,7 +2460,7 @@ fn render_last_run(r: &norrlog_api::CrawlRun, buttons: Vec<AnyElement>) -> Div {
 
 /// Experience a run's kills stated, as a share of a level: "0.538% XP",
 /// with the lines that gave no percentage counted after it.
-fn xp_text(milli: u64, unstated: u32) -> String {
+pub(crate) fn xp_text(milli: u64, unstated: u32) -> String {
     let stated = (milli > 0).then(|| format!("{:.3}% XP", milli as f64 / 1000.0));
     let more = (unstated > 0).then(|| {
         format!(
@@ -2568,7 +2571,7 @@ fn tier_word(name: &str) -> String {
 }
 
 /// A run's length: "40m", "1h 33m".
-fn run_time(minutes: f64) -> String {
+pub(crate) fn run_time(minutes: f64) -> String {
     let m = minutes.round().max(0.0) as u64;
     if m < 60 {
         format!("{m}m")
@@ -2755,7 +2758,7 @@ fn cells(i: &LootTally) -> Vec<AnyElement> {
 
 /// Copper as platinum: whole and grouped from 100p up, where the
 /// fraction is noise, and to two places below.
-fn plat(copper: u64) -> String {
+pub(crate) fn plat(copper: u64) -> String {
     let p = copper / 1000;
     if p < 100 {
         return format!("{:.2}p", copper as f64 / 1000.);
