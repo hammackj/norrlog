@@ -12,6 +12,9 @@
   Stepping out (a death, the bank) keeps the run, marked outside the
   instance with the clock still going; being removed from the instance
   ends it.
+  Until a crawl's completion line the box is called "This instance": a
+  crawl and an instance made to farm log alike until then (no task or
+  other line marks a crawl's start).
 - The Last run tiles sit in an even grid, as the new box's do.
 - A crawl run's coin now counts loot auto-sold on pickup, with the
   auto-sold part noted under it, on the Last run card and the Dashboard

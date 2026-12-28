@@ -371,10 +371,17 @@ impl Render for DashboardView {
                     .when_some(self.crawl.as_ref(), |d, c| {
                         // Log time: the player's clock read as UTC.
                         let now = chrono::Local::now().naive_local().and_utc().timestamp();
-                        d.child(band(
-                            "Dungeon crawl",
-                            "this run so far, against your past runs of it",
-                        ))
+                        // A crawl and an instance made to farm read alike
+                        // until the crawl's completion line.
+                        d.child(if c.done {
+                            band("Dungeon crawl", "this run, against your past crawls of it")
+                        } else {
+                            band(
+                                "This instance",
+                                "so far, against your past crawls of it: a crawl, \
+                                 or farmed, the log cannot tell until one completes",
+                            )
+                        })
                         .child(crate::live_crawl::render(
                             c,
                             self.crawl_past.as_deref(),

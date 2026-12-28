@@ -1,5 +1,6 @@
-//! The Dashboard's dungeon crawl box (EverQuest Legends): the crawl you
-//! are in, its time so far, and how far along it is, measured against
+//! The Dashboard's instance box (EverQuest Legends): the tiered instance
+//! you are in, a dungeon crawl or one made to farm (the log tells them
+//! apart only when a crawl completes), its time so far, and how far along it is, measured against
 //! your past runs of the same dungeon and tier.
 //!
 //! The log has no line for a crawl's progress, so progress is kills: this
@@ -202,7 +203,12 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
             .collect(),
         drops_title: "MOTES SO FAR".into(),
         drops_empty: "No motes yet".into(),
-        footer: "Your own run · dungeon crawl in progress".into(),
+        footer: if live.done {
+            "Your own run · dungeon crawl"
+        } else {
+            "Your own run · this instance so far"
+        }
+        .into(),
         ..Default::default()
     }
 }
@@ -243,16 +249,16 @@ pub fn render(
     let bar_note = match (done_by, &pace) {
         _ if live.done => format!("Done: {} kill{}", r.kills, s(r.kills)),
         (Some(f), Some(p)) => format!(
-            "{}% · {} of about {:.0} kills, from {} past run{}",
+            "{}% · {} of about {:.0} kills, from {} past crawl{}",
             (f * 100.0).floor(),
             r.kills,
             p.avg_kills,
             p.runs,
             s(p.runs)
         ),
-        _ if past.is_none() => "Reading your past runs…".into(),
+        _ if past.is_none() => "Reading your past crawls…".into(),
         _ => format!(
-            "No past runs of this at D{} with kills to measure by",
+            "No past crawls of this at D{} with kills to measure by",
             r.difficulty
         ),
     };
