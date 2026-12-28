@@ -15,6 +15,9 @@
   Until a crawl's completion line the box is called "This instance": a
   crawl and an instance made to farm log alike until then (no task or
   other line marks a crawl's start).
+  A **Not a crawl** button puts the box away for an instance you are
+  farming (remembered across restarts, with Show it to bring it back); a
+  completion line brings it back anyway.
 - The Last run tiles sit in an even grid, as the new box's do.
 - A crawl run's coin now counts loot auto-sold on pickup, with the
   auto-sold part noted under it, on the Last run card and the Dashboard
@@ -25,6 +28,7 @@
   gets a countdown to its respawn: 9 minutes in classic zones, 22 in
   Kunark's. Once the time is up it says how long it should have been up.
   A rare is any creature your /con has called "a rare creature".
+  Copy image and Save image share the timers as a card.
 
 ## 0.6.4 (2026-12-27)
 

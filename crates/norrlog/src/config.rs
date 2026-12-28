@@ -43,6 +43,9 @@ pub struct ParserConfig {
     /// Whether the app follows whichever of a character's alias logs is
     /// being written; absent means yes.
     pub follow_alias_logs: Option<bool>,
+    /// The instance last marked "not a crawl" on the Dashboard, as its
+    /// zone label and the time it was entered, tab between.
+    pub not_a_crawl: String,
     /// The paths last followed for each game, by slug.
     pub games: BTreeMap<String, Paths>,
 }

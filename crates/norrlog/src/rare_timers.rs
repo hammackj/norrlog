@@ -26,7 +26,32 @@ pub fn reading(t: &RareTimer, now: i64) -> (String, f32) {
     }
 }
 
-pub fn render(timers: &[RareTimer], now: i64) -> Div {
+/// The box as a card to share: each rare with its wait so far as a bar.
+pub fn card(timers: &[RareTimer], now: i64) -> crate::bestiary_export::Card {
+    let zone = timers.first().map_or(String::new(), |t| t.zone.clone());
+    crate::bestiary_export::Card {
+        name: "Rare spawns".into(),
+        place: zone,
+        drops: timers
+            .iter()
+            .map(|t| {
+                let (text, done) = reading(t, now);
+                crate::bestiary_export::CardDrop {
+                    item: t.name.clone(),
+                    seen: format!("{} min respawn", (t.respawn - t.killed) / 60),
+                    rate: text,
+                    ratio: done,
+                }
+            })
+            .collect(),
+        drops_title: "RARE · RESPAWN".into(),
+        drops_empty: "No rares killed here".into(),
+        footer: "Your own instance · rares a /con called rare".into(),
+        ..Default::default()
+    }
+}
+
+pub fn render(timers: &[RareTimer], now: i64, buttons: Vec<AnyElement>) -> Div {
     v_flex()
         .gap_2()
         .p_3()
@@ -34,6 +59,7 @@ pub fn render(timers: &[RareTimer], now: i64) -> Div {
         .border_1()
         .border_color(hex(BORDER))
         .bg(hex(PANEL))
+        .child(h_flex().justify_end().gap_2().children(buttons))
         .children(timers.iter().map(|t| {
             let (text, done) = reading(t, now);
             let up = t.respawn <= now;
@@ -80,7 +106,7 @@ pub fn render(timers: &[RareTimer], now: i64) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{RareTimer, reading};
+    use super::{RareTimer, card, reading};
 
     #[test]
     fn a_timer_counts_down_then_says_it_should_be_up() {
@@ -95,5 +121,9 @@ mod tests {
             reading(&t, 1000 + 22 * 60 + 75),
             ("should be up · 1:15 ago".into(), 1.0)
         );
+        let c = card(std::slice::from_ref(&t), 1000 + 660);
+        assert_eq!(c.place, "Karnor's Castle - Solo");
+        assert_eq!(c.drops[0].rate, "back in 11:00");
+        assert!(crate::bestiary_export::png(&c).is_ok());
     }
 }

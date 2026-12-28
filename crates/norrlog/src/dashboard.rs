@@ -71,9 +71,12 @@ pub struct DashboardView {
     /// which crawl they were asked for.
     crawl_past: Option<Vec<CrawlRun>>,
     crawl_key: Option<(String, i64, bool)>,
-    /// What the crawl's last Copy or Save image did: "image", "saved" or
-    /// why it failed.
-    crawl_exported: Option<Result<&'static str, String>>,
+    /// The instance you said is not a crawl (its label and when it was
+    /// entered): its box is put away unless it completes after all.
+    not_a_crawl: Option<(String, i64)>,
+    /// Which box's picture was last copied or saved ("crawl", "rares"),
+    /// and what came of it: "image", "saved" or why it failed.
+    exported: Option<(&'static str, Result<&'static str, String>)>,
     /// A mark from the meter that did not save, shown under it.
     mark_note: crate::fight::MarkNote,
     tasks: Vec<Task<()>>,
@@ -122,7 +125,8 @@ impl DashboardView {
             rare_timers: Vec::new(),
             crawl_past: None,
             crawl_key: None,
-            crawl_exported: None,
+            exported: None,
+            not_a_crawl: not_a_crawl_saved(),
             mark_note: Default::default(),
             tasks: Vec::new(),
         }
@@ -223,8 +227,31 @@ impl DashboardView {
         }));
     }
 
-    /// Copy image and Save image for the crawl box: the card is drawn as
-    /// it stands when clicked.
+    /// Whether the box is put away: you said this instance is not a crawl,
+    /// and no completion line has said otherwise.
+    fn put_away(&self, c: &LiveCrawl) -> bool {
+        !c.done
+            && self
+                .not_a_crawl
+                .as_ref()
+                .is_some_and(|(l, t)| *l == c.run.label && *t == c.run.started)
+    }
+
+    /// Mark the instance you are in as not a crawl, or take that back;
+    /// kept in the settings so a restart remembers it.
+    fn set_not_a_crawl(&mut self, mark: Option<(String, i64)>, cx: &mut Context<Self>) {
+        let saved = mark
+            .as_ref()
+            .map_or(String::new(), |(l, t)| format!("{l}\t{t}"));
+        let mut patch = serde_json::Map::new();
+        patch.insert("notACrawl".into(), saved.into());
+        let _ = crate::config::save_patch(patch);
+        self.not_a_crawl = mark;
+        cx.notify();
+    }
+
+    /// The crawl box's buttons: Not a crawl while it might be farmed, then
+    /// its pictures.
     fn render_crawl_buttons(
         &self,
         live: &LiveCrawl,
@@ -233,9 +260,51 @@ impl DashboardView {
     ) -> Vec<AnyElement> {
         use gpui_component::Sizable as _;
         use gpui_component::button::{Button, ButtonVariants as _};
-        let card = crate::live_crawl::card(live, self.crawl_past.as_deref(), now);
         let mut out = Vec::new();
-        if let Some(Err(e)) = &self.crawl_exported {
+        if !live.done {
+            let key = (live.run.label.clone(), live.run.started);
+            out.push(
+                Button::new("crawl-not-a-crawl")
+                    .label("Not a crawl")
+                    .small()
+                    .ghost()
+                    .tooltip("Farming, not a dungeon crawl: put this box away for this instance")
+                    .on_click(
+                        cx.listener(move |v, _, _, cx| v.set_not_a_crawl(Some(key.clone()), cx)),
+                    )
+                    .into_any_element(),
+            );
+        }
+        let card = crate::live_crawl::card(live, self.crawl_past.as_deref(), now);
+        out.extend(self.render_picture_buttons(
+            "crawl",
+            card,
+            "crawl-progress.png",
+            "this run so far",
+            cx,
+        ));
+        out
+    }
+
+    /// Copy image and Save image for one of the boxes: `card` is drawn as
+    /// it stands when clicked.
+    fn render_picture_buttons(
+        &self,
+        which: &'static str,
+        card: crate::bestiary_export::Card,
+        file: &'static str,
+        thing: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        use gpui_component::Sizable as _;
+        use gpui_component::button::{Button, ButtonVariants as _};
+        let mine = self
+            .exported
+            .as_ref()
+            .filter(|(w, _)| *w == which)
+            .map(|(_, r)| r);
+        let mut out = Vec::new();
+        if let Some(Err(e)) = mine {
             out.push(
                 div()
                     .text_xs()
@@ -246,75 +315,75 @@ impl DashboardView {
         }
         for (label, save) in [("Copy image", false), ("Save image…", true)] {
             let card = card.clone();
-            let shown = match &self.crawl_exported {
+            let shown = match mine {
                 Some(Ok("saved")) if save => "Saved",
                 Some(Ok("image")) if !save => "Copied",
                 _ => label,
             };
+            let id = SharedString::from(format!("{which}-{}", if save { "save" } else { "copy" }));
             out.push(
-                Button::new(if save {
-                    "crawl-now-save"
-                } else {
-                    "crawl-now-copy"
-                })
-                .label(shown)
-                .small()
-                .ghost()
-                .tooltip(if save {
-                    "Save this run so far as a PNG"
-                } else {
-                    "Copy this run so far as a picture to paste into chat"
-                })
-                .on_click(cx.listener(move |_, _, window, cx| {
-                    let card = card.clone();
-                    let path = save.then(|| {
-                        let dir = std::env::var_os("HOME")
-                            .or_else(|| std::env::var_os("USERPROFILE"))
-                            .map(std::path::PathBuf::from)
-                            .unwrap_or_else(|| ".".into());
-                        cx.prompt_for_new_path(&dir, Some("crawl-progress.png"))
-                    });
-                    // Detached: a save dialog can stay open as long as
-                    // the user likes, and a dropped task would cancel it.
-                    cx.spawn_in(window, async move |this, cx| {
-                        let path = match path {
-                            Some(rx) => match rx.await {
-                                Ok(Ok(Some(p))) => Some(p),
-                                _ => return,
-                            },
-                            None => None,
-                        };
-                        let made = cx
-                            .background_spawn(async move {
-                                let png = crate::bestiary_export::png(&card)?;
-                                if let Some(p) = &path {
-                                    std::fs::write(p, &png).map_err(|e| e.to_string())?;
-                                    return Ok(None);
-                                }
-                                match crate::meter_export::copy_png_natively(&png) {
-                                    Some(done) => done.map(|()| None),
-                                    None => Ok(Some(png)),
-                                }
-                            })
-                            .await;
-                        let _ = this.update(cx, |v, cx| {
-                            v.crawl_exported = Some(match made {
-                                Ok(_) if save => Ok("saved"),
-                                Ok(Some(png)) => {
-                                    cx.write_to_clipboard(ClipboardItem::new_image(
-                                        &Image::from_bytes(ImageFormat::Png, png),
-                                    ));
-                                    Ok("image")
-                                }
-                                Ok(None) => Ok("image"),
-                                Err(e) => Err(e),
-                            });
-                            cx.notify();
-                        });
+                Button::new(id)
+                    .label(shown)
+                    .small()
+                    .ghost()
+                    .tooltip(if save {
+                        format!("Save {thing} as a PNG")
+                    } else {
+                        format!("Copy {thing} as a picture to paste into chat")
                     })
-                    .detach();
-                }))
-                .into_any_element(),
+                    .on_click(cx.listener(move |_, _, window, cx| {
+                        let card = card.clone();
+                        let path = save.then(|| {
+                            let dir = std::env::var_os("HOME")
+                                .or_else(|| std::env::var_os("USERPROFILE"))
+                                .map(std::path::PathBuf::from)
+                                .unwrap_or_else(|| ".".into());
+                            cx.prompt_for_new_path(&dir, Some(file))
+                        });
+                        // Detached: a save dialog can stay open as long as
+                        // the user likes, and a dropped task would cancel it.
+                        cx.spawn_in(window, async move |this, cx| {
+                            let path = match path {
+                                Some(rx) => match rx.await {
+                                    Ok(Ok(Some(p))) => Some(p),
+                                    _ => return,
+                                },
+                                None => None,
+                            };
+                            let made = cx
+                                .background_spawn(async move {
+                                    let png = crate::bestiary_export::png(&card)?;
+                                    if let Some(p) = &path {
+                                        std::fs::write(p, &png).map_err(|e| e.to_string())?;
+                                        return Ok(None);
+                                    }
+                                    match crate::meter_export::copy_png_natively(&png) {
+                                        Some(done) => done.map(|()| None),
+                                        None => Ok(Some(png)),
+                                    }
+                                })
+                                .await;
+                            let _ = this.update(cx, |v, cx| {
+                                v.exported = Some((
+                                    which,
+                                    match made {
+                                        Ok(_) if save => Ok("saved"),
+                                        Ok(Some(png)) => {
+                                            cx.write_to_clipboard(ClipboardItem::new_image(
+                                                &Image::from_bytes(ImageFormat::Png, png),
+                                            ));
+                                            Ok("image")
+                                        }
+                                        Ok(None) => Ok("image"),
+                                        Err(e) => Err(e),
+                                    },
+                                ));
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    }))
+                    .into_any_element(),
             );
         }
         out
@@ -368,7 +437,28 @@ impl Render for DashboardView {
             .child(
                 v_flex()
                     .gap_3()
-                    .when_some(self.crawl.as_ref(), |d, c| {
+                    .when_some(self.crawl.as_ref().filter(|c| self.put_away(c)), |d, _| {
+                        use gpui_component::Sizable as _;
+                        use gpui_component::button::{Button, ButtonVariants as _};
+                        d.child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .text_xs()
+                                .text_color(hex(MUTED))
+                                .child("This instance is marked not a dungeon crawl.")
+                                .child(
+                                    Button::new("crawl-is-a-crawl")
+                                        .label("Show it")
+                                        .small()
+                                        .ghost()
+                                        .on_click(
+                                            cx.listener(|v, _, _, cx| v.set_not_a_crawl(None, cx)),
+                                        ),
+                                ),
+                        )
+                    })
+                    .when_some(self.crawl.as_ref().filter(|c| !self.put_away(c)), |d, c| {
                         // Log time: the player's clock read as UTC.
                         let now = chrono::Local::now().naive_local().and_utc().timestamp();
                         // A crawl and an instance made to farm read alike
@@ -395,7 +485,17 @@ impl Render for DashboardView {
                             "Rare spawns",
                             "when each rare you killed in this instance should be back",
                         ))
-                        .child(crate::rare_timers::render(&self.rare_timers, now))
+                        .child(crate::rare_timers::render(
+                            &self.rare_timers,
+                            now,
+                            self.render_picture_buttons(
+                                "rares",
+                                crate::rare_timers::card(&self.rare_timers, now),
+                                "rare-spawns.png",
+                                "the rare spawns",
+                                cx,
+                            ),
+                        ))
                     })
                     .child(band("Combat", "what the parser makes of the fighting"))
                     .child(self.render_combat(cx))
@@ -411,6 +511,13 @@ impl Render for DashboardView {
                     .child(self.render_on_others()),
             )
     }
+}
+
+/// The instance the settings say is not a crawl.
+fn not_a_crawl_saved() -> Option<(String, i64)> {
+    let saved = crate::config::ParserConfig::load().not_a_crawl;
+    let (label, at) = saved.split_once('\t')?;
+    Some((label.to_string(), at.parse().ok()?))
 }
 
 /// A row of segmented tabs, `.subtabs`.
