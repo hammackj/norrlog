@@ -2353,7 +2353,11 @@ fn last_run_card(r: &norrlog_api::CrawlRun) -> crate::bestiary_export::Card {
                 r.ability_points.to_string(),
                 String::new(),
             ),
-            ("Coin".into(), plat(r.coin), String::new()),
+            (
+                "Coin".into(),
+                plat(r.coin),
+                crate::loot::sold_note(r).unwrap_or_default(),
+            ),
             ("Items".into(), r.items.to_string(), "besides motes".into()),
         ],
         drops: motes
@@ -2449,7 +2453,7 @@ fn render_last_run(r: &norrlog_api::CrawlRun, buttons: Vec<AnyElement>) -> Div {
                     }),
                 ))
                 .child(stat("Ability points", r.ability_points.to_string(), None))
-                .child(stat("Coin", plat(r.coin), None))
+                .child(stat("Coin", plat(r.coin), crate::loot::sold_note(r)))
                 .child(stat(
                     "Items looted",
                     r.items.to_string(),
@@ -2754,6 +2758,11 @@ fn cells(i: &LootTally) -> Vec<AnyElement> {
         })
         .into_any_element(),
     ]
+}
+
+/// Under a run's coin: the part auto-sold loot brought in, when any did.
+pub(crate) fn sold_note(r: &norrlog_api::CrawlRun) -> Option<String> {
+    (r.sold_coin > 0).then(|| format!("{} auto-sold", plat(r.sold_coin)))
 }
 
 /// Copper as platinum: whole and grouped from 100p up, where the

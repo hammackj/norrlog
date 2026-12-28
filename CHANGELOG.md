@@ -13,6 +13,9 @@
   instance with the clock still going; being removed from the instance
   ends it.
 - The Last run tiles sit in an even grid, as the new box's do.
+- A crawl run's coin now counts loot auto-sold on pickup, with the
+  auto-sold part noted under it, on the Last run card and the Dashboard
+  box. Stored runs are counted again from the logs.
 
 ## 0.6.4 (2026-12-27)
 

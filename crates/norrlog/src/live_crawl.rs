@@ -177,7 +177,11 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
             r.ability_points.to_string(),
             String::new(),
         ),
-        ("Coin".into(), plat(r.coin), String::new()),
+        (
+            "Coin".into(),
+            plat(r.coin),
+            crate::loot::sold_note(r).unwrap_or_default(),
+        ),
         ("Items".into(), r.items.to_string(), "besides motes".into()),
     ]);
     let max = r.motes.values().copied().max().unwrap_or(1).max(1) as f32;
@@ -349,7 +353,7 @@ pub fn render(
                     }),
                 ))
                 .child(stat("Ability points", r.ability_points.to_string(), None))
-                .child(stat("Coin", plat(r.coin), None))
+                .child(stat("Coin", plat(r.coin), crate::loot::sold_note(r)))
                 .child(stat(
                     "Items looted",
                     r.items.to_string(),
@@ -427,6 +431,7 @@ mod tests {
         let mut r = run("Mistmoore", 4, 50000, 0, 45);
         r.completed = 0;
         r.motes.insert("Mote of Major Potential".into(), 3);
+        (r.coin, r.sold_coin) = (5000, 3000);
         let live = LiveCrawl {
             run: r,
             done: false,
@@ -436,6 +441,11 @@ mod tests {
         let c = card(&live, Some(&past), 50600);
         assert_eq!(c.place, "In progress · 50% by kills");
         assert!(c.stats.iter().any(|s| s.0 == "Pace"));
+        let coin = c.stats.iter().find(|s| s.0 == "Coin").unwrap();
+        assert_eq!(
+            (coin.1.as_str(), coin.2.as_str()),
+            ("5.00p", "3.00p auto-sold")
+        );
         assert!(crate::bestiary_export::png(&c).is_ok());
         assert!(crate::bestiary_export::png(&card(&live, None, 50600)).is_ok());
     }
