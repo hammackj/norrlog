@@ -26,6 +26,9 @@ pub(crate) struct Card {
     pub spells: Vec<(String, String)>,
     /// "Seen 2026-12-01 to 2026-12-24 · 37 kills".
     pub footer: String,
+    /// A shorter bar and a wider figure column, for figures longer than
+    /// a rate ("9:24 left").
+    pub wide_figures: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -151,8 +154,11 @@ fn svg(c: &Card, font: &str) -> String {
         );
         y += LINE;
     }
-    let bar_x = 330.;
-    let bar_w = 150.;
+    let (bar_x, bar_w, rate_w) = if c.wide_figures {
+        (300., 100., 110.)
+    } else {
+        (330., 150., 50.)
+    };
     for d in c.drops.iter().take(MAX_DROPS) {
         let mid = y + 16.;
         let _ = write!(
@@ -164,7 +170,7 @@ fn svg(c: &Card, font: &str) -> String {
             mid - 8.,
             (bar_w * d.ratio.clamp(0., 1.)).max(if d.ratio > 0. { 3. } else { 0. }),
             css(YOU),
-            bar_x + bar_w + 50.,
+            bar_x + bar_w + rate_w,
             esc(&d.rate),
             W - PAD,
             esc(&d.seen)

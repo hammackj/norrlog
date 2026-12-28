@@ -35,11 +35,19 @@ pub fn card(timers: &[RareTimer], now: i64) -> crate::bestiary_export::Card {
         drops: timers
             .iter()
             .map(|t| {
-                let (text, done) = reading(t, now);
+                let (_, done) = reading(t, now);
+                let mins = (t.respawn - t.killed) / 60;
+                let left = t.respawn - now;
+                let rate = if left > 0 {
+                    format!("{} left", clock(left))
+                } else {
+                    format!("up {}", clock(-left))
+                };
+                let seen = format!("{mins}m respawn");
                 crate::bestiary_export::CardDrop {
                     item: t.name.clone(),
-                    seen: format!("{} min respawn", (t.respawn - t.killed) / 60),
-                    rate: text,
+                    seen,
+                    rate,
                     ratio: done,
                 }
             })
@@ -47,6 +55,7 @@ pub fn card(timers: &[RareTimer], now: i64) -> crate::bestiary_export::Card {
         drops_title: "RARE · RESPAWN".into(),
         drops_empty: "No rares killed here".into(),
         footer: "Your own instance · rares a /con called rare".into(),
+        wide_figures: true,
         ..Default::default()
     }
 }
@@ -123,7 +132,31 @@ mod tests {
         );
         let c = card(std::slice::from_ref(&t), 1000 + 660);
         assert_eq!(c.place, "Karnor's Castle - Solo");
-        assert_eq!(c.drops[0].rate, "back in 11:00");
+        assert_eq!(
+            (c.drops[0].rate.as_str(), c.drops[0].seen.as_str()),
+            ("11:00 left", "22m respawn")
+        );
+        let c = card(std::slice::from_ref(&t), 1000 + 22 * 60 + 837);
+        assert_eq!(
+            (c.drops[0].rate.as_str(), c.drops[0].seen.as_str()),
+            ("up 13:57", "22m respawn")
+        );
         assert!(crate::bestiary_export::png(&c).is_ok());
+        if let Ok(dir) = std::env::var("NORRLOG_PREVIEW_DIR") {
+            let timers = [
+                ("blood of chottal", -837),
+                ("Emperor Chottal", -783),
+                ("crypt caretaker", 564),
+                ("sebilite guardian", 728),
+            ]
+            .map(|(name, left)| RareTimer {
+                name: name.into(),
+                zone: "The Ruins of Sebilis 1 (Awakened)".into(),
+                killed: 5000 + left - 22 * 60,
+                respawn: 5000 + left,
+            });
+            let png = crate::bestiary_export::png(&card(&timers, 5000)).unwrap();
+            std::fs::write(format!("{dir}/rares.png"), png).unwrap();
+        }
     }
 }

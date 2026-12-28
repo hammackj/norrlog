@@ -227,8 +227,8 @@ impl DashboardView {
         }));
     }
 
-    /// Whether the box is put away: you said this instance is not a crawl,
-    /// and no completion line has said otherwise.
+    /// Whether you said this instance is not a crawl, and no completion
+    /// line has said otherwise: its box measures nothing against crawls.
     fn put_away(&self, c: &LiveCrawl) -> bool {
         !c.done
             && self
@@ -261,21 +261,32 @@ impl DashboardView {
         use gpui_component::Sizable as _;
         use gpui_component::button::{Button, ButtonVariants as _};
         let mut out = Vec::new();
+        let farmed = self.put_away(live);
         if !live.done {
             let key = (live.run.label.clone(), live.run.started);
             out.push(
                 Button::new("crawl-not-a-crawl")
-                    .label("Not a crawl")
+                    .label(if farmed {
+                        "It's a crawl"
+                    } else {
+                        "Not a crawl"
+                    })
                     .small()
                     .ghost()
-                    .tooltip("Farming, not a dungeon crawl: put this box away for this instance")
-                    .on_click(
-                        cx.listener(move |v, _, _, cx| v.set_not_a_crawl(Some(key.clone()), cx)),
-                    )
+                    .tooltip(if farmed {
+                        "Measure this instance against your past crawls again"
+                    } else {
+                        "Farming, not a dungeon crawl: stop measuring it against past crawls"
+                    })
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        let mark = (!farmed).then(|| key.clone());
+                        v.set_not_a_crawl(mark, cx)
+                    }))
                     .into_any_element(),
             );
         }
-        let card = crate::live_crawl::card(live, self.crawl_past.as_deref(), now);
+        let past = self.crawl_past.as_deref().filter(|_| !farmed);
+        let card = crate::live_crawl::card(live, past, now);
         out.extend(self.render_picture_buttons(
             "crawl",
             card,
@@ -437,45 +448,28 @@ impl Render for DashboardView {
             .child(
                 v_flex()
                     .gap_3()
-                    .when_some(self.crawl.as_ref().filter(|c| self.put_away(c)), |d, _| {
-                        use gpui_component::Sizable as _;
-                        use gpui_component::button::{Button, ButtonVariants as _};
-                        d.child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .text_xs()
-                                .text_color(hex(MUTED))
-                                .child("This instance is marked not a dungeon crawl.")
-                                .child(
-                                    Button::new("crawl-is-a-crawl")
-                                        .label("Show it")
-                                        .small()
-                                        .ghost()
-                                        .on_click(
-                                            cx.listener(|v, _, _, cx| v.set_not_a_crawl(None, cx)),
-                                        ),
-                                ),
-                        )
-                    })
-                    .when_some(self.crawl.as_ref().filter(|c| !self.put_away(c)), |d, c| {
+                    .when_some(self.crawl.as_ref(), |d, c| {
+                        let measure = !self.put_away(c);
                         // Log time: the player's clock read as UTC.
                         let now = chrono::Local::now().naive_local().and_utc().timestamp();
                         // A crawl and an instance made to farm read alike
                         // until the crawl's completion line.
                         d.child(if c.done {
                             band("Dungeon crawl", "this run, against your past crawls of it")
-                        } else {
+                        } else if measure {
                             band(
                                 "This instance",
                                 "so far, against your past crawls of it: a crawl, \
                                  or farmed, the log cannot tell until one completes",
                             )
+                        } else {
+                            band("This instance", "so far: farmed, you said, not a crawl")
                         })
                         .child(crate::live_crawl::render(
                             c,
                             self.crawl_past.as_deref(),
                             now,
+                            measure,
                             self.render_crawl_buttons(c, now, cx),
                         ))
                     })

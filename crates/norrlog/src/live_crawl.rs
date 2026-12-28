@@ -9,6 +9,7 @@
 use crate::loot::{plat, run_tier_line, run_time, stat, xp_text};
 use crate::theme::px;
 use crate::theme::*;
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 use gpui_component::{h_flex, v_flex};
 use norrlog_api::{CrawlRun, LiveCrawl};
@@ -213,13 +214,17 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
     }
 }
 
+/// `measure` is off for an instance you said is not a crawl: no progress
+/// bar, pace or usual time, as there is no crawl to measure it against.
 pub fn render(
     live: &LiveCrawl,
     past: Option<&[CrawlRun]>,
     now: i64,
+    measure: bool,
     buttons: Vec<AnyElement>,
 ) -> Div {
     let r = &live.run;
+    let past = past.filter(|_| measure);
     let pace = past.and_then(|p| pace(p, r));
     let done_by = progress(live, pace.as_ref());
     let secs = elapsed(live, now);
@@ -322,7 +327,7 @@ pub fn render(
         .border_color(hex(BORDER))
         .bg(hex(PANEL))
         .child(head)
-        .child(bar)
+        .when(measure, |d| d.child(bar))
         // Four even columns: wrapped flex rows stretch the last row's tiles.
         .child(
             div()

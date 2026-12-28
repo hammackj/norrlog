@@ -15,9 +15,10 @@
   Until a crawl's completion line the box is called "This instance": a
   crawl and an instance made to farm log alike until then (no task or
   other line marks a crawl's start).
-  A **Not a crawl** button puts the box away for an instance you are
-  farming (remembered across restarts, with Show it to bring it back); a
-  completion line brings it back anyway.
+  A **Not a crawl** button, for an instance you are farming, drops what
+  measures it against past crawls (the kills progress bar, the pace and
+  the usual time) and keeps the rest; remembered across restarts, undone
+  with It's a crawl or by a completion line.
 - The Last run tiles sit in an even grid, as the new box's do.
 - A crawl run's coin now counts loot auto-sold on pickup, with the
   auto-sold part noted under it, on the Last run card and the Dashboard
