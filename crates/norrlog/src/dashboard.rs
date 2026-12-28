@@ -17,7 +17,8 @@ use gpui::*;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{h_flex, v_flex};
 use norrlog_api::{
-    ClassPanel, CrawlReport, CrawlRun, EncounterSummary, LiveCrawl, OnOther, SessionReply,
+    ClassPanel, CrawlReport, CrawlRun, EncounterSummary, LiveCrawl, OnOther, RareTimer,
+    SessionReply,
 };
 use std::time::{Duration, Instant};
 
@@ -62,6 +63,8 @@ pub struct DashboardView {
     others_tick: Option<Task<()>>,
     session: Option<SessionReply>,
     last_session: Option<Instant>,
+    /// Rares killed in the instance you are in, from the snapshot.
+    rare_timers: Vec<RareTimer>,
     /// The dungeon crawl you are in, from the snapshot.
     crawl: Option<LiveCrawl>,
     /// Your past runs, asked for when a crawl starts or completes, and
@@ -116,6 +119,7 @@ impl DashboardView {
             session: None,
             last_session: None,
             crawl: None,
+            rare_timers: Vec::new(),
             crawl_past: None,
             crawl_key: None,
             crawl_exported: None,
@@ -144,16 +148,26 @@ impl DashboardView {
         on_others: Vec<OnOther>,
         class_panel: Option<ClassPanel>,
         crawl: Option<LiveCrawl>,
+        rare_timers: Vec<RareTimer>,
         cx: &mut Context<Self>,
     ) {
         self.seen = true;
+        self.rare_timers = if crate::features::has("crawls") {
+            rare_timers
+        } else {
+            Vec::new()
+        };
         self.on_crawl(crawl.filter(|_| crate::features::has("crawls")), cx);
         self.current = current;
         self.on_others = on_others;
         self.others_at = Instant::now();
         self.class_panel = class_panel;
         self.class_at = self.others_at;
-        if self.on_others.is_empty() && self.class_panel.is_none() && self.crawl.is_none() {
+        if self.on_others.is_empty()
+            && self.class_panel.is_none()
+            && self.crawl.is_none()
+            && self.rare_timers.is_empty()
+        {
             self.others_tick = None;
         } else if self.others_tick.is_none() {
             self.others_tick = Some(cx.spawn(async move |this, cx| {
@@ -367,6 +381,14 @@ impl Render for DashboardView {
                             now,
                             self.render_crawl_buttons(c, now, cx),
                         ))
+                    })
+                    .when(!self.rare_timers.is_empty(), |d| {
+                        let now = chrono::Local::now().naive_local().and_utc().timestamp();
+                        d.child(band(
+                            "Rare spawns",
+                            "when each rare you killed in this instance should be back",
+                        ))
+                        .child(crate::rare_timers::render(&self.rare_timers, now))
                     })
                     .child(band("Combat", "what the parser makes of the fighting"))
                     .child(self.render_combat(cx))

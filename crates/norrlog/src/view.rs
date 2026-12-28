@@ -368,8 +368,12 @@ impl Shell {
             .get("crawl")
             .filter(|c| !c.is_null())
             .and_then(|c| serde_json::from_value(c.clone()).ok());
+        let rare_timers = s
+            .get("rare_timers")
+            .and_then(|r| serde_json::from_value(r.clone()).ok())
+            .unwrap_or_default();
         self.dashboard.update(cx, |v, cx| {
-            v.on_snapshot(current, on_others, class_panel, crawl, cx)
+            v.on_snapshot(current, on_others, class_panel, crawl, rare_timers, cx)
         });
         // Every snapshot, whichever tab is open: alerts are heard.
         let fires = s
