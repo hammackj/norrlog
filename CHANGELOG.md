@@ -9,6 +9,9 @@
   your usual time at this point, and about how long is left); and the
   run's kills, experience, motes with motes an hour, ability points, coin
   and items. Copy image and Save image share it as a card.
+  Stepping out (a death, the bank) keeps the run, marked outside the
+  instance with the clock still going; being removed from the instance
+  ends it.
 - The Last run tiles sit in an even grid, as the new box's do.
 
 ## 0.6.4 (2026-12-27)

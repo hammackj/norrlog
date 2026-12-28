@@ -109,6 +109,7 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
     let s = |n: u32| if n == 1 { "" } else { "s" };
     let status = match done_by {
         _ if live.done => "Complete".to_string(),
+        _ if live.away => "Outside the instance".to_string(),
         Some(f) => format!("In progress · {}% by kills", (f * 100.0).floor()),
         None => "In progress".to_string(),
     };
@@ -216,6 +217,10 @@ pub fn render(
 
     let status = if live.done {
         div().text_color(hex(OK)).child("Complete")
+    } else if live.away {
+        div()
+            .text_color(hex(WARN))
+            .child("Outside the instance: going back in carries on this run")
     } else {
         div().text_color(hex(ACCENT)).child("In progress")
     };
@@ -385,6 +390,7 @@ mod tests {
         let mut live = LiveCrawl {
             run: run("Mistmoore", 4, 50000, 0, 45),
             done: false,
+            away: false,
         };
         live.run.completed = 0;
         let p = pace(&past, &live.run).unwrap();
@@ -424,6 +430,7 @@ mod tests {
         let live = LiveCrawl {
             run: r,
             done: false,
+            away: false,
         };
         let past = [run("Mistmoore", 4, 0, 1800, 90)];
         let c = card(&live, Some(&past), 50600);
