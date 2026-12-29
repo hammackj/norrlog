@@ -2339,15 +2339,7 @@ fn last_run_card(r: &norrlog_api::CrawlRun) -> crate::bestiary_export::Card {
                 },
             ),
             ("Motes".into(), r.total_motes().to_string(), String::new()),
-            (
-                "Kills".into(),
-                r.kills.to_string(),
-                if r.deaths == 0 {
-                    "no deaths".into()
-                } else {
-                    format!("{} death{}", r.deaths, s(r.deaths))
-                },
-            ),
+            ("Kills".into(), r.kills.to_string(), kills_note(r)),
             (
                 "Ability points".into(),
                 r.ability_points.to_string(),
@@ -2443,15 +2435,7 @@ fn render_last_run(r: &norrlog_api::CrawlRun, buttons: Vec<AnyElement>) -> Div {
                     r.total_motes().to_string(),
                     (!tiers.is_empty()).then_some(tiers),
                 ))
-                .child(stat(
-                    "Kills",
-                    r.kills.to_string(),
-                    Some(if r.deaths == 0 {
-                        "no deaths".into()
-                    } else {
-                        format!("{} death{}", r.deaths, s(r.deaths))
-                    }),
-                ))
+                .child(stat("Kills", r.kills.to_string(), Some(kills_note(r))))
                 .child(stat("Ability points", r.ability_points.to_string(), None))
                 .child(stat("Coin", plat(r.coin), crate::loot::sold_note(r)))
                 .child(stat(
@@ -2760,6 +2744,21 @@ fn cells(i: &LootTally) -> Vec<AnyElement> {
     ]
 }
 
+/// What goes under a run's kills: the rares among them and its deaths,
+/// "2 rares · no deaths".
+pub(crate) fn kills_note(r: &norrlog_api::CrawlRun) -> String {
+    let deaths = if r.deaths == 0 {
+        "no deaths".to_string()
+    } else {
+        format!("{} death{}", r.deaths, if r.deaths == 1 { "" } else { "s" })
+    };
+    match r.rare_kills {
+        0 => deaths,
+        1 => format!("1 rare · {deaths}"),
+        n => format!("{n} rares · {deaths}"),
+    }
+}
+
 /// Under a run's coin: the part auto-sold loot brought in, when any did.
 pub(crate) fn sold_note(r: &norrlog_api::CrawlRun) -> Option<String> {
     (r.sold_coin > 0).then(|| format!("{} auto-sold", plat(r.sold_coin)))
@@ -2873,11 +2872,24 @@ pub(crate) fn stat(label: &str, value: impl Into<SharedString>, note: Option<Str
 #[cfg(test)]
 mod tests {
     use super::{
-        CrawlMetric, band_best, crawl_tiers, crawl_totals, fates, first, is_mote, left_badge,
-        level_band, level_grid, matches, mote_ladder, mote_tier, motes_first, motes_summary, plat,
-        run_time, seen_line, tier_word, trim_avg, worth, xp_text,
+        CrawlMetric, band_best, crawl_tiers, crawl_totals, fates, first, is_mote, kills_note,
+        left_badge, level_band, level_grid, matches, mote_ladder, mote_tier, motes_first,
+        motes_summary, plat, run_time, seen_line, tier_word, trim_avg, worth, xp_text,
     };
     use norrlog_api::{LootDetail, LootTally};
+
+    /// Under a run's kills: the rares, when any, then the deaths.
+    #[test]
+    fn kills_note_names_the_rares_then_the_deaths() {
+        let mut r = norrlog_api::CrawlRun::default();
+        assert_eq!(kills_note(&r), "no deaths");
+        r.rare_kills = 1;
+        r.deaths = 2;
+        assert_eq!(kills_note(&r), "1 rare · 2 deaths");
+        r.rare_kills = 3;
+        r.deaths = 0;
+        assert_eq!(kills_note(&r), "3 rares · no deaths");
+    }
 
     #[test]
     fn plat_groups_large_amounts_and_keeps_cents_on_small() {

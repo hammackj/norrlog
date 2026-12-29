@@ -30,7 +30,7 @@ impl Store {
                 .conn
                 .prepare(
                     "SELECT COUNT(*) FROM log_extras WHERE data NOT LIKE '%\"bestiary\":%'
-                     OR (data LIKE '%\"crawls\":[{%' AND data NOT LIKE '%\"sold_coin\":%')",
+                     OR (data LIKE '%\"crawls\":[{%' AND data NOT LIKE '%\"rare_kills\":%')",
                 )?
                 .query_row([], |r| r.get::<_, i64>(0))?
                 > 0;

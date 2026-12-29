@@ -108,7 +108,6 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
     let pace = past.and_then(|p| pace(p, r));
     let done_by = progress(live, pace.as_ref());
     let secs = elapsed(live, now);
-    let s = |n: u32| if n == 1 { "" } else { "s" };
     let status = match done_by {
         _ if live.done => "Complete".to_string(),
         _ if live.away => "Outside the instance".to_string(),
@@ -154,11 +153,7 @@ pub fn card(live: &LiveCrawl, past: Option<&[CrawlRun]>, now: i64) -> crate::bes
                 Some(p) if p.avg_kills > 0.0 => format!("{} / ~{:.0}", r.kills, p.avg_kills),
                 _ => r.kills.to_string(),
             },
-            if r.deaths == 0 {
-                "no deaths".into()
-            } else {
-                format!("{} death{}", r.deaths, s(r.deaths))
-            },
+            crate::loot::kills_note(r),
         ),
         (
             "Experience".into(),
@@ -343,11 +338,7 @@ pub fn render(
                 .child(stat(
                     "Kills",
                     r.kills.to_string(),
-                    Some(if r.deaths == 0 {
-                        "no deaths".into()
-                    } else {
-                        format!("{} death{}", r.deaths, s(r.deaths))
-                    }),
+                    Some(crate::loot::kills_note(r)),
                 ))
                 .child(stat(
                     "Experience",
