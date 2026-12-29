@@ -237,6 +237,15 @@ impl DashboardView {
                 .is_some_and(|(l, t)| *l == c.run.label && *t == c.run.started)
     }
 
+    /// Whether the instance you are in counts as a crawl: one that
+    /// completed, or one you have not said is farmed. Rares are only
+    /// timed outside crawls; say Not a crawl and they show.
+    fn in_a_crawl(&self) -> bool {
+        self.crawl
+            .as_ref()
+            .is_some_and(|c| !c.away && !self.put_away(c))
+    }
+
     /// Mark the instance you are in as not a crawl, or take that back;
     /// kept in the settings so a restart remembers it.
     fn set_not_a_crawl(&mut self, mark: Option<(String, i64)>, cx: &mut Context<Self>) {
@@ -473,7 +482,7 @@ impl Render for DashboardView {
                             self.render_crawl_buttons(c, now, cx),
                         ))
                     })
-                    .when(!self.rare_timers.is_empty(), |d| {
+                    .when(!self.rare_timers.is_empty() && !self.in_a_crawl(), |d| {
                         let now = chrono::Local::now().naive_local().and_utc().timestamp();
                         d.child(band(
                             "Rare spawns",

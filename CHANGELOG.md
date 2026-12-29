@@ -24,9 +24,8 @@
   auto-sold part noted under it, on the Last run card and the Dashboard
   box. Stored runs are counted again from the logs.
 - **Rare spawns on the Dashboard** (Legends). In your own instance
-  ("<place> - Solo", "- Group" or a tiered one, crawl or farmed), each
-  rare you kill
-  gets a countdown to its respawn: 9 minutes in classic zones, 22 in
+  ("<place> - Solo", "- Group" or a tiered one you said is Not a crawl),
+  each rare you kill gets a countdown to its respawn: 9 minutes in classic zones, 22 in
   Kunark's. Once the time is up it says how long it should have been up.
   A rare is any creature your /con has called "a rare creature".
   Copy image and Save image share the timers as a card.
