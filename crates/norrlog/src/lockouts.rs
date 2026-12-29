@@ -456,12 +456,16 @@ fn reincarnation(r: &Reincarnation) -> Div {
                 )
                 .child(div().text_sm().text_color(hex(MUTED)).child(left)),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(hex(MUTED))
-                .child(format!("pays a {}", r.token)),
-        )
+        .child(div().text_xs().text_color(hex(MUTED)).child(format!(
+            "{} different {} a week, repeats don't count · pays a {}",
+            r.goal,
+            if r.kind == "dungeon" {
+                "dungeons"
+            } else {
+                "raids"
+            },
+            r.token
+        )))
         .child(
             div()
                 .text_xs()

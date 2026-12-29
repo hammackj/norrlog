@@ -27,6 +27,9 @@
   a crawl's completion asks for some), noted under Kills: "2 rares · no
   deaths", on the Last run card and the Dashboard box. A rare is one your
   /con called so. Stored runs are counted again from the logs.
+- Reincarnation tokens: a dungeon crawl counts once a week per dungeon,
+  as the token wants five different ones (Fear twice is one); raids
+  already counted that way. Each kind says so under its count.
 - **Rare spawns on the Dashboard** (Legends). In your own instance
   ("<place> - Solo", "- Group" or a tiered one you said is Not a crawl),
   each rare you kill gets a countdown to its respawn: 9 minutes in classic zones, 22 in
