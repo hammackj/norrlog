@@ -30,6 +30,8 @@
 - Reincarnation tokens: a dungeon crawl counts once a week per dungeon,
   as the token wants five different ones (Fear twice is one); raids
   already counted that way. Each kind says so under its count.
+- A raid reincarnation token takes three different raids of its era a
+  week, not five.
 - **Rare spawns on the Dashboard** (Legends). In your own instance
   ("<place> - Solo", "- Group" or a tiered one you said is Not a crawl),
   each rare you kill gets a countdown to its respawn: 9 minutes in classic zones, 22 in
