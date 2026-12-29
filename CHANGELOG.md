@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.5 (2026-12-29)
 
 - **Dungeon crawl on the Dashboard** (Legends). While you are in a crawl,
   the Dashboard shows it: the time so far, ticking, against your usual and
@@ -34,8 +34,8 @@
   week, not five.
 - **Rare spawns on the Dashboard** (Legends). In your own instance
   ("<place> - Solo", "- Group" or a tiered one you said is Not a crawl),
-  each rare you kill gets a countdown to its respawn: 9 minutes in classic zones, 22 in
-  Kunark's. Once the time is up it says how long it should have been up.
+  each rare you kill gets a countdown to its respawn: 9 minutes in
+  classic zones, 22 in Kunark's. Once the time is up it says how long it should have been up.
   A rare is any creature your /con has called "a rare creature".
   Copy image and Save image share the timers as a card.
 
