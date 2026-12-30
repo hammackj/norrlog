@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Chardok Royals** on the Lockouts grid, a Kunark raid: ``Prince
+  Selrach Di`Zok``, Overking Bathezid and ``Queen Velazul Di`Zok`` lock it
+  as one, as their Fragment of the Void task counts them, and it counts
+  toward the Kunark reincarnation token.
+
 ## 0.6.5 (2026-12-29)
 
 - **Dungeon crawl on the Dashboard** (Legends). While you are in a crawl,
