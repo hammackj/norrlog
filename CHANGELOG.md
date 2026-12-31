@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.6.6 (2026-12-31)
 
 - **Chardok Royals** on the Lockouts grid, a Kunark raid: ``Prince
   Selrach Di`Zok``, Overking Bathezid and ``Queen Velazul Di`Zok`` lock it
   as one, as their Fragment of the Void task counts them, and it counts
   toward the Kunark reincarnation token.
+- zbus 5.19.2 and zvariant 5.15.2, for RUSTSEC-2026-0740 and
+  RUSTSEC-2026-0741 (a D-Bus message could cut Norrlog off from the bus or
+  use up its memory).
 
 ## 0.6.5 (2026-12-29)
 
