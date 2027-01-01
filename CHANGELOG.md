@@ -9,6 +9,8 @@
   finished ones under Done. It reads the client's `/outputfile
   achievements` dump; in Legends every alias's dump, keeping the larger
   count of each, and in EverQuest the character's own.
+- zbus 5.19.3, for RUSTSEC-2026-0752 (a deadlock could stop Norrlog
+  answering on D-Bus).
 
 ## 0.6.6 (2026-12-31)
 
