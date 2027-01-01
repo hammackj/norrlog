@@ -24,6 +24,7 @@ pub const TABS: &[(&str, &str)] = &[
     ("quests", "Quests"),
     ("lockouts", "Lockouts"),
     ("bestiary", "Bestiary"),
+    ("slayer", "Slayer"),
     ("search", "Search"),
     ("alerts", "Alerts"),
     ("character", "Character"),
@@ -66,6 +67,7 @@ pub struct Shell {
     sky: Entity<crate::sky::SkyView>,
     lockouts: Entity<crate::lockouts::LockoutsView>,
     bestiary: Entity<crate::bestiary::BestiaryView>,
+    slayer: Entity<crate::slayer::SlayerView>,
     classes: Entity<crate::classes::ClassesView>,
     character: Entity<crate::character::CharacterView>,
     search: Entity<crate::search::SearchView>,
@@ -127,6 +129,7 @@ impl Shell {
         let sky = cx.new(|cx| crate::sky::SkyView::new(window, cx));
         let lockouts = cx.new(|_| crate::lockouts::LockoutsView::new());
         let bestiary = cx.new(|cx| crate::bestiary::BestiaryView::new(window, cx));
+        let slayer = cx.new(|_| crate::slayer::SlayerView::new());
         let classes = cx.new(|_| crate::classes::ClassesView::new());
         let character = cx.new(|_| crate::character::CharacterView::new(classes.clone()));
         let dashboard = cx.new(crate::dashboard::DashboardView::new);
@@ -177,6 +180,7 @@ impl Shell {
             sky,
             lockouts,
             bestiary,
+            slayer,
             classes,
             character,
             search,
@@ -284,6 +288,12 @@ impl Shell {
                 v.load(cx);
             }
         });
+        self.slayer.update(cx, |v, cx| {
+            v.set_api(Some(api.clone()), cx);
+            if open == "slayer" {
+                v.load(cx);
+            }
+        });
         self.character
             .update(cx, |v, cx| v.set_api(Some(api.clone()), cx));
         self.alerts.update(cx, |v, cx| {
@@ -339,6 +349,9 @@ impl Shell {
         let lockouts_open = self.tab == "lockouts";
         self.lockouts
             .update(cx, |v, cx| v.on_snapshot(lockouts_open, cx));
+        let slayer_open = self.tab == "slayer";
+        self.slayer
+            .update(cx, |v, cx| v.on_snapshot(slayer_open, cx));
         let bestiary_open = self.tab == "bestiary";
         self.bestiary
             .update(cx, |v, cx| v.on_snapshot(bestiary_open, cx));
@@ -422,6 +435,7 @@ impl Shell {
         self.sky.update(cx, |v, cx| v.set_api(None, cx));
         self.lockouts.update(cx, |v, cx| v.set_api(None, cx));
         self.bestiary.update(cx, |v, cx| v.set_api(None, cx));
+        self.slayer.update(cx, |v, cx| v.set_api(None, cx));
         self.character.update(cx, |v, cx| v.set_api(None, cx));
         self.search.update(cx, |v, cx| v.set_api(None, cx));
         self.alerts.update(cx, |v, cx| v.set_api(None, cx));
@@ -468,6 +482,9 @@ impl Shell {
         }
         if tab == "quests" {
             self.sky.update(cx, |v, cx| v.load(cx));
+        }
+        if tab == "slayer" {
+            self.slayer.update(cx, |v, cx| v.load(cx));
         }
         if tab == "lockouts" {
             self.lockouts.update(cx, |v, cx| v.load(cx));
@@ -777,6 +794,11 @@ impl Shell {
                 .clone()
                 .cached(StyleRefinement::default().size_full())
                 .into_any_element(),
+            "slayer" => self
+                .slayer
+                .clone()
+                .cached(StyleRefinement::default().size_full())
+                .into_any_element(),
             "character" => self
                 .character
                 .clone()
@@ -829,6 +851,7 @@ impl Render for Shell {
                         | "crawls"
                         | "quests"
                         | "bestiary"
+                        | "slayer"
                         | "character"
                         | "search"
                         | "alerts"

@@ -43,6 +43,7 @@ mod parts;
 mod search;
 mod settings;
 mod sky;
+mod slayer;
 mod sound;
 mod spell_tip;
 mod state;

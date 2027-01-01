@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Slayer tab.** The character's slayer achievements, closest to done
+  first, each with a bar, how many kills are left, and what it still
+  wants: the creatures and how many of each, or the achievements still to
+  complete. Subtabs for Conquest, Special, Skill and General, and the
+  finished ones under Done. It reads the client's `/outputfile
+  achievements` dump; in Legends every alias's dump, keeping the larger
+  count of each, and in EverQuest the character's own.
+
 ## 0.6.6 (2026-12-31)
 
 - **Chardok Royals** on the Lockouts grid, a Kunark raid: ``Prince

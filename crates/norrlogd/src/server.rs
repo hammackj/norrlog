@@ -15,12 +15,13 @@ mod pages;
 
 mod panels;
 mod sky;
+mod slayer;
 mod sockets;
 mod stored;
 
 use self::{
     alerts::*, aliases::*, character::*, fights::*, logs::*, loot::*, marks::*, pages::*,
-    panels::*, sky::*, sockets::*, stored::*,
+    panels::*, sky::*, slayer::*, sockets::*, stored::*,
 };
 
 use crate::engine::{Engine, Snapshot};
@@ -90,6 +91,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/coin", get(coin))
         .route("/api/bestiary", get(bestiary))
         .route("/api/sky", get(sky))
+        .route("/api/slayer", get(slayer))
         .route("/api/crawls", get(crawls))
         .route("/api/lockouts", get(lockouts))
         .route("/api/aliases", get(get_aliases).post(set_aliases))

@@ -524,7 +524,7 @@ fn not_a_crawl_saved() -> Option<(String, i64)> {
 }
 
 /// A row of segmented tabs, `.subtabs`.
-fn subtabs() -> Div {
+pub(crate) fn subtabs() -> Div {
     h_flex()
         .gap_1()
         .p(px(3.))
@@ -533,7 +533,7 @@ fn subtabs() -> Div {
         .self_start()
 }
 
-fn subtab(
+pub(crate) fn subtab(
     id: &'static str,
     label: &'static str,
     count: Option<String>,
