@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.7 (2027-01-01)
 
 - **Slayer tab.** The character's slayer achievements, closest to done
   first, each with a bar, how many kills are left, and what it still
